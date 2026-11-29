@@ -3,7 +3,7 @@
 *{box-sizing:border-box}body{margin:0;background:#052640;color:#eaf7fd;font:16px system-ui}main{max-width:1000px;margin:auto;padding:16px}h1{font-size:1.5rem;margin:0 0 12px}.tools,fieldset{display:flex;flex-wrap:wrap;gap:12px;align-items:center}fieldset{border:1px solid #48738b;border-radius:10px;margin:12px 0}button,select{font:inherit;background:#07345b;color:white;border:1px solid #6997ad;padding:8px;border-radius:6px}canvas{width:100%;height:clamp(350px,61vh,700px);background:radial-gradient(ellipse at 50% 43%,#29485a 0%,#183549 43%,#0c273b 80%,#092236 100%);box-shadow:inset 0 0 0 1px #37566b;min-height:260px;display:block;border-radius:10px;touch-action:none}input{accent-color:#08a9ef}#phase{flex:1;min-width:90px}small,a{color:#c5e6f3}#status{min-height:1.4em}label{white-space:nowrap}
 </style><main><h1>Bewegungsanatomie</h1><div class="tools"><label for="exercise">Übung</label><select id="exercise"></select><button id="side">Seite</button><button id="front">Vorne</button></div>
 <fieldset><legend>Anatomische Ebenen</legend><label><input type="checkbox" id="muscles" checked> Muskeln</label><label><input type="checkbox" id="bones" checked> Knochen</label><label><input type="checkbox" id="joints" checked> Gelenkzentren</label></fieldset>
-<canvas id="view" aria-label="Drehbares anatomisches Modell"></canvas><strong id="selection" role="status"></strong><p id="status" role="status">Anatomiemodell wird geladen …</p><div class="tools"><button id="play" disabled>Abspielen</button><label for="phase">Bewegung</label><input id="phase" disabled type="range" min="0" max="100" value="0"><output id="percent">0 %</output></div><p id="groups"></p><small>Dunkelrot markiert die hervorgehobenen Muskelgruppen. Gelbe Punkte markieren geschätzte Gelenkzentren. Die Bewegungen sind kinematische Annäherungen. <a href="index.html">Zum Anatomieatlas</a></small></main>
+<canvas id="view" aria-label="Drehbares anatomisches Modell"></canvas><strong id="selection" role="status"></strong><p id="status" role="status">Anatomiemodell wird geladen …</p><div class="tools"><button id="play" disabled>Abspielen</button><label for="phase">Bewegung</label><input id="phase" disabled type="range" min="0" max="100" value="0"><output id="percent">0 %</output></div><p id="groups"></p><small>Struktur antippen für Latein und Deutsch. Die Auswahl erscheint korallenrot (Muskel) oder goldgelb (Knochen). Dunkelrot markiert die hervorgehobenen Muskelgruppen. Gelbe Punkte markieren geschätzte Gelenkzentren. Die Bewegungen sind kinematische Annäherungen. <a href="index.html">Zum Anatomieatlas</a></small></main>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -18,15 +18,15 @@ scene.add(new THREE.HemisphereLight(0xfff4e8,0x8ca3b3,.78));
 const keyLight=new THREE.DirectionalLight(0xfff0df,.86);keyLight.position.set(-3,4,3);scene.add(keyLight);
 const rimLight=new THREE.DirectionalLight(0xc3e5ff,.52);rimLight.position.set(2,2,-3);scene.add(rimLight);
 const exercises={
- squat:['Kniebeuge','Quadrizeps und Gesäß',/quadriceps|gluteal/,{shin:28,thigh:-65,trunk:32,front:60}],
- quarter:['Viertelkniebeuge','Quadrizeps und Gesäß',/quadriceps|gluteal/,{shin:14,thigh:-28,trunk:13,front:28}],
- hinge:['Hüftbeuge / Good Morning','Gesäß, Beinbeuger und Rückenstrecker',/gluteal|hamstrings|back_muscles/,{shin:2,thigh:-16,trunk:60}],
- calf:['Wadenheben','Waden',/^calf/,{heel:24}],
- curl:['Armbeugen beidseits','Oberarmbeuger',/upper_arm_muscles/,{curl:108}],
- alt:['Armbeugen im Wechsel','Oberarmbeuger',/upper_arm_muscles/,{alternate:105}],
- lateral:['Seitheben','Deltamuskeln',/deltoid/,{side:73,curl:10}],
- raise:['Frontheben','Vordere Schulter',/deltoid/,{front:78,curl:8}],
- row:['Vorgebeugtes Rudern','Rücken, hintere Schulter und Oberarmbeuger',/back_muscles|deltoid|upper_arm_muscles/,{row:true}]
+ squat:['Kniebeuge','M. quadriceps femoris · Mm. glutei',/quadriceps|gluteal/,{shin:28,thigh:-65,trunk:32,front:60}],
+ quarter:['Viertelkniebeuge','M. quadriceps femoris · Mm. glutei',/quadriceps|gluteal/,{shin:14,thigh:-28,trunk:13,front:28}],
+ hinge:['Hüftbeuge / Good Morning','Mm. glutei · Mm. ischiocrurales · M. erector spinae',/gluteal|hamstrings|back_muscles/,{shin:2,thigh:-16,trunk:60}],
+ calf:['Wadenheben','Musculi posteriores cruris',/^calf/,{heel:24}],
+ curl:['Armbeugen beidseits','Flexores brachii',/upper_arm_muscles/,{curl:108}],
+ alt:['Armbeugen im Wechsel','Flexores brachii',/upper_arm_muscles/,{alternate:105}],
+ lateral:['Seitheben','M. deltoideus',/deltoid/,{side:73,curl:10}],
+ raise:['Frontheben','M. deltoideus (pars clavicularis)',/deltoid/,{front:78,curl:8}],
+ row:['Vorgebeugtes Rudern','Mm. dorsi · M. deltoideus (pars spinalis) · Flexores brachii',/back_muscles|deltoid|upper_arm_muscles/,{row:true}]
 };
 for(const [key,[label]] of Object.entries(exercises))el('exercise').add(new Option(label,key));
 const loader=new THREE.GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -120,23 +120,55 @@ for(const p of parts){
  else parent.attach(p.mesh);
  p.mesh.material=new THREE.MeshStandardMaterial({roughness:.8,side:THREE.DoubleSide});
 }
-const names={
- spine_cervical:'Halswirbelsäule',spine_thoracic:'Brustwirbelsäule',spine_lumbar:'Lendenwirbelsäule',
- sternum:'Brustbein',foot:'Fußknochen',hand:'Handknochen',skull:'Schädel',teeth:'Zähne',mandible:'Unterkiefer',
- clavicle:'Schlüsselbein',ribs:'Rippen',femur:'Oberschenkelknochen',lower_leg:'Schienbein und Wadenbein',
- pelvis:'Becken',humerus:'Oberarmknochen',patella:'Kniescheibe',forearm:'Elle und Speiche',scapula:'Schulterblatt',
- chest_muscles:'Brustmuskulatur',foot_muscles:'Fußmuskulatur',hand_muscles:'Handmuskulatur',
- deltoid:'Deltamuskel',trapezius:'Trapezmuskel',diaphragm:'Zwerchfell',pelvic_floor:'Beckenbodenmuskulatur',
- intercostals:'Zwischenrippenmuskulatur',forearm_muscles:'Unterarmmuskulatur',neck_muscles:'Halsmuskulatur',
- calf:'Wadenmuskulatur',upper_arm_muscles:'Oberarmmuskulatur',back_muscles:'Rückenmuskulatur',
- adductors:'Adduktoren des Oberschenkels',shin_muscles:'Schienbeinmuskulatur',abdominal_muscles:'Bauchmuskulatur',
- gluteal:'Gesäßmuskulatur',iliopsoas:'Lendendarmbeinmuskel',rotator_cuff:'Rotatorenmanschette',
- shoulder_muscles:'Schultermuskulatur',quadriceps:'Vierköpfiger Oberschenkelmuskel (Quadrizeps)',hamstrings:'Hintere Oberschenkelmuskulatur'
+const anatomy={
+ spine_cervical:['Vertebrae cervicales','Halswirbelsäule',0xc2afb1],
+ spine_thoracic:['Vertebrae thoracicae','Brustwirbelsäule',0xe3c4a3],
+ spine_lumbar:['Vertebrae lumbales','Lendenwirbelsäule',0xc6d2ba],
+ sternum:['Sternum','Brustbein',0xcca487],
+ foot:['Ossa pedis','Fußknochen',0xe8cba9],
+ hand:['Ossa manus','Handknochen',0xeadbc1],
+ skull:['Cranium','Schädel',0xf1dfba],
+ teeth:['Dentes','Zähne',0xfffae9],
+ mandible:['Mandibula','Unterkiefer',0xd1ad96],
+ clavicle:['Clavicula','Schlüsselbein',0xe6c287],
+ ribs:['Costae','Rippen',0xf4e7ce],
+ femur:['Femur','Oberschenkelknochen',0xefd8b0],
+ lower_leg:['Tibia et fibula','Schienbein und Wadenbein',0xc7d3cc],
+ pelvis:['Pelvis ossea','Becken',0xc5b1a8],
+ humerus:['Humerus','Oberarmknochen',0xebd9b7],
+ patella:['Patella','Kniescheibe',0xc6947c],
+ forearm:['Radius et ulna','Elle und Speiche',0xc3d2c8],
+ scapula:['Scapula','Schulterblatt',0xb9c9bb],
+ chest_muscles:['Musculi pectorales','Brustmuskulatur',0xbb8184],
+ foot_muscles:['Musculi pedis','Fußmuskulatur',0xad8e9c],
+ hand_muscles:['Musculi manus','Handmuskulatur',0xad8e9c],
+ deltoid:['Musculus deltoideus','Deltamuskel',0xce977f],
+ trapezius:['Musculus trapezius','Trapezmuskel',0xbc949f],
+ diaphragm:['Diaphragma','Zwerchfell',0xc68e7c],
+ pelvic_floor:['Musculi diaphragmatis pelvis','Beckenbodenmuskulatur',0xba838a],
+ intercostals:['Musculi intercostales','Zwischenrippenmuskulatur',0xaa8799],
+ forearm_muscles:['Musculi antebrachii','Unterarmmuskulatur',0xbc90a0],
+ neck_muscles:['Musculi colli','Halsmuskulatur',0xc18b7d],
+ calf:['Musculi posteriores cruris','Wadenmuskulatur',0xbd8993],
+ upper_arm_muscles:['Musculi brachii','Oberarmmuskulatur',0xb57c87],
+ back_muscles:['Musculi dorsi','Rückenmuskulatur',0xa57d8c],
+ adductors:['Musculi adductores femoris','Adduktoren des Oberschenkels',0xa77b92],
+ shin_muscles:['Musculi anteriores cruris','Schienbeinmuskulatur',0xd2a181],
+ abdominal_muscles:['Musculi abdominis','Bauchmuskulatur',0xd3a18e],
+ gluteal:['Musculi glutei','Gesäßmuskulatur',0xbf8580],
+ iliopsoas:['Musculus iliopsoas','Lendendarmbeinmuskel',0xb58c9f],
+ rotator_cuff:['Mm. supraspinatus, infraspinatus, teres minor et subscapularis','Rotatorenmanschette',0xac7a8c],
+ shoulder_muscles:['Musculi humeri','Schultermuskulatur',0xc593a2],
+ quadriceps:['Musculus quadriceps femoris','Vierköpfiger Oberschenkelmuskel (Quadrizeps)',0xcf9c85],
+ hamstrings:['Musculi ischiocrurales','Hintere Oberschenkelmuskulatur',0xb37c91]
 };
+const structureKey=name=>name.replace(/_[lr]$/,'');
 function partName(name){
- const side=name.match(/_([lr])$/);
- return (names[name.replace(/_[lr]$/,'')]||name)+(side?(side[1]==='l'?' · links':' · rechts'):'');
+ const entry=anatomy[structureKey(name)];
+ const side=name.endsWith('_l')?' · links':name.endsWith('_r')?' · rechts':'';
+ return (entry?entry[0]+' ('+entry[1]+')':name)+side;
 }
+const selectedParts=new Set();
 // Render one pixel with the same skinning and depth test as the displayed pose.
 const pickTarget=new THREE.WebGLRenderTarget(1,1),pickCamera=new THREE.PerspectiveCamera();
 const pixel=new Uint8Array(4),canvas=el('view');
@@ -149,6 +181,7 @@ function identify(event){
  const x=Math.floor((event.clientX-rect.left)*w/rect.width),y=Math.floor((event.clientY-rect.top)*h/rect.height);
  if(x<0||x>=w||y<0||y>=h)return;
  pickCamera.copy(camera);pickCamera.layers.set(0);pickCamera.setViewOffset(w,h,x,y,1,1);
+ selectedParts.clear();
  const results=[],originalTarget=renderer.getRenderTarget(),background=renderer.getClearColor(new THREE.Color());
  try{
   renderer.setRenderTarget(pickTarget);renderer.setClearColor(0);
@@ -159,13 +192,14 @@ function identify(event){
    renderer.render(scene,pickCamera);
    renderer.readRenderTargetPixels(pickTarget,0,0,1,1,pixel);
    const hit=parts[pixel[2]-1];
-   if(hit)results.push(label+' · '+partName(hit.name));
+   if(hit){selectedParts.add(hit.name);results.push(label+' · '+partName(hit.name))}
   }
  }finally{
   for(const p of parts){p.mesh.material=p.surface;p.mesh.visible=el(p.layer==='muscles'?'muscles':'bones').checked}
   for(const m of markers)m.visible=el('joints').checked;
   renderer.setRenderTarget(originalTarget);renderer.setClearColor(background,0);
  }
+ appearance(false);
  el('selection').textContent=results.join('   |   ')||'Keine Struktur an dieser Stelle getroffen.';
 }
 let tap=null;
@@ -181,14 +215,18 @@ canvas.addEventListener('pointerup',e=>{
  tap=null;
 });
 
-function appearance(){
- el('selection').textContent='';
+function appearance(clearSelection=true){
+ if(clearSelection){selectedParts.clear();el('selection').textContent=''}
  const [,label,active]=exercises[el('exercise').value];el('groups').textContent='Hervorgehoben: '+label;
  for(const {mesh,layer,name} of parts){
   const muscle=layer==='muscles',overlay=muscle&&el('bones').checked;
   mesh.visible=el(muscle?'muscles':'bones').checked;
-  const mat=mesh.material;mat.color.setHex(muscle?(active.test(name)?0x9f2536:0x939ca4):0xeadcc4);
-  mat.transparent=overlay;mat.opacity=overlay?(active.test(name)?.83:.33):1;mat.depthWrite=!overlay;mat.needsUpdate=true;
+  const mat=mesh.material,selected=selectedParts.has(name);
+  const baseColor=anatomy[structureKey(name)]?.[2]??(muscle?0xba9094:0xeadcc4);
+  mat.color.setHex(baseColor);
+  if(muscle&&active.test(name))mat.color.lerp(new THREE.Color(0x92182b),.82);
+  if(selected)mat.color.setHex(muscle?0xef7864:0xffce55);
+  mat.transparent=overlay;mat.opacity=overlay?(selected?.71:active.test(name)?.83:.42):1;mat.depthWrite=!overlay;mat.needsUpdate=true;
  }
  for(const m of markers)m.visible=el('joints').checked;
 }
