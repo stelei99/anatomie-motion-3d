@@ -1,9 +1,10 @@
 <!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bewegungsanatomie · Anatomie Motion 3D</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#052640;color:#eaf7fd;font:16px system-ui}main{max-width:1000px;margin:auto;padding:16px}h1{font-size:1.5rem;margin:0 0 12px}.tools,fieldset{display:flex;flex-wrap:wrap;gap:12px;align-items:center}fieldset{border:1px solid #48738b;border-radius:10px;margin:12px 0}button,select{font:inherit;background:#07345b;color:white;border:1px solid #6997ad;padding:8px;border-radius:6px}canvas{width:100%;height:clamp(350px,61vh,700px);background:radial-gradient(ellipse at 50% 43%,#29485a 0%,#183549 43%,#0c273b 80%,#092236 100%);box-shadow:inset 0 0 0 1px #37566b;min-height:260px;display:block;border-radius:10px;touch-action:none}input{accent-color:#08a9ef}#phase{flex:1;min-width:90px}small,a{color:#c5e6f3}#status{min-height:1.4em}label{white-space:nowrap}
-</style><main><h1>Bewegungsanatomie</h1><div class="tools"><label for="exercise">Übung</label><select id="exercise"></select><button id="side">Seite</button><button id="front">Vorne</button></div>
+body{background:linear-gradient(160deg,#0b3047,#061c2b 70%);min-height:100vh}main{padding:clamp(12px,3vw,28px)}h1{font-weight:650;letter-spacing:-.035em}.setup{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}.setup label{grid-column:1/-1;font-size:.8rem;color:#bdd1dc}.setup select{min-width:0;width:100%}button,select{min-height:42px;border-color:#41667c;border-radius:9px}fieldset{border:0;padding:0;gap:5px;margin:12px 0}legend{font-size:.8rem;color:#bdd1dc;margin-bottom:4px}fieldset label{display:inline-flex;align-items:center;gap:4px;padding:7px 8px;background:#12394e;border-radius:7px;font-size:.88rem}fieldset input{margin:0}canvas{border-radius:14px;background:radial-gradient(ellipse at 45% 34%,#365567,#1b3748 55%,#102a3c)}#selection:not(:empty){display:grid;gap:8px;padding:10px 12px;background:#103348;border-radius:10px;margin-top:6px}#selection section{padding-left:10px;border-left:3px solid #e98978}#selection section.bone{border-color:#edcc83}#selection b,#selection small{display:block}#selection b{font-weight:600}#status{font-size:.85rem;color:#bfd3de}@media(min-width:680px){.setup{grid-template-columns:auto minmax(170px,340px) auto auto;justify-content:start}.setup label{grid-column:auto}}
+</style><main><h1>Bewegungsanatomie</h1><div class="tools setup"><label for="exercise">Übung</label><select id="exercise"></select><button id="side">Seite</button><button id="front">Vorne</button></div>
 <fieldset><legend>Anatomische Ebenen</legend><label><input type="checkbox" id="muscles" checked> Muskeln</label><label><input type="checkbox" id="bones" checked> Knochen</label><label><input type="checkbox" id="joints" checked> Gelenkzentren</label></fieldset>
-<canvas id="view" aria-label="Drehbares anatomisches Modell"></canvas><strong id="selection" role="status"></strong><p id="status" role="status">Anatomiemodell wird geladen …</p><div class="tools"><button id="play" disabled>Abspielen</button><label for="phase">Bewegung</label><input id="phase" disabled type="range" min="0" max="100" value="0"><output id="percent">0 %</output></div><p id="groups"></p><small>Struktur antippen für Latein und Deutsch. Die Auswahl erscheint korallenrot (Muskel) oder goldgelb (Knochen). Dunkelrot markiert die hervorgehobenen Muskelgruppen. Gelbe Punkte markieren geschätzte Gelenkzentren. Die Bewegungen sind kinematische Annäherungen. <a href="index.html">Zum Anatomieatlas</a></small></main>
+<canvas id="view" aria-label="Drehbares anatomisches Modell"></canvas><div id="selection" role="status"></div><p id="status" role="status">Anatomiemodell wird geladen …</p><div class="tools"><button id="play" disabled>Abspielen</button><label for="phase">Bewegung</label><input id="phase" disabled type="range" min="0" max="100" value="0"><output id="percent">0 %</output></div><p id="groups"></p><small>Struktur antippen für Latein und Deutsch. Die Auswahl erscheint korallenrot (Muskel) oder goldgelb (Knochen). Dunkelrot markiert die hervorgehobenen Muskelgruppen. Gelbe Punkte markieren geschätzte Gelenkzentren. Die Bewegungen sind kinematische Annäherungen. <a href="index.html">Zum Anatomieatlas</a></small></main>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -14,9 +15,9 @@ const el=id=>document.getElementById(id), V=()=>new THREE.Vector3(), rad=THREE.M
 const renderer=new THREE.WebGLRenderer({canvas:el('view'),antialias:true,alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor(0,0);
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(35,1,.01,100),orbit=new THREE.OrbitControls(camera,el('view'));
-scene.add(new THREE.HemisphereLight(0xfff4e8,0x8ca3b3,.78));
-const keyLight=new THREE.DirectionalLight(0xfff0df,.86);keyLight.position.set(-3,4,3);scene.add(keyLight);
-const rimLight=new THREE.DirectionalLight(0xc3e5ff,.52);rimLight.position.set(2,2,-3);scene.add(rimLight);
+scene.add(new THREE.HemisphereLight(0xfff4e8,0x9aaeb8,.95));
+const keyLight=new THREE.DirectionalLight(0xfff3e8,.68);keyLight.position.set(-3,4,3);scene.add(keyLight);
+const rimLight=new THREE.DirectionalLight(0xd4e8fa,.34);rimLight.position.set(2,2,-3);scene.add(rimLight);
 const exercises={
  squat:['Kniebeuge','M. quadriceps femoris · Mm. glutei',/quadriceps|gluteal/,{shin:28,thigh:-65,trunk:32,front:60}],
  quarter:['Viertelkniebeuge','M. quadriceps femoris · Mm. glutei',/quadriceps|gluteal/,{shin:14,thigh:-28,trunk:13,front:28}],
@@ -104,6 +105,32 @@ function bindAcrossJoints(part,segments,limits){
  skinned.frustumCulled=false;
  part.mesh=skinned;
 }
+// Share the shading direction across coincident muscle vertices while keeping
+// the original topology, skin weights and anatomical boundaries intact.
+function smoothMuscleNormals(geometry){
+ const position=geometry.getAttribute('position'),index=geometry.index;
+ const groups=new Map(),atVertex=[],a=V(),b=V(),c=V();
+ for(let i=0;i<position.count;i++){
+  a.fromBufferAttribute(position,i);
+  const key=a.x+','+a.y+','+a.z;
+  if(!groups.has(key))groups.set(key,V());
+  atVertex.push(groups.get(key));
+ }
+ const count=index?index.count:position.count;
+ for(let t=0;t+2<count;t+=3){
+  const i=index?index.getX(t):t,j=index?index.getX(t+1):t+1,k=index?index.getX(t+2):t+2;
+  a.fromBufferAttribute(position,i);b.fromBufferAttribute(position,j);c.fromBufferAttribute(position,k);
+  const face=b.sub(a).cross(c.sub(a));
+  atVertex[i].add(face);atVertex[j].add(face);atVertex[k].add(face);
+ }
+ for(const normal of groups.values())normal.normalize();
+ const values=new Float32Array(position.count*3),previous=geometry.getAttribute('normal');
+ for(let i=0;i<position.count;i++){
+  const normal=atVertex[i];
+  (normal.lengthSq()||!previous?normal:a.fromBufferAttribute(previous,i)).toArray(values,3*i);
+ }
+ geometry.setAttribute('normal',new THREE.BufferAttribute(values,3));
+}
 for(const p of parts){
  const n=p.name,L=limbs[n.slice(-1)];let parent=trunk;
  if(/^pelvis|^pelvic_floor|^gluteal|^iliopsoas/.test(n))parent=pelvis;
@@ -118,6 +145,7 @@ for(const p of parts){
  if(p.layer==='muscles'&&L&&/^(gluteal|iliopsoas|quadriceps|adductors|hamstrings|calf|shin_muscles)_/.test(n))bindLegMuscle(p,L);
  else if(p.layer==='muscles'&&L&&/^(upper_arm_muscles|forearm_muscles|hand_muscles)_/.test(n))bindArmMuscle(p,L);
  else parent.attach(p.mesh);
+ if(p.layer==='muscles')smoothMuscleNormals(p.mesh.geometry);
  p.mesh.material=new THREE.MeshStandardMaterial({roughness:.8,side:THREE.DoubleSide});
 }
 const anatomy={
@@ -163,10 +191,13 @@ const anatomy={
  hamstrings:['Musculi ischiocrurales','Hintere Oberschenkelmuskulatur',0xb37c91]
 };
 const structureKey=name=>name.replace(/_[lr]$/,'');
-function partName(name){
- const entry=anatomy[structureKey(name)];
- const side=name.endsWith('_l')?' · links':name.endsWith('_r')?' · rechts':'';
- return (entry?entry[0]+' ('+entry[1]+')':name)+side;
+function selectionCard(label,name){
+ const [latin,german]=anatomy[structureKey(name)]||[name,''];
+ const side=name.endsWith('_l')?'links':name.endsWith('_r')?'rechts':'';
+ const card=document.createElement('section'),title=document.createElement('b'),detail=document.createElement('small');
+ if(label==='Skelett')card.className='bone';
+ title.textContent=latin;detail.textContent=[label,german,side].filter(Boolean).join(' · ');
+ card.append(title,detail);return card;
 }
 const selectedParts=new Set();
 // Render one pixel with the same skinning and depth test as the displayed pose.
@@ -192,7 +223,7 @@ function identify(event){
    renderer.render(scene,pickCamera);
    renderer.readRenderTargetPixels(pickTarget,0,0,1,1,pixel);
    const hit=parts[pixel[2]-1];
-   if(hit){selectedParts.add(hit.name);results.push(label+' · '+partName(hit.name))}
+   if(hit){selectedParts.add(hit.name);results.push(selectionCard(label,hit.name))}
   }
  }finally{
   for(const p of parts){p.mesh.material=p.surface;p.mesh.visible=el(p.layer==='muscles'?'muscles':'bones').checked}
@@ -200,7 +231,7 @@ function identify(event){
   renderer.setRenderTarget(originalTarget);renderer.setClearColor(background,0);
  }
  appearance(false);
- el('selection').textContent=results.join('   |   ')||'Keine Struktur an dieser Stelle getroffen.';
+ el('selection').replaceChildren(...(results.length?results:['Keine Struktur an dieser Stelle getroffen.']));
 }
 let tap=null;
 canvas.addEventListener('pointerdown',e=>{
@@ -225,7 +256,7 @@ function appearance(clearSelection=true){
   const baseColor=anatomy[structureKey(name)]?.[2]??(muscle?0xba9094:0xeadcc4);
   mat.color.setHex(baseColor);
   if(muscle&&active.test(name))mat.color.lerp(new THREE.Color(0x92182b),.82);
-  if(selected)mat.color.setHex(muscle?0xef7864:0xffce55);
+  if(selected)mat.color.setHex(muscle?0xce766b:0xffce55);
   mat.transparent=overlay;mat.opacity=overlay?(selected?.71:active.test(name)?.83:.42):1;mat.depthWrite=!overlay;mat.needsUpdate=true;
  }
  for(const m of markers)m.visible=el('joints').checked;
