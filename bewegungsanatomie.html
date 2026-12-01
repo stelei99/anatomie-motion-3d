@@ -226,7 +226,7 @@ const anatomy={
  gastro_medial:['M. gastrocnemius · Caput mediale','Innerer Wadenmuskelkopf',0xbb6266],
  gastro_lateral:['M. gastrocnemius · Caput laterale','Äußerer Wadenmuskelkopf',0x984853],
  soleus:['Musculus soleus','Schollenmuskel',0xac7067],
- achilles:['Tendo calcaneus','Achillessehne',0xe6dcc1],
+ achilles:['Tendo calcaneus','Achillessehne',0xc2d6e0],
  flexor_digitorum_longus:['M. flexor digitorum longus','Langer Zehenbeuger',0xaa777b],
  flexor_hallucis_longus:['M. flexor hallucis longus','Langer Großzehenbeuger',0xaa777b],
  plantaris:['Musculus plantaris','Langer Fußsohlenmuskel',0xaa777b],
@@ -527,15 +527,22 @@ if(initialFocus&&Array.from(focus.options).some(option=>option.value===initialFo
  if(requestedFocus==='wade'||initialFocus.startsWith('soleus_'))el('exercise').value='calf';
  el('joints').checked=false;
 }
+// Separately modelled connective tissue stays with its muscle in isolated views.
+const companionSurface={
+ soleus:'achilles',gastro_medial:'achilles',gastro_lateral:'achilles',
+ tensor_fasciae_latae:'iliotibial_tract',gluteus_maximus:'iliotibial_tract'
+};
 function inFocus(name){
  if(!focus.value||attachmentHighlights.has(name))return true;
  const members=focusSets[structureKey(focus.value)]?.[1];
  if(members)return name.slice(-2)===focus.value.slice(-2)&&members.includes(structureKey(name));
- return name===focus.value;
+ const side=focus.value.match(/_[lr]$/)?.[0];
+ const companion=companionSurface[structureKey(focus.value)];
+ return name===focus.value||Boolean(side&&companion&&name===companion+side);
 }
 focus.onchange=()=>{
  if(focus.value)el('muscles').checked=true;
- frameMuscle();appearance();
+ appearance();frameMuscle();
 };
 const selectedParts=new Set();
 // Render one pixel with the same skinning and depth test as the displayed pose.
