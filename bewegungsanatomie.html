@@ -19,9 +19,9 @@ scene.add(new THREE.HemisphereLight(0xfff4e8,0x9aaeb8,.95));
 const keyLight=new THREE.DirectionalLight(0xfff3e8,.68);keyLight.position.set(-3,4,3);scene.add(keyLight);
 const rimLight=new THREE.DirectionalLight(0xd4e8fa,.34);rimLight.position.set(2,2,-3);scene.add(rimLight);
 const exercises={
- squat:['Kniebeuge','M. quadriceps femoris · Mm. glutei',/quadriceps|rectus_femoris|vastus_|gluteal/,{shin:28,thigh:-65,trunk:32,front:60}],
- quarter:['Viertelkniebeuge','M. quadriceps femoris · Mm. glutei',/quadriceps|rectus_femoris|vastus_|gluteal/,{shin:14,thigh:-28,trunk:13,front:28}],
- hinge:['Hüftbeuge / Good Morning','Mm. glutei · Mm. ischiocrurales · M. erector spinae',/gluteal|hamstrings|back_muscles/,{shin:2,thigh:-16,trunk:60}],
+ squat:['Kniebeuge','M. quadriceps femoris · M. gluteus maximus',/quadriceps|rectus_femoris|vastus_|gluteal|gluteus_maximus/,{shin:28,thigh:-65,trunk:32,front:60}],
+ quarter:['Viertelkniebeuge','M. quadriceps femoris · M. gluteus maximus',/quadriceps|rectus_femoris|vastus_|gluteal|gluteus_maximus/,{shin:14,thigh:-28,trunk:13,front:28}],
+ hinge:['Hüftbeuge / Good Morning','M. gluteus maximus · Mm. ischiocrurales · M. erector spinae',/gluteal|gluteus_maximus|hamstrings|back_muscles/,{shin:2,thigh:-16,trunk:60}],
  calf:['Wadenheben','M. gastrocnemius · M. soleus',/^(calf|gastro_|soleus)/,{heel:24}],
  curl:['Armbeugen beidseits','Flexores brachii',/upper_arm_muscles/,{curl:108}],
  alt:['Armbeugen im Wechsel','Flexores brachii',/upper_arm_muscles/,{alternate:105}],
@@ -151,7 +151,10 @@ for(const p of parts){
 // Triangle runs verified against the connected surfaces of anatomy-male.glb 0.1.0.
 const ribOrder=[8,11,5,1,4,9,2,7,6,10,3,12];
 const ribNames=ribOrder.map(number=>'rib_'+number);
+const glutealSurfaces=['hip_other','gluteus_maximus','gluteus_medius','gluteus_minimus','hip_other'];
 const surfaceRuns={
+ gluteal_l:[glutealSurfaces,[278,572,438,640,2002]],
+ gluteal_r:[glutealSurfaces,[284,570,420,626,2026]],
  calf_l:[["gastro_lateral","achilles","flexor_digitorum_longus","flexor_hallucis_longus","plantaris","popliteus","soleus","tibialis_posterior","gastro_medial"],[170,1144,706,324,160,120,352,1716,266]],
  calf_r:[["gastro_lateral","gastro_medial","achilles","flexor_digitorum_longus","flexor_hallucis_longus","plantaris","popliteus","soleus","tibialis_posterior"],[162,262,1164,712,314,160,108,346,1716]],
  quadriceps_l:[["rectus_femoris","sartorius","vastus_intermedius","vastus_lateralis","vastus_medialis"],[436,626,478,556,366]],
@@ -181,12 +184,23 @@ for(const part of parts.slice()){
  if(geometry.index?.count!==3*counts.reduce((sum,n)=>sum+n,0))continue;
  const side=part.name.match(/_[lr]$/)?.[0]||'';
  let offset=0;
- const bones=names.map((key,i)=>{
+ const ranges=new Map();
+ names.forEach((key,i)=>{
+  const end=offset+3*counts[i];
+  if(!ranges.has(key))ranges.set(key,[]);
+  ranges.get(key).push(geometry.index.array.subarray(offset,end));
+  offset=end;
+ });
+ const segments=Array.from(ranges,([key,slices])=>{
   const segment=new THREE.BufferGeometry();
   for(const [attribute,buffer] of Object.entries(geometry.attributes))segment.setAttribute(attribute,buffer);
-  const end=offset+3*counts[i];
-  segment.setIndex(new THREE.BufferAttribute(geometry.index.array.subarray(offset,end),1));
-  offset=end;
+  let indices=slices[0];
+  if(slices.length>1){
+   indices=new geometry.index.array.constructor(slices.reduce((sum,slice)=>sum+slice.length,0));
+   let start=0;
+   for(const slice of slices){indices.set(slice,start);start+=slice.length}
+  }
+  segment.setIndex(new THREE.BufferAttribute(indices,1));
   const mesh=original.clone(false);
   mesh.geometry=segment;
   mesh.material=original.material.clone();
@@ -195,9 +209,13 @@ for(const part of parts.slice()){
   return {mesh,layer:part.layer,name:mesh.name};
  });
  original.removeFromParent();
- parts.splice(parts.indexOf(part),1,...bones);
+ parts.splice(parts.indexOf(part),1,...segments);
 }
 const anatomy={
+ gluteus_maximus:['Musculus gluteus maximus','Großer Gesäßmuskel',0xa94e56],
+ gluteus_medius:['Musculus gluteus medius','Mittlerer Gesäßmuskel',0xc77a72],
+ gluteus_minimus:['Musculus gluteus minimus','Kleiner Gesäßmuskel',0x945969],
+ hip_other:['Regio coxae','Weitere Strukturen der Hüftregion',0xb19091],
  gastro_medial:['M. gastrocnemius · Caput mediale','Innerer Wadenmuskelkopf',0xbb6266],
  gastro_lateral:['M. gastrocnemius · Caput laterale','Äußerer Wadenmuskelkopf',0x984853],
  soleus:['Musculus soleus','Schollenmuskel',0xac7067],
@@ -316,6 +334,7 @@ function selectionCard(label,name){
 }
 const focus=el('muscleFocus');
 const focusSets={
+ gesaess:['Gesäßmuskulatur',['gluteus_maximus','gluteus_medius','gluteus_minimus']],
  flexors:['Hüftbeuger',['iliacus','psoas_major']],
  wade:['Wade mit Achillessehne',['gastro_medial','gastro_lateral','soleus','achilles']],
  quadrizeps:['Quadrizeps',['rectus_femoris','vastus_lateralis','vastus_medialis','vastus_intermedius']]
@@ -335,7 +354,7 @@ const muscleList=parts.filter(p=>p.layer==='muscles').map(p=>{
 });
 for(const option of muscleList.sort((a,b)=>a.text.localeCompare(b.text,'de')))focus.add(option);
 const requestedFocus=new URLSearchParams(location.search).get('fokus');
-const initialFocus={hueftbeuger:'flexors_l',wade:'wade_l',quadrizeps:'quadrizeps_l'}[requestedFocus];
+const initialFocus={gesaess:'gesaess_l',hueftbeuger:'flexors_l',wade:'wade_l',quadrizeps:'quadrizeps_l'}[requestedFocus];
 if(initialFocus&&Array.from(focus.options).some(option=>option.value===initialFocus)){
  focus.value=initialFocus;
  if(requestedFocus==='wade')el('exercise').value='calf';
@@ -375,7 +394,7 @@ function identify(event){
    renderer.render(scene,pickCamera);
    renderer.readRenderTargetPixels(pickTarget,0,0,1,1,pixel);
    const hit=parts[(pixel[0]*65536+pixel[1]*256+pixel[2])-1];
-   if(hit){selectedParts.add(hit.name);results.push(selectionCard(hit.name.startsWith('achilles_')?'Sehne':label,hit.name))}
+   if(hit){selectedParts.add(hit.name);results.push(selectionCard(hit.name.startsWith('achilles_')?'Sehne':hit.name.startsWith('hip_other_')?'Hüftregion':label,hit.name))}
   }
  }finally{
   for(const p of parts){p.mesh.material=p.surface;p.mesh.visible=el(p.layer==='muscles'?'muscles':'bones').checked}
@@ -482,7 +501,7 @@ function frameMuscle(){
  }
  camera.position.copy(orbit.target).addScaledVector(direction,distance);orbit.update();
 }
-camera.position.copy(target).add(new THREE.Vector3(.65,.095,requestedFocus==='wade'?-1:1).normalize().multiplyScalar(height*1.78));
+camera.position.copy(target).add(new THREE.Vector3(.65,.095,['wade','gesaess'].includes(requestedFocus)?-1:1).normalize().multiplyScalar(height*1.78));
 pose(0);frameMuscle();appearance();el('play').disabled=el('phase').disabled=false;el('status').textContent='Für den Namen eine Struktur antippen oder anklicken · Drehen durch Ziehen · Zoomen mit zwei Fingern oder Mausrad';
 let last=0;renderer.setAnimationLoop(t=>{if(playing){time+=Math.min(.06,(t-last)/1000)*1.6;pose((1-Math.cos(time))/2)}last=t;renderer.render(scene,camera)});
 })().catch(e=>document.getElementById('status').textContent='3D-Ansicht konnte nicht geladen werden: '+e.message);
