@@ -2,9 +2,9 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#052640;color:#eaf7fd;font:16px system-ui}main{max-width:1000px;margin:auto;padding:16px}h1{font-size:1.5rem;margin:0 0 12px}.tools,fieldset{display:flex;flex-wrap:wrap;gap:12px;align-items:center}fieldset{border:1px solid #48738b;border-radius:10px;margin:12px 0}button,select{font:inherit;background:#07345b;color:white;border:1px solid #6997ad;padding:8px;border-radius:6px}canvas{width:100%;height:clamp(350px,61vh,700px);background:radial-gradient(ellipse at 50% 43%,#29485a 0%,#183549 43%,#0c273b 80%,#092236 100%);box-shadow:inset 0 0 0 1px #37566b;min-height:260px;display:block;border-radius:10px;touch-action:none}input{accent-color:#08a9ef}#phase{flex:1;min-width:90px}small,a{color:#c5e6f3}#status{min-height:1.4em}label{white-space:nowrap}
 body{background:linear-gradient(160deg,#0b3047,#061c2b 70%);min-height:100vh}main{padding:clamp(12px,3vw,28px)}h1{font-weight:650;letter-spacing:-.035em}.setup{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}.setup label{grid-column:1/-1;font-size:.8rem;color:#bdd1dc}.setup select{min-width:0;width:100%}button,select{min-height:42px;border-color:#41667c;border-radius:9px}fieldset{border:0;padding:0;gap:5px;margin:12px 0}legend{font-size:.8rem;color:#bdd1dc;margin-bottom:4px}fieldset label{display:inline-flex;align-items:center;gap:4px;padding:7px 8px;background:#12394e;border-radius:7px;font-size:.88rem}fieldset input{margin:0}canvas{border-radius:14px;background:radial-gradient(ellipse at 45% 34%,#365567,#1b3748 55%,#102a3c)}#selection:not(:empty){display:grid;gap:8px;padding:10px 12px;background:#103348;border-radius:10px;margin-top:6px}#selection section{padding-left:10px;border-left:3px solid #e98978}#selection section.bone{border-color:#edcc83}#selection b,#selection small{display:block}#selection b{font-weight:600}#status{font-size:.85rem;color:#bfd3de}@media(min-width:680px){.setup{grid-template-columns:auto minmax(170px,340px) auto auto;justify-content:start}.setup label{grid-column:auto}}
-.focusControl{display:flex;align-items:center;gap:8px;margin:10px 0}.focusControl select{min-width:0;max-width:100%;flex:1}@media(min-width:680px){.focusControl select{flex:0 1 420px}}</style><main><h1>Bewegungsanatomie</h1><div class="tools setup"><label for="exercise">Übung</label><select id="exercise"></select><button id="side">Seite</button><button id="front">Vorne</button></div>
+.focusControl{display:flex;align-items:center;gap:8px;margin:10px 0}.focusControl select{min-width:0;max-width:100%;flex:1}@media(min-width:680px){.focusControl select{flex:0 1 420px}}#attachmentPanel:not(:empty){border-radius:10px;background:#103348;margin-top:8px;padding:12px}#attachmentPanel label{display:block;margin-top:8px;white-space:normal}#attachmentPanel select{max-width:100%}#attachmentPanel dl{margin:.65em 0;display:grid;grid-template-columns:auto 1fr;gap:.45em .8em}#attachmentPanel dt{color:#c6e4ed;font-weight:600}#attachmentPanel dd{margin:0}.attachmentActions{display:flex;flex-wrap:wrap;gap:6px}.attachmentActions button[aria-pressed=true]{outline:2px solid #ffcb05}#attachmentPanel small,#attachmentPanel a{display:block;margin-top:6px;font-size:.8rem}@media(max-width:480px){#attachmentPanel dl{display:block}#attachmentPanel dt:not(:first-child){margin-top:.45em}}</style><main><h1>Bewegungsanatomie</h1><div class="tools setup"><label for="exercise">Übung</label><select id="exercise"></select><button id="side">Seite</button><button id="front">Vorne</button></div>
 <fieldset><legend>Anatomische Ebenen</legend><label><input type="checkbox" id="muscles" checked> Muskeln</label><label><input type="checkbox" id="bones" checked> Knochen</label><label><input type="checkbox" id="joints" checked> Gelenkzentren</label></fieldset><label class="focusControl" for="muscleFocus">Muskelfokus <select id="muscleFocus"><option value="">Alle Muskeln</option></select></label>
-<canvas id="view" aria-label="Drehbares anatomisches Modell"></canvas><div id="selection" role="status"></div><p id="status" role="status">Anatomiemodell wird geladen …</p><div class="tools"><button id="play" disabled>Abspielen</button><label for="phase">Bewegung</label><input id="phase" disabled type="range" min="0" max="100" value="0"><output id="percent">0 %</output></div><p id="groups"></p><small>Struktur antippen für Latein und Deutsch. Die Auswahl erscheint korallenrot (Muskel) oder goldgelb (Knochen). Dunkelrot markiert die hervorgehobenen Muskelgruppen. Gelbe Punkte markieren geschätzte Gelenkzentren. Die Bewegungen sind kinematische Annäherungen. <a href="index.html">Zum Anatomieatlas</a></small></main>
+<canvas id="view" aria-label="Drehbares anatomisches Modell"></canvas><div id="selection" role="status"></div><section id="attachmentPanel" aria-label="Muskelbefestigungen"></section><p id="status" role="status">Anatomiemodell wird geladen …</p><div class="tools"><button id="play" disabled>Abspielen</button><label for="phase">Bewegung</label><input id="phase" disabled type="range" min="0" max="100" value="0"><output id="percent">0 %</output></div><p id="groups"></p><small>Struktur antippen für Latein und Deutsch. Die Auswahl erscheint korallenrot (Muskel) oder goldgelb (Knochen). Dunkelrot markiert die hervorgehobenen Muskelgruppen. Gelbe Punkte markieren geschätzte Gelenkzentren. Die Bewegungen sind kinematische Annäherungen. <a href="index.html">Zum Anatomieatlas</a></small></main>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -331,6 +331,165 @@ for(const region of ['spine_cervical','spine_thoracic','spine_lumbar']){
  }
 }
 const structureKey=name=>name.replace(/_[lr]$/,'');
+const attachments={
+ gluteus_maximus:[["", "Hinteres Darmbein, dorsales Kreuz- und Steißbein sowie Lig. sacrotuberale.", "Tractus iliotibialis und Tuberositas glutea am Femur.", "Ein großer Teil der Fasern strahlt in den Tractus ein. Tiefere Fasern setzen am Femur an.", "coxa sacral", "femur iliotibial_tract"]],
+ gluteus_medius:[["", "Außenfläche des Darmbeins zwischen vorderer und hinterer Gesäßlinie.", "Laterale Fläche des Trochanter major.", "Breite Ansatzsehne an der Außenseite des großen Rollhügels.", "coxa", "femur"]],
+ gluteus_minimus:[["", "Außenfläche des Darmbeins zwischen vorderer und unterer Gesäßlinie.", "Vordere Fläche des Trochanter major, mit Verbindung zur Hüftkapsel.", "Die Ansatzsehne liegt tief unter dem Gluteus medius.", "coxa", "femur"]],
+ piriformis:[["", "Vorderfläche des Kreuzbeins, meist auf Höhe S2–S4.", "Oberer Rand des Trochanter major.", "Die Sehne erreicht den Rollhügel nach dem Austritt durch das große Sitzbeinloch.", "sacral", "femur"]],
+ gemellus_superior:[["", "Spina ischiadica des Sitzbeins.", "Mediale Fläche des Trochanter major über die Sehne des Obturatorius internus.", "Schließt sich der gemeinsamen Ansatzsehne von oben an.", "coxa", "femur"]],
+ gemellus_inferior:[["", "Sitzbeinhöcker.", "Mediale Fläche des Trochanter major über die Sehne des Obturatorius internus.", "Schließt sich der gemeinsamen Ansatzsehne von unten an.", "coxa", "femur"]],
+ obturator_internus:[["", "Innenseite der Membrana obturatoria und angrenzendes Hüftbein.", "Mediale Fläche des Trochanter major.", "Die Sehne ändert am kleinen Sitzbeinloch ihre Richtung.", "coxa", "femur"]],
+ obturator_externus:[["", "Außenseite der Membrana obturatoria und knöcherner Rand des Hüftlochs.", "Fossa trochanterica des Femurs.", "Die Sehne verläuft unter und hinter dem Schenkelhals.", "coxa", "femur"]],
+ quadratus_femoris:[["", "Außenrand des Sitzbeinhöckers.", "Tuberculum quadratum der Crista intertrochanterica.", "Kurzer, breiter Ansatz an der Rückseite des proximalen Femurs.", "coxa", "femur"]],
+ tensor_fasciae_latae:[["", "Vorderer Darmbeinkamm und Spina iliaca anterior superior.", "Tractus iliotibialis, der zur lateralen proximalen Tibia zieht.", "Der Muskel geht in die verstärkte Oberschenkelfaszie über.", "coxa", "iliotibial_tract tibia"]],
+ gastro_medial:[["", "Femur unmittelbar oberhalb des medialen Kondylus.", "Über die Achillessehne am hinteren Fersenbeinhöcker.", "Die Sehnenplatte vereinigt sich mit Anteilen des lateralen Kopfes und des Soleus.", "femur", "achilles calcaneus"]],
+ gastro_lateral:[["", "Außenfläche des lateralen Femurkondylus.", "Über die Achillessehne am hinteren Fersenbeinhöcker.", "Beide Gastrocnemiusköpfe tragen zur gemeinsamen Achillessehne bei.", "femur", "achilles calcaneus"]],
+ soleus:[["", "Hinteres Fibulaköpfchen, proximale Fibula, Linea musculi solei der Tibia und Sehnenbogen.", "Über die Achillessehne am hinteren Fersenbeinhöcker.", "Sehnenplatten im Muskel gehen distal in die Achillessehne über.", "fibula tibia", "achilles calcaneus"]],
+ plantaris:[["", "Laterale suprakondyläre Linie des Femurs und schräge Kniekehlenbandanteile.", "Hinteres Fersenbein, mit variablem Bezug zur Achillessehne.", "Sehr lange, dünne Sehne entlang der medialen Achillesseite.", "femur", "calcaneus"]],
+ popliteus:[["", "Lateraler Femurkondylus, mit Verbindung zum Außenmeniskus.", "Hintere proximale Tibia oberhalb der Soleuslinie.", "Die proximale Sehne liegt innerhalb der Gelenkkapsel.", "femur", "tibia"]],
+ tibialis_posterior:[["", "Rückflächen von Tibia und Fibula sowie Membrana interossea.", "Vor allem Tuberositas ossis navicularis, mit Ausläufern zu weiteren Fußwurzel- und Mittelfußknochen.", "Die Sehne zieht hinter dem Innenknöchel zum inneren Fußgewölbe.", "tibia fibula", "navicular"]],
+ flexor_digitorum_longus:[["", "Hinterfläche der Tibia unterhalb der Soleuslinie.", "Basen der Endglieder der Zehen II–V plantar.", "Hinter dem Innenknöchel zum Fuß, dort Aufteilung in vier Endsehnen.", "tibia", "fd2 fd3 fd4 fd5"]],
+ flexor_hallucis_longus:[["", "Distale Hinterfläche der Fibula und Membrana interossea.", "Plantare Basis des Großzehenendglieds.", "Die Sehne zieht hinter dem Sprungbein und unter dem Sustentaculum tali zur Großzehe.", "fibula", "fd1"]],
+ rectus_femoris:[["", "Spina iliaca anterior inferior und Pfannenrand oberhalb des Hüftgelenks.", "Basis der Patella, Kraftübertragung über das Lig. patellae zur Tuberositas tibiae.", "Zwei proximale Sehnenursprünge, distal gemeinsame Quadrizepssehne.", "coxa", "patella tibia"]],
+ vastus_lateralis:[["", "Trochanter major und laterale Lippe der Linea aspera.", "Patella und über das Lig. patellae die Tuberositas tibiae.", "Lateraler Anteil der Quadrizepssehne und des Patellaretinakulums.", "femur", "patella tibia"]],
+ vastus_medialis:[["", "Linea intertrochanterica und mediale Lippe der Linea aspera.", "Patella und über das Lig. patellae die Tuberositas tibiae.", "Medialer Anteil der Quadrizepssehne und des Patellaretinakulums.", "femur", "patella tibia"]],
+ vastus_intermedius:[["", "Vorder- und Außenfläche des Femurschafts.", "Patella und über das Lig. patellae die Tuberositas tibiae.", "Tiefer Anteil der Quadrizepssehne.", "femur", "patella tibia"]],
+ sartorius:[["", "Spina iliaca anterior superior.", "Obere mediale Tibia am Pes anserinus.", "Die flache Endsehne bildet mit Gracilis und Semitendinosus den oberflächlichen Gänsefuß.", "coxa", "tibia"]],
+ iliacus:[["", "Fossa iliaca an der Innenseite des Darmbeins.", "Trochanter minor und angrenzender Femur.", "Die Fasern schließen sich überwiegend der Iliopsoassehne an.", "coxa", "femur"]],
+ psoas_major:[["", "Wirbelkörper und Bandscheiben T12–L5 sowie Querfortsätze L1–L5.", "Trochanter minor des Femurs.", "Die Iliopsoassehne zieht vor dem Hüftgelenk zum kleinen Rollhügel.", "T12 L1 L2 L3 L4 L5", "femur"]],
+ deltoid:[["", "Laterales Drittel der Clavicula, Acromion und Spina scapulae.", "Tuberositas deltoidea des Humerus.", "Die drei Abschnitte laufen zu einer gemeinsamen Ansatzregion zusammen.", "clavicle scapula", "humerus"]],
+ trapezius:[["", "Hinterhauptbein, Lig. nuchae und Dornfortsätze C7–T12.", "Laterales Drittel der Clavicula, Acromion und Spina scapulae.", "Breite sehnige Abschnitte am Ursprung und am medialen Ende der Schulterblattgräte.", "skull C7 T1 T2 T3 T4 T5 T6 T7 T8 T9 T10 T11 T12", "clavicle scapula"]],
+ diaphragm:[["", "Schwertfortsatz, untere sechs Rippen mit Knorpeln und Lendenwirbelsäule über die Zwerchfellschenkel.", "Centrum tendineum.", "Die Fasern laufen aus mehreren Richtungen in eine zentrale Sehnenplatte.", "sternum rib_7 rib_8 rib_9 rib_10 rib_11 rib_12 L1 L2 L3", ""]],
+ rotator_cuff:[["Supraspinatus", "Fossa supraspinata der Scapula.", "Obere Facette des Tuberculum majus.", "Sehne zieht unter dem Acromion zum Oberarm.", "scapula", "humerus"],
+  ["Infraspinatus", "Fossa infraspinata der Scapula.", "Mittlere Facette des Tuberculum majus.", "Ansatzsehne verstärkt die hintere Schulterkapsel.", "scapula", "humerus"],
+  ["Teres minor", "Lateraler Schulterblattrand.", "Untere Facette des Tuberculum majus.", "Kurze Sehne an der hinteren Schulterkapsel.", "scapula", "humerus"],
+  ["Subscapularis", "Fossa subscapularis auf der Rippenseite des Schulterblatts.", "Tuberculum minus des Humerus.", "Breite Sehne an der Vorderseite des Schultergelenks.", "scapula", "humerus"]],
+ chest_muscles:[["Pectoralis major", "Mediale Clavicula, Sternum, obere Rippenknorpel und vordere Rektusscheide.", "Laterale Lippe des Sulcus intertubercularis.", "Breite Ansatzsehne an der Vorderseite des Oberarms.", "clavicle sternum", "humerus"],
+  ["Pectoralis minor", "Meist Rippen III–V.", "Processus coracoideus der Scapula.", "Kurze Endsehne am Rabenschnabelfortsatz.", "rib_3 rib_4 rib_5", "scapula"]],
+ upper_arm_muscles:[["Biceps brachii", "Langer Kopf am Tuberculum supraglenoidale und Labrum, kurzer Kopf am Processus coracoideus.", "Tuberositas radii und Unterarmfaszie.", "Die lange Ursprungssehne zieht durch die Bizepsrinne. Distal zweigt die Bizepsaponeurose ab.", "scapula", "radius"],
+  ["Brachialis", "Vordere distale Hälfte des Humerus.", "Tuberositas ulnae und Processus coronoideus.", "Breiter Ansatz tief unter der Bizepssehne.", "humerus", "ulna"],
+  ["Triceps brachii", "Langer Kopf unter der Schulterpfanne, lateraler und medialer Kopf an der Humerusrückseite.", "Olecranon der Ulna.", "Gemeinsame Strecksehne an der Ellenbogenrückseite.", "scapula humerus", "ulna"],
+  ["Coracobrachialis", "Processus coracoideus.", "Mittlere mediale Humerusfläche.", "Gemeinsamer proximaler Sehnenursprung mit dem kurzen Bizepskopf.", "scapula", "humerus"]],
+ hamstrings:[["Biceps femoris", "Langer Kopf am Sitzbeinhöcker, kurzer Kopf an Linea aspera und lateraler suprakondylärer Linie.", "Vor allem am Fibulaköpfchen.", "Die gemeinsame Endsehne ist außen am Knie tastbar.", "coxa femur", "fibula"],
+  ["Semitendinosus", "Sitzbeinhöcker.", "Obere mediale Tibia.", "Die lange Endsehne zieht zum Pes anserinus.", "coxa", "tibia"],
+  ["Semimembranosus", "Sitzbeinhöcker.", "Hinterfläche des medialen Tibiakondylus.", "Breite proximale Sehnenplatte und mehrere distale Sehnenzüge.", "coxa", "tibia"]],
+ adductors:[["Adductor longus", "Schambeinkörper unterhalb des Schambeinkamms.", "Mittleres Drittel der Linea aspera.", "Kurze kräftige Ursprungssehne und breiter distaler Ansatz.", "coxa", "femur"],
+  ["Adductor brevis", "Schambeinkörper und unterer Schambeinast.", "Linea pectinea und proximale Linea aspera.", "Breiter Ansatz an der Femurrückseite.", "coxa", "femur"],
+  ["Adductor magnus", "Unterer Schambeinast, Sitzbeinast und Sitzbeinhöcker.", "Linea aspera und mediale suprakondyläre Linie, ischiokruraler Anteil am Tuberculum adductorium.", "Distale Sehne des ischiokruralen Anteils am medialen Femur.", "coxa", "femur"],
+  ["Gracilis", "Schambeinkörper und unterer Schambeinast.", "Obere mediale Tibia.", "Schmale Endsehne im Pes anserinus.", "coxa", "tibia"],
+  ["Pectineus", "Pecten ossis pubis.", "Linea pectinea des Femurs.", "Kurzer Ansatz unterhalb des kleinen Rollhügels.", "coxa", "femur"]],
+ shin_muscles:[["Tibialis anterior", "Lateraler Tibiakondylus, laterale Tibia und Membrana interossea.", "Os cuneiforme mediale und Basis des ersten Mittelfußknochens.", "Sehne über die Vorderseite des Sprunggelenks zum medialen Fuß.", "tibia", "cuneiform1 mt1"],
+  ["Extensor hallucis longus", "Vordere Fibula und Membrana interossea.", "Dorsale Basis des Großzehenendglieds.", "Die lange Sehne verläuft über den Fußrücken.", "fibula", "fd1"],
+  ["Extensor digitorum longus", "Lateraler Tibiakondylus, vordere Fibula und Membrana interossea.", "Mittel- und Endglieder der Zehen II–V.", "Vier Strecksehnen verzweigen sich in die Dorsalaponeurosen.", "tibia fibula", "fm2 fm3 fm4 fm5 fd2 fd3 fd4 fd5"],
+  ["Fibularis longus", "Fibulaköpfchen und proximale laterale Fibula.", "Basis des ersten Mittelfußknochens und mediales Keilbein plantar.", "Sehne hinter dem Außenknöchel und unter dem Würfelbein quer durch die Fußsohle.", "fibula", "mt1 cuneiform1"],
+  ["Fibularis brevis", "Distale laterale Fibula.", "Tuberositas des fünften Mittelfußknochens.", "Sehne hinter dem Außenknöchel zur Fußaußenseite.", "fibula", "mt5"]],
+ back_muscles:[["Latissimus dorsi", "Untere Brustwirbel, Fascia thoracolumbalis, hinterer Darmbeinkamm und untere Rippen.", "Boden des Sulcus intertubercularis des Humerus.", "Flache Endsehne zieht an der hinteren Achselfalte nach vorn.", "coxa T7 T8 T9 T10 T11 T12", "humerus"],
+  ["Erector spinae", "Gemeinsame Sehnenplatte an Kreuzbein, Darmbeinkamm und unteren Wirbelfortsätzen.", "Je nach Faserzug Rippen, Quer- und Dornfortsätze oder Processus mastoideus.", "Iliocostalis, Longissimus und Spinalis besitzen zahlreiche segmentale Befestigungen.", "sacral coxa", ""],
+  ["Multifidus", "Kreuzbein, hinteres Darmbein und Wirbelfortsätze je nach Höhe.", "Dornfortsätze typischerweise zwei bis vier Segmente kranial.", "Viele kurze segmentale Faserzüge mit eigenen Befestigungen.", "sacral coxa", ""]],
+ shoulder_muscles:[["Teres major", "Rückseite des unteren Schulterblattwinkels.", "Mediale Lippe des Sulcus intertubercularis.", "Flache Endsehne in Nachbarschaft zur Latissimussehne.", "scapula", "humerus"],
+  ["Rhomboideus major und minor", "Dornfortsätze C7–T5, je nach Muskel, zusätzlich Nackenband beim Minor.", "Medialer Schulterblattrand an und unter der Spina scapulae.", "Breiter Ansatz entlang des Schulterblattrands.", "C7 T1 T2 T3 T4 T5", "scapula"],
+  ["Serratus anterior", "Außenseiten der oberen acht bis neun Rippen.", "Rippenseite des medialen Schulterblattrands.", "Mehrere Ursprungszacken und flächiger Ansatz.", "rib_1 rib_2 rib_3 rib_4 rib_5 rib_6 rib_7 rib_8", "scapula"]],
+ neck_muscles:[["Sternocleidomastoideus", "Manubrium sterni und mediale Clavicula.", "Processus mastoideus und laterale obere Nackenlinie.", "Zwei proximale Köpfe und breiter Ansatz am Schädel.", "sternum clavicle", "skull"],
+  ["Scaleni", "Querfortsätze der Halswirbel, je nach Muskel unterschiedlich.", "Erste Rippe beim vorderen und mittleren, zweite Rippe beim hinteren Skalenus.", "Kurze Sehnenzüge am Rippenansatz.", "", "rib_1 rib_2"],
+  ["Levator scapulae", "Querfortsätze C1–C4.", "Oberer medialer Schulterblattrand.", "Mehrere Ursprungssehnen an der Halswirbelsäule.", "C1 C2 C3 C4", "scapula"]],
+ abdominal_muscles:[["Rectus abdominis", "Schambeinkamm und Symphyse.", "Rippenknorpel V–VII und Processus xiphoideus.", "Zwischensehnen gliedern den Muskelbauch innerhalb der Rektusscheide.", "coxa", "sternum rib_5 rib_6 rib_7"],
+  ["Obliquus externus abdominis", "Außenflächen der Rippen V–XII.", "Linea alba, Tuberculum pubicum und vorderer Darmbeinkamm.", "Breite Aponeurose, deren Unterrand das Leistenband bildet.", "rib_5 rib_6 rib_7 rib_8 rib_9 rib_10 rib_11 rib_12", "coxa"],
+  ["Obliquus internus abdominis", "Fascia thoracolumbalis, Darmbeinkamm und Leistenband.", "Untere Rippen, Linea alba und Schambein.", "Die Aponeurose beteiligt sich an der Rektusscheide.", "coxa", "rib_10 rib_11 rib_12 coxa"],
+  ["Transversus abdominis", "Innenseiten der unteren Rippenknorpel, Fascia thoracolumbalis, Darmbeinkamm und Leistenband.", "Linea alba und Schambein.", "Breite vordere Sehnenplatte.", "coxa", "coxa"]],
+ pelvic_floor:[["Levator ani", "Schambein, Arcus tendineus und Spina ischiadica, je nach Anteil.", "Dammkörper, Wand von Beckenorganen, Raphe anococcygea und Steißbein, je nach Anteil.", "Breite muskulär-fasziale Aufhängung mit mehreren Befestigungen.", "coxa", "sacral"],
+  ["Coccygeus", "Spina ischiadica.", "Seitlicher Rand von unterem Kreuzbein und Steißbein.", "Faserzüge liegen dem Lig. sacrospinale an.", "coxa", "sacral"]],
+ intercostals:[["Äußere und innere Interkostalmuskeln", "Rippenrand der jeweils oberen Rippe.", "Benachbarter Rand der darunterliegenden Rippe.", "Flächige Befestigung. Äußere und innere Schicht gehen in unterschiedlichen Abschnitten in Membranen über.", "", ""]],
+ forearm_muscles:[["Brachioradialis", "Laterale suprakondyläre Leiste des Humerus.", "Distaler Radius nahe dem Griffelfortsatz.", "Lange distale Sehne an der radialen Unterarmseite.", "humerus", "radius"],
+  ["Flexor digitorum superficialis", "Medialer Epicondylus, Processus coronoideus und Radius.", "Mittelglieder der Finger II–V.", "Vier Sehnen durch den Karpaltunnel. Jede teilt sich vor ihrem Ansatz.", "humerus ulna radius", "hm2 hm3 hm4 hm5"],
+  ["Flexor digitorum profundus", "Proximale Ulna und Membrana interossea.", "Endglieder der Finger II–V.", "Vier tiefe Beugesehnen ziehen durch die Aufspaltung der oberflächlichen Sehnen.", "ulna", "hd2 hd3 hd4 hd5"],
+  ["Extensor digitorum", "Lateraler Epicondylus des Humerus.", "Streckaponeurosen der Finger II–V bis zu Mittel- und Endgliedern.", "Vier Sehnen ziehen über die Handrückseite.", "humerus", "hm2 hm3 hm4 hm5 hd2 hd3 hd4 hd5"],
+  ["Flexor carpi radialis", "Medialer Epicondylus des Humerus.", "Basis des zweiten, oft auch dritten Mittelhandknochens.", "Eigener Sehnenkanal am Os trapezium.", "humerus", "mc2 mc3"],
+  ["Flexor carpi ulnaris", "Medialer Epicondylus, Olecranon und hinterer Ulnarand.", "Erbsenbein, über Bandzüge weiter zu Hakenbein und fünftem Mittelhandknochen.", "Das Erbsenbein liegt in der Ansatzsehne.", "humerus ulna", "pisiform hamate mc5"],
+  ["Flexor pollicis longus", "Vorderseite des Radius und Membrana interossea.", "Basis des Daumenendglieds.", "Die lange Beugesehne verläuft durch den Karpaltunnel.", "radius", "hd1"],
+  ["Extensor carpi radialis longus", "Laterale suprakondyläre Leiste des Humerus.", "Dorsale Basis des zweiten Mittelhandknochens.", "Sehne im zweiten dorsalen Strecksehnenfach.", "humerus", "mc2"],
+  ["Extensor carpi radialis brevis", "Lateraler Epicondylus des Humerus.", "Dorsale Basis des dritten Mittelhandknochens.", "Sehne im zweiten dorsalen Strecksehnenfach.", "humerus", "mc3"],
+  ["Extensor carpi ulnaris", "Lateraler Epicondylus und hinterer Ulnarand.", "Basis des fünften Mittelhandknochens.", "Sehne im sechsten dorsalen Strecksehnenfach.", "humerus ulna", "mc5"],
+  ["Pronator teres", "Medialer Epicondylus und Processus coronoideus.", "Laterale Fläche des mittleren Radius.", "Flacher sehniger Ansatz am Radius.", "humerus ulna", "radius"],
+  ["Pronator quadratus", "Vorderfläche der distalen Ulna.", "Vorderfläche des distalen Radius.", "Kurzer, flächiger Verlauf quer zwischen den beiden Unterarmknochen.", "ulna", "radius"],
+  ["Supinator", "Lateraler Epicondylus, Seiten- und Ringband, Crista musculi supinatoris der Ulna.", "Proximales Drittel des Radius.", "Muskelfasern umgreifen den proximalen Radius.", "humerus ulna", "radius"],
+  ["Extensor pollicis longus", "Hintere Ulna und Membrana interossea.", "Basis des Daumenendglieds dorsal.", "Sehne im dritten Strecksehnenfach um das Tuberculum dorsale radii.", "ulna", "hd1"],
+  ["Extensor pollicis brevis", "Hinterer Radius und Membrana interossea.", "Basis des Daumengrundglieds dorsal.", "Sehne im ersten Strecksehnenfach.", "radius", "hp1"],
+  ["Abductor pollicis longus", "Rückflächen von Radius und Ulna sowie Membrana interossea.", "Basis des ersten Mittelhandknochens.", "Sehne im ersten Strecksehnenfach.", "radius ulna", "mc1"],
+  ["Extensor indicis", "Distale dorsale Ulna und Membrana interossea.", "Streckaponeurose des Zeigefingers.", "Sehne im vierten Strecksehnenfach.", "ulna", "hm2 hd2"],
+  ["Extensor digiti minimi", "Lateraler Epicondylus.", "Streckaponeurose des Kleinfingers.", "Sehne im fünften Strecksehnenfach.", "humerus", "hm5 hd5"],
+  ["Palmaris longus", "Medialer Epicondylus.", "Retinaculum flexorum und Palmaraponeurose.", "Lange, oberflächliche Sehne vor dem Handgelenk. Anatomisch variabel.", "humerus", ""]],
+ hand_muscles:[["Lumbricales manus", "Sehnen des Flexor digitorum profundus.", "Radialer Rand der Streckaponeurosen der Finger II–V.", "Direkter Übergang von einer Beugesehne zur Streckaponeurose.", "", ""],
+  ["Interossei dorsales manus", "Benachbarte Seiten der Mittelhandknochen.", "Grundglieder und Streckaponeurosen der Finger II–IV.", "Kurze Sehnen, über die die Zwischenknochenmuskeln auch in den Streckapparat einstrahlen.", "mc1 mc2 mc3 mc4 mc5", "hp2 hp3 hp4"],
+  ["Abductor pollicis brevis", "Kahnbein, großes Vieleckbein und Retinaculum flexorum.", "Radiale Basis des Daumengrundglieds.", "Kurze Ansatzsehne, teilweise zur Streckaponeurose.", "scaphoid trapezium", "hp1"],
+  ["Opponens pollicis", "Großes Vieleckbein und Retinaculum flexorum.", "Radiale Längsseite des ersten Mittelhandknochens.", "Breiter Ansatz entlang des Mittelhandknochens.", "trapezium", "mc1"],
+  ["Flexor pollicis brevis", "Retinaculum flexorum und Handwurzelknochen, je nach Kopf.", "Radiale Basis des Daumengrundglieds.", "Ansatz über das radiale Sesambein.", "trapezium trapezoid capitate", "hp1"],
+  ["Adductor pollicis", "Kopfbein und Basen benachbarter Mittelhandknochen sowie Schaft des dritten Mittelhandknochens.", "Ulnare Basis des Daumengrundglieds.", "Ansatz über das ulnare Sesambein.", "capitate mc2 mc3", "hp1"],
+  ["Abductor digiti minimi manus", "Erbsenbein und Sehne des Flexor carpi ulnaris.", "Ulnare Basis des fünften Fingergrundglieds.", "Kurze Sehne auf der Kleinfingerseite.", "pisiform", "hp5"],
+  ["Flexor digiti minimi brevis manus", "Haken des Hakenbeins und Retinaculum flexorum.", "Basis des fünften Fingergrundglieds.", "Kurze Ansatzsehne am Grundgelenk.", "hamate", "hp5"],
+  ["Opponens digiti minimi", "Haken des Hakenbeins und Retinaculum flexorum.", "Ulnarer Rand des fünften Mittelhandknochens.", "Länglicher Ansatz entlang der Mittelhand.", "hamate", "mc5"],
+  ["Interossei palmares", "Mittelhandknochen II, IV und V.", "Grundglieder und Streckaponeurosen derselben Finger auf der dem Mittelfinger zugewandten Seite.", "Die Ansatzsehnen strahlen in die Streckhauben ein.", "mc2 mc4 mc5", "hp2 hp4 hp5"],
+  ["Palmaris brevis", "Palmaraponeurose und Retinaculum flexorum.", "Haut am ulnaren Handrand.", "Kurzer Hautmuskel mit faszialem Ursprung.", "", ""]],
+ foot_muscles:[["Flexor digitorum brevis", "Medialer Fersenbeinhöcker und Plantaraponeurose.", "Mittelglieder der Zehen II–V.", "Vier gespaltene Endsehnen lassen die langen Zehenbeuger hindurchtreten.", "calcaneus", "fm2 fm3 fm4 fm5"],
+  ["Abductor hallucis", "Medialer Fersenbeinhöcker, Retinaculum flexorum und Plantaraponeurose.", "Mediale Basis des Großzehengrundglieds über das mediale Sesambein.", "Die Endsehne zieht am inneren Fußrand nach vorn.", "calcaneus", "ses_med fp1"],
+  ["Extensor digitorum brevis und Extensor hallucis brevis", "Obere Außenfläche des Calcaneus.", "Strecksehnen der Zehen II–IV bzw. Großzehengrundglied.", "Kurze dorsale Sehnen auf dem Fußrücken.", "calcaneus", "fp1"],
+  ["Abductor digiti minimi pedis", "Fersenbeinhöcker und Plantaraponeurose.", "Laterale Basis des fünften Zehengrundglieds.", "Verläuft entlang des äußeren Fußrands.", "calcaneus", "fp5"],
+  ["Quadratus plantae", "Plantare Fersenbeinfläche.", "Sehne des Flexor digitorum longus.", "Greift direkt an der langen Zehenbeugersehne an.", "calcaneus", ""],
+  ["Lumbricales pedis", "Sehnen des Flexor digitorum longus.", "Medial an den Streckaponeurosen der Zehen II–V.", "Verbinden Beugesehnen und Streckapparat.", "", ""],
+  ["Flexor hallucis brevis", "Würfelbein, laterales Keilbein und Sehnenanteile des Tibialis posterior.", "Beidseits plantar an der Basis des Großzehengrundglieds.", "Zwei Ansatzsehnen mit jeweils einem Sesambein.", "cuboid cuneiform3", "ses_med ses_lat fp1"],
+  ["Adductor hallucis", "Mittelfußbasen II–IV sowie plantare Strukturen der Zehengrundgelenke III–V, je nach Kopf.", "Laterale Basis des Großzehengrundglieds.", "Gemeinsamer Ansatz über das laterale Sesambein.", "mt2 mt3 mt4", "ses_lat fp1"],
+  ["Flexor digiti minimi brevis pedis", "Basis des fünften Mittelfußknochens.", "Basis des fünften Zehengrundglieds.", "Kurze Ansatzsehne auf der Kleinzehenseite.", "mt5", "fp5"],
+  ["Interossei dorsales pedis", "Benachbarte Seiten der Mittelfußknochen.", "Grundglieder II–IV, an Zehe II beidseits.", "Kurze Sehnen an Grundgliedern und Streckapparat.", "mt1 mt2 mt3 mt4 mt5", "fp2 fp3 fp4"],
+  ["Interossei plantares", "Mediale Flächen der Mittelfußknochen III–V.", "Mediale Basen der Grundglieder III–V.", "Kurze Sehnen strahlen teilweise in den Streckapparat ein.", "mt3 mt4 mt5", "fp3 fp4 fp5"]]
+};
+let attachmentHighlights=new Set(),attachmentColor=0;
+function showAttachments(name){
+ attachmentHighlights.clear();
+ const panel=el('attachmentPanel');panel.replaceChildren();
+ const key=structureKey(name),rows=attachments[key];
+ if(!rows)return;
+ const heading=document.createElement('strong');
+ heading.textContent=anatomy[key][0]+' · '+anatomy[key][1]+(name.endsWith('_l')?' · links':name.endsWith('_r')?' · rechts':'');
+ panel.append(heading);
+ const fields=document.createElement('div');
+ const render=row=>{
+  attachmentHighlights.clear();fields.replaceChildren();
+  const [,origin,insertion,tendon,from,to]=row;
+  const dl=document.createElement('dl'),actions=document.createElement('div');
+  actions.className='attachmentActions';
+  for(const [label,value] of [['Ursprung',origin],['Ansatz',insertion],['Sehnenverlauf',tendon]]){
+   const dt=document.createElement('dt'),dd=document.createElement('dd');
+   dt.textContent=label;dd.textContent=value;dl.append(dt,dd);
+  }
+  for(const [label,keys,color] of [['Ursprungsstrukturen',from,0x2aaeac],['Ansatzstrukturen',to,0xf1ad42]]){
+   const suffix=name.match(/_[lr]$/)?.[0];
+   const related=parts.filter(p=>keys.split(' ').includes(structureKey(p.name))&&(!suffix||!p.name.match(/_[lr]$/)||p.name.endsWith(suffix)));
+   if(!related.length)continue;
+   const button=document.createElement('button');button.textContent=label;button.setAttribute('aria-pressed','false');
+   button.onclick=()=>{
+    const enable=button.getAttribute('aria-pressed')!=='true';
+    for(const b of actions.children)b.setAttribute('aria-pressed','false');
+    attachmentHighlights=new Set(enable?related.map(p=>p.name):[]);
+    attachmentColor=color;button.setAttribute('aria-pressed',String(enable));
+    if(enable&&related.some(p=>p.layer==='skeleton'))el('bones').checked=true;
+    appearance(false);
+   };
+   actions.append(button);
+  }
+  fields.append(dl,actions);
+  if(actions.children.length){
+   const note=document.createElement('small');note.textContent='Die Markierung zeigt beteiligte Modellstrukturen als Ganzes. Die Befestigungsstelle steht im Text.';fields.append(note);
+  }
+ };
+ if(rows[0][0]){
+  const label=document.createElement('label'),select=document.createElement('select');
+  label.textContent='Einzelmuskel zur Gruppenfläche ';
+  for(const [i,row] of rows.entries())select.add(new Option(row[0],i));
+  label.append(select);panel.append(label);
+  select.onchange=()=>{render(rows[select.selectedIndex]);appearance(false)};
+ }
+ render(rows[0]);panel.append(fields);
+ const source=document.createElement('a');source.href='https://anatomy.ttuhscep.edu/anatomytables/muscles.html';source.target='_blank';source.rel='noopener';source.textContent='Anatomische Referenztabellen';panel.append(source);
+}
 function selectionCard(label,name){
  const [latin,german]=anatomy[structureKey(name)]||[name,''];
  const side=name.endsWith('_l')?'links':name.endsWith('_r')?'rechts':'';
@@ -362,14 +521,14 @@ const muscleList=parts.filter(p=>p.layer==='muscles').map(p=>{
 });
 for(const option of muscleList.sort((a,b)=>a.text.localeCompare(b.text,'de')))focus.add(option);
 const requestedFocus=new URLSearchParams(location.search).get('fokus');
-const initialFocus={tiefe_huefte:'tiefe_huefte_l',gesaess:'gesaess_l',hueftbeuger:'flexors_l',wade:'wade_l',quadrizeps:'quadrizeps_l'}[requestedFocus];
+const initialFocus={tiefe_huefte:'tiefe_huefte_l',gesaess:'gesaess_l',hueftbeuger:'flexors_l',wade:'wade_l',quadrizeps:'quadrizeps_l'}[requestedFocus]||requestedFocus;
 if(initialFocus&&Array.from(focus.options).some(option=>option.value===initialFocus)){
  focus.value=initialFocus;
- if(requestedFocus==='wade')el('exercise').value='calf';
+ if(requestedFocus==='wade'||initialFocus.startsWith('soleus_'))el('exercise').value='calf';
  el('joints').checked=false;
 }
 function inFocus(name){
- if(!focus.value)return true;
+ if(!focus.value||attachmentHighlights.has(name))return true;
  const members=focusSets[structureKey(focus.value)]?.[1];
  if(members)return name.slice(-2)===focus.value.slice(-2)&&members.includes(structureKey(name));
  return name===focus.value;
@@ -392,6 +551,7 @@ function identify(event){
  if(x<0||x>=w||y<0||y>=h)return;
  pickCamera.copy(camera);pickCamera.layers.set(0);pickCamera.setViewOffset(w,h,x,y,1,1);
  selectedParts.clear();
+ let chosenMuscle=null;
  const results=[],originalTarget=renderer.getRenderTarget(),background=renderer.getClearColor(new THREE.Color());
  try{
   renderer.setRenderTarget(pickTarget);renderer.setClearColor(0);
@@ -402,13 +562,14 @@ function identify(event){
    renderer.render(scene,pickCamera);
    renderer.readRenderTargetPixels(pickTarget,0,0,1,1,pixel);
    const hit=parts[(pixel[0]*65536+pixel[1]*256+pixel[2])-1];
-   if(hit){selectedParts.add(hit.name);results.push(selectionCard(hit.name.startsWith('achilles_')?'Sehne':hit.name.startsWith('iliotibial_tract_')?'Faszie':label,hit.name))}
+   if(hit){if(layer==='muscles')chosenMuscle=hit.name;selectedParts.add(hit.name);results.push(selectionCard(hit.name.startsWith('achilles_')?'Sehne':hit.name.startsWith('iliotibial_tract_')?'Faszie':label,hit.name))}
   }
  }finally{
   for(const p of parts){p.mesh.material=p.surface;p.mesh.visible=el(p.layer==='muscles'?'muscles':'bones').checked}
   for(const m of markers)m.visible=el('joints').checked;
   renderer.setRenderTarget(originalTarget);renderer.setClearColor(background,0);
  }
+ showAttachments(chosenMuscle||(el('muscles').checked?focus.value:''));
  appearance(false);
  el('selection').replaceChildren(...(results.length?results:['Keine Struktur an dieser Stelle getroffen.']));
 }
@@ -426,7 +587,7 @@ canvas.addEventListener('pointerup',e=>{
 });
 
 function appearance(clearSelection=true){
- if(clearSelection){selectedParts.clear();el('selection').textContent=''}
+ if(clearSelection){selectedParts.clear();el('selection').textContent='';showAttachments(el('muscles').checked?focus.value:'')}
  const [,label,active]=exercises[el('exercise').value];el('groups').textContent=focus.value&&el('muscles').checked?'Muskelfokus: '+focus.selectedOptions[0].text:'Hervorgehoben: '+label;
  for(const {mesh,layer,name} of parts){
   const muscle=layer==='muscles',focused=Boolean(focus.value)&&el('muscles').checked;
@@ -441,6 +602,7 @@ function appearance(clearSelection=true){
    else mat.color.lerp(new THREE.Color(0xe4d9c9),.80);
   }
   if(selected)mat.color.setHex(muscle?0xce766b:0xffce55);
+  if(attachmentHighlights.has(name))mat.color.setHex(attachmentColor);
   mat.transparent=overlay;mat.opacity=overlay?(selected?.71:active.test(name)?.83:.42):1;mat.depthWrite=!overlay;mat.needsUpdate=true;
  }
  for(const m of markers)m.visible=el('joints').checked;
@@ -509,8 +671,9 @@ function frameMuscle(){
  }
  camera.position.copy(orbit.target).addScaledVector(direction,distance);orbit.update();
 }
-camera.position.copy(target).add(new THREE.Vector3(.65,.095,['wade','gesaess','tiefe_huefte'].includes(requestedFocus)?-1:1).normalize().multiplyScalar(height*1.78));
+camera.position.copy(target).add(new THREE.Vector3(.65,.095,(['wade','gesaess','tiefe_huefte'].includes(requestedFocus)||focus.value.startsWith('soleus_'))?-1:1).normalize().multiplyScalar(height*1.78));
 pose(0);frameMuscle();appearance();el('play').disabled=el('phase').disabled=false;el('status').textContent='Für den Namen eine Struktur antippen oder anklicken · Drehen durch Ziehen · Zoomen mit zwei Fingern oder Mausrad';
 let last=0;renderer.setAnimationLoop(t=>{if(playing){time+=Math.min(.06,(t-last)/1000)*1.6;pose((1-Math.cos(time))/2)}last=t;renderer.render(scene,camera)});
 })().catch(e=>document.getElementById('status').textContent='3D-Ansicht konnte nicht geladen werden: '+e.message);
 </script></html>
+
