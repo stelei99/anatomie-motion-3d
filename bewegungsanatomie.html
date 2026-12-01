@@ -19,10 +19,10 @@ scene.add(new THREE.HemisphereLight(0xfff4e8,0x9aaeb8,.95));
 const keyLight=new THREE.DirectionalLight(0xfff3e8,.68);keyLight.position.set(-3,4,3);scene.add(keyLight);
 const rimLight=new THREE.DirectionalLight(0xd4e8fa,.34);rimLight.position.set(2,2,-3);scene.add(rimLight);
 const exercises={
- squat:['Kniebeuge','M. quadriceps femoris · Mm. glutei',/quadriceps|gluteal/,{shin:28,thigh:-65,trunk:32,front:60}],
- quarter:['Viertelkniebeuge','M. quadriceps femoris · Mm. glutei',/quadriceps|gluteal/,{shin:14,thigh:-28,trunk:13,front:28}],
+ squat:['Kniebeuge','M. quadriceps femoris · Mm. glutei',/quadriceps|rectus_femoris|vastus_|gluteal/,{shin:28,thigh:-65,trunk:32,front:60}],
+ quarter:['Viertelkniebeuge','M. quadriceps femoris · Mm. glutei',/quadriceps|rectus_femoris|vastus_|gluteal/,{shin:14,thigh:-28,trunk:13,front:28}],
  hinge:['Hüftbeuge / Good Morning','Mm. glutei · Mm. ischiocrurales · M. erector spinae',/gluteal|hamstrings|back_muscles/,{shin:2,thigh:-16,trunk:60}],
- calf:['Wadenheben','Musculi posteriores cruris',/^calf/,{heel:24}],
+ calf:['Wadenheben','M. gastrocnemius · M. soleus',/^(calf|gastro_|soleus)/,{heel:24}],
  curl:['Armbeugen beidseits','Flexores brachii',/upper_arm_muscles/,{curl:108}],
  alt:['Armbeugen im Wechsel','Flexores brachii',/upper_arm_muscles/,{alternate:105}],
  lateral:['Seitheben','M. deltoideus',/deltoid/,{side:73,curl:10}],
@@ -152,6 +152,10 @@ for(const p of parts){
 const ribOrder=[8,11,5,1,4,9,2,7,6,10,3,12];
 const ribNames=ribOrder.map(number=>'rib_'+number);
 const surfaceRuns={
+ calf_l:[["gastro_lateral","achilles","flexor_digitorum_longus","flexor_hallucis_longus","plantaris","popliteus","soleus","tibialis_posterior","gastro_medial"],[170,1144,706,324,160,120,352,1716,266]],
+ calf_r:[["gastro_lateral","gastro_medial","achilles","flexor_digitorum_longus","flexor_hallucis_longus","plantaris","popliteus","soleus","tibialis_posterior"],[162,262,1164,712,314,160,108,346,1716]],
+ quadriceps_l:[["rectus_femoris","sartorius","vastus_intermedius","vastus_lateralis","vastus_medialis"],[436,626,478,556,366]],
+ quadriceps_r:[["rectus_femoris","sartorius","vastus_intermedius","vastus_lateralis","vastus_medialis"],[460,614,464,554,370]],
  iliopsoas_l:[["iliacus","psoas_major"],[638,776]],
  iliopsoas_r:[["iliacus","psoas_major"],[636,812]],
  spine_cervical:[["C1","C2","C5","C4","disc_C2_C3","disc_C5_C6","disc_C4_C5","disc_C7_T1","disc_C6_C7","disc_C3_C4","C7","C6","C3"],[574,620,598,510,156,168,176,260,326,158,580,556,500]],
@@ -194,6 +198,20 @@ for(const part of parts.slice()){
  parts.splice(parts.indexOf(part),1,...bones);
 }
 const anatomy={
+ gastro_medial:['M. gastrocnemius · Caput mediale','Innerer Wadenmuskelkopf',0xbb6266],
+ gastro_lateral:['M. gastrocnemius · Caput laterale','Äußerer Wadenmuskelkopf',0x984853],
+ soleus:['Musculus soleus','Schollenmuskel',0xac7067],
+ achilles:['Tendo calcaneus','Achillessehne',0xe6dcc1],
+ flexor_digitorum_longus:['M. flexor digitorum longus','Langer Zehenbeuger',0xaa777b],
+ flexor_hallucis_longus:['M. flexor hallucis longus','Langer Großzehenbeuger',0xaa777b],
+ plantaris:['Musculus plantaris','Langer Fußsohlenmuskel',0xaa777b],
+ popliteus:['Musculus popliteus','Kniekehlenmuskel',0xaa777b],
+ tibialis_posterior:['M. tibialis posterior','Hinterer Schienbeinmuskel',0xaa777b],
+ rectus_femoris:['M. rectus femoris','Gerader Oberschenkelmuskel',0xba6265],
+ vastus_intermedius:['M. vastus intermedius','Mittlerer breiter Oberschenkelmuskel',0xa06d73],
+ vastus_lateralis:['M. vastus lateralis','Äußerer breiter Oberschenkelmuskel',0x98505d],
+ vastus_medialis:['M. vastus medialis','Innerer breiter Oberschenkelmuskel',0xc37572],
+ sartorius:['Musculus sartorius','Schneidermuskel',0xaa777b],
  iliacus:['Musculus iliacus','Darmbeinmuskel',0xb87877],
  psoas_major:['Musculus psoas major','Großer Lendenmuskel',0xb96e70],
  coxa:['Os coxae','Hüftbein',0xe8cba9],
@@ -297,29 +315,36 @@ function selectionCard(label,name){
  card.append(title,detail);return card;
 }
 const focus=el('muscleFocus');
-const focusGroup=document.createElement('optgroup');
-focusGroup.label='Hüftbeuger';
-for(const side of ['l','r']){
- if(parts.some(p=>p.name==='psoas_major_'+side))
-  focusGroup.append(new Option('Iliopsoas · '+(side==='l'?'links':'rechts'),'flexors_'+side));
+const focusSets={
+ flexors:['Hüftbeuger',['iliacus','psoas_major']],
+ wade:['Wade mit Achillessehne',['gastro_medial','gastro_lateral','soleus','achilles']],
+ quadrizeps:['Quadrizeps',['rectus_femoris','vastus_lateralis','vastus_medialis','vastus_intermedius']]
+};
+for(const [id,[label,members]] of Object.entries(focusSets)){
+ const group=document.createElement('optgroup');group.label=label;
+ for(const side of ['l','r']){
+  if(members.every(key=>parts.some(p=>p.name===key+'_'+side)))
+   group.append(new Option(label+' · '+(side==='l'?'links':'rechts'),id+'_'+side));
+ }
+ focus.append(group);
 }
-focus.append(focusGroup);
 const muscleList=parts.filter(p=>p.layer==='muscles').map(p=>{
  const entry=anatomy[structureKey(p.name)];
  const side=p.name.endsWith('_l')?' · links':p.name.endsWith('_r')?' · rechts':'';
  return new Option((entry?entry[0]+' – '+entry[1]:p.name)+side,p.name);
 });
 for(const option of muscleList.sort((a,b)=>a.text.localeCompare(b.text,'de')))focus.add(option);
-if(new URLSearchParams(location.search).get('fokus')==='hueftbeuger'&&focusGroup.children.length){
- focus.value=focusGroup.children[0].value;
+const requestedFocus=new URLSearchParams(location.search).get('fokus');
+const initialFocus={hueftbeuger:'flexors_l',wade:'wade_l',quadrizeps:'quadrizeps_l'}[requestedFocus];
+if(initialFocus&&Array.from(focus.options).some(option=>option.value===initialFocus)){
+ focus.value=initialFocus;
+ if(requestedFocus==='wade')el('exercise').value='calf';
  el('joints').checked=false;
 }
 function inFocus(name){
  if(!focus.value)return true;
- if(focus.value.startsWith('flexors_')){
-  const side=focus.value.slice(-1);
-  return name==='iliacus_'+side||name==='psoas_major_'+side;
- }
+ const members=focusSets[structureKey(focus.value)]?.[1];
+ if(members)return name.slice(-2)===focus.value.slice(-2)&&members.includes(structureKey(name));
  return name===focus.value;
 }
 focus.onchange=()=>{
@@ -350,7 +375,7 @@ function identify(event){
    renderer.render(scene,pickCamera);
    renderer.readRenderTargetPixels(pickTarget,0,0,1,1,pixel);
    const hit=parts[(pixel[0]*65536+pixel[1]*256+pixel[2])-1];
-   if(hit){selectedParts.add(hit.name);results.push(selectionCard(label,hit.name))}
+   if(hit){selectedParts.add(hit.name);results.push(selectionCard(hit.name.startsWith('achilles_')?'Sehne':label,hit.name))}
   }
  }finally{
   for(const p of parts){p.mesh.material=p.surface;p.mesh.visible=el(p.layer==='muscles'?'muscles':'bones').checked}
@@ -385,7 +410,7 @@ function appearance(clearSelection=true){
   mat.color.setHex(baseColor);
   if(muscle&&active.test(name))mat.color.lerp(new THREE.Color(0x92182b),.82);
   if(focused){
-   if(muscle)mat.color.setHex(name.startsWith('iliacus')?0xaf5254:0xa53c49);
+   if(muscle)mat.color.setHex(focusSets[structureKey(focus.value)]||name.startsWith('achilles_')?baseColor:0xa53c49);
    else mat.color.lerp(new THREE.Color(0xe4d9c9),.80);
   }
   if(selected)mat.color.setHex(muscle?0xce766b:0xffce55);
@@ -457,7 +482,7 @@ function frameMuscle(){
  }
  camera.position.copy(orbit.target).addScaledVector(direction,distance);orbit.update();
 }
-camera.position.copy(target).add(new THREE.Vector3(.65,.095,1).normalize().multiplyScalar(height*1.78));
+camera.position.copy(target).add(new THREE.Vector3(.65,.095,requestedFocus==='wade'?-1:1).normalize().multiplyScalar(height*1.78));
 pose(0);frameMuscle();appearance();el('play').disabled=el('phase').disabled=false;el('status').textContent='Für den Namen eine Struktur antippen oder anklicken · Drehen durch Ziehen · Zoomen mit zwei Fingern oder Mausrad';
 let last=0;renderer.setAnimationLoop(t=>{if(playing){time+=Math.min(.06,(t-last)/1000)*1.6;pose((1-Math.cos(time))/2)}last=t;renderer.render(scene,camera)});
 })().catch(e=>document.getElementById('status').textContent='3D-Ansicht konnte nicht geladen werden: '+e.message);
