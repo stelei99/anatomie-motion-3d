@@ -2,8 +2,8 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#052640;color:#eaf7fd;font:16px system-ui}main{max-width:1000px;margin:auto;padding:16px}h1{font-size:1.5rem;margin:0 0 12px}.tools,fieldset{display:flex;flex-wrap:wrap;gap:12px;align-items:center}fieldset{border:1px solid #48738b;border-radius:10px;margin:12px 0}button,select{font:inherit;background:#07345b;color:white;border:1px solid #6997ad;padding:8px;border-radius:6px}canvas{width:100%;height:clamp(350px,61vh,700px);background:radial-gradient(ellipse at 50% 43%,#29485a 0%,#183549 43%,#0c273b 80%,#092236 100%);box-shadow:inset 0 0 0 1px #37566b;min-height:260px;display:block;border-radius:10px;touch-action:none}input{accent-color:#08a9ef}#phase{flex:1;min-width:90px}small,a{color:#c5e6f3}#status{min-height:1.4em}label{white-space:nowrap}
 body{background:linear-gradient(160deg,#0b3047,#061c2b 70%);min-height:100vh}main{padding:clamp(12px,3vw,28px)}h1{font-weight:650;letter-spacing:-.035em}.setup{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}.setup label{grid-column:1/-1;font-size:.8rem;color:#bdd1dc}.setup select{min-width:0;width:100%}button,select{min-height:42px;border-color:#41667c;border-radius:9px}fieldset{border:0;padding:0;gap:5px;margin:12px 0}legend{font-size:.8rem;color:#bdd1dc;margin-bottom:4px}fieldset label{display:inline-flex;align-items:center;gap:4px;padding:7px 8px;background:#12394e;border-radius:7px;font-size:.88rem}fieldset input{margin:0}canvas{border-radius:14px;background:radial-gradient(ellipse at 45% 34%,#365567,#1b3748 55%,#102a3c)}#selection:not(:empty){display:grid;gap:8px;padding:10px 12px;background:#103348;border-radius:10px;margin-top:6px}#selection section{padding-left:10px;border-left:3px solid #e98978}#selection section.bone{border-color:#edcc83}#selection b,#selection small{display:block}#selection b{font-weight:600}#status{font-size:.85rem;color:#bfd3de}@media(min-width:680px){.setup{grid-template-columns:auto minmax(170px,340px) auto auto;justify-content:start}.setup label{grid-column:auto}}
-</style><main><h1>Bewegungsanatomie</h1><div class="tools setup"><label for="exercise">Übung</label><select id="exercise"></select><button id="side">Seite</button><button id="front">Vorne</button></div>
-<fieldset><legend>Anatomische Ebenen</legend><label><input type="checkbox" id="muscles" checked> Muskeln</label><label><input type="checkbox" id="bones" checked> Knochen</label><label><input type="checkbox" id="joints" checked> Gelenkzentren</label></fieldset>
+.focusControl{display:flex;align-items:center;gap:8px;margin:10px 0}.focusControl select{min-width:0;max-width:100%;flex:1}@media(min-width:680px){.focusControl select{flex:0 1 420px}}</style><main><h1>Bewegungsanatomie</h1><div class="tools setup"><label for="exercise">Übung</label><select id="exercise"></select><button id="side">Seite</button><button id="front">Vorne</button></div>
+<fieldset><legend>Anatomische Ebenen</legend><label><input type="checkbox" id="muscles" checked> Muskeln</label><label><input type="checkbox" id="bones" checked> Knochen</label><label><input type="checkbox" id="joints" checked> Gelenkzentren</label></fieldset><label class="focusControl" for="muscleFocus">Muskelfokus <select id="muscleFocus"><option value="">Alle Muskeln</option></select></label>
 <canvas id="view" aria-label="Drehbares anatomisches Modell"></canvas><div id="selection" role="status"></div><p id="status" role="status">Anatomiemodell wird geladen …</p><div class="tools"><button id="play" disabled>Abspielen</button><label for="phase">Bewegung</label><input id="phase" disabled type="range" min="0" max="100" value="0"><output id="percent">0 %</output></div><p id="groups"></p><small>Struktur antippen für Latein und Deutsch. Die Auswahl erscheint korallenrot (Muskel) oder goldgelb (Knochen). Dunkelrot markiert die hervorgehobenen Muskelgruppen. Gelbe Punkte markieren geschätzte Gelenkzentren. Die Bewegungen sind kinematische Annäherungen. <a href="index.html">Zum Anatomieatlas</a></small></main>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
@@ -151,7 +151,9 @@ for(const p of parts){
 // Triangle runs verified against the connected surfaces of anatomy-male.glb 0.1.0.
 const ribOrder=[8,11,5,1,4,9,2,7,6,10,3,12];
 const ribNames=ribOrder.map(number=>'rib_'+number);
-const boneRuns={
+const surfaceRuns={
+ iliopsoas_l:[["iliacus","psoas_major"],[638,776]],
+ iliopsoas_r:[["iliacus","psoas_major"],[636,812]],
  spine_cervical:[["C1","C2","C5","C4","disc_C2_C3","disc_C5_C6","disc_C4_C5","disc_C7_T1","disc_C6_C7","disc_C3_C4","C7","C6","C3"],[574,620,598,510,156,168,176,260,326,158,580,556,500]],
  foot_l:[["fd1","fd4","fd5","fd2","fd3","calcaneus","cuboid","mt5","mt1","mt4","cuneiform2","cuneiform3","cuneiform1","mt2","talus","mt3","fm4","fm5","fm2","fm3","navicular","fp1","fp4","fp5","fp2","fp3","ses_med","ses_lat"],[110,40,50,62,42,396,184,164,186,168,100,142,190,188,352,160,64,34,56,60,150,130,86,80,84,88,38,38]],
  hand_l:[["hd2","hd5","hd3","hd4","hd1","capitate","mc5","mc1","mc4","hamate","lunate","pisiform","scaphoid","mc2","mc3","trapezium","trapezoid","triquetrum","hm2","hm5","hm3","hm4","hp2","hp5","hp3","hp4","hp1"],[52,58,46,50,62,86,120,112,122,100,66,42,74,166,134,92,86,66,68,70,76,74,98,68,102,88,72]],
@@ -169,7 +171,7 @@ const boneRuns={
 };
 // Keep the existing joint attachment and local transform for each bone.
 for(const part of parts.slice()){
- const runs=boneRuns[part.name];
+ const runs=surfaceRuns[part.name];
  if(!runs)continue;
  const [names,counts]=runs,original=part.mesh,geometry=original.geometry;
  if(geometry.index?.count!==3*counts.reduce((sum,n)=>sum+n,0))continue;
@@ -192,6 +194,8 @@ for(const part of parts.slice()){
  parts.splice(parts.indexOf(part),1,...bones);
 }
 const anatomy={
+ iliacus:['Musculus iliacus','Darmbeinmuskel',0xb87877],
+ psoas_major:['Musculus psoas major','Großer Lendenmuskel',0xb96e70],
  coxa:['Os coxae','Hüftbein',0xe8cba9],
  sacral:['Regio sacrococcygea','Kreuzbein- und Steißbeinregion',0xc2cec3],
  scaphoid:['Os scaphoideum','Kahnbein der Hand',0xe2bb9d],
@@ -278,7 +282,7 @@ for(const [region,count,latin,german] of [['C',7,'cervicalis','Halswirbel'],['T'
  }
 }
 for(const region of ['spine_cervical','spine_thoracic','spine_lumbar']){
- for(const key of boneRuns[region][0].filter(key=>key.startsWith('disc_'))){
+ for(const key of surfaceRuns[region][0].filter(key=>key.startsWith('disc_'))){
   const level=key.slice(5).replace('_','/');
   anatomy[key]=['Discus intervertebralis '+level,'Bandscheibe '+level,0x899aa6];
  }
@@ -292,6 +296,36 @@ function selectionCard(label,name){
  title.textContent=latin;detail.textContent=[label,german,side].filter(Boolean).join(' · ');
  card.append(title,detail);return card;
 }
+const focus=el('muscleFocus');
+const focusGroup=document.createElement('optgroup');
+focusGroup.label='Hüftbeuger';
+for(const side of ['l','r']){
+ if(parts.some(p=>p.name==='psoas_major_'+side))
+  focusGroup.append(new Option('Iliopsoas · '+(side==='l'?'links':'rechts'),'flexors_'+side));
+}
+focus.append(focusGroup);
+const muscleList=parts.filter(p=>p.layer==='muscles').map(p=>{
+ const entry=anatomy[structureKey(p.name)];
+ const side=p.name.endsWith('_l')?' · links':p.name.endsWith('_r')?' · rechts':'';
+ return new Option((entry?entry[0]+' – '+entry[1]:p.name)+side,p.name);
+});
+for(const option of muscleList.sort((a,b)=>a.text.localeCompare(b.text,'de')))focus.add(option);
+if(new URLSearchParams(location.search).get('fokus')==='hueftbeuger'&&focusGroup.children.length){
+ focus.value=focusGroup.children[0].value;
+ el('joints').checked=false;
+}
+function inFocus(name){
+ if(!focus.value)return true;
+ if(focus.value.startsWith('flexors_')){
+  const side=focus.value.slice(-1);
+  return name==='iliacus_'+side||name==='psoas_major_'+side;
+ }
+ return name===focus.value;
+}
+focus.onchange=()=>{
+ if(focus.value)el('muscles').checked=true;
+ frameMuscle();appearance();
+};
 const selectedParts=new Set();
 // Render one pixel with the same skinning and depth test as the displayed pose.
 const pickTarget=new THREE.WebGLRenderTarget(1,1),pickCamera=new THREE.PerspectiveCamera();
@@ -312,7 +346,7 @@ function identify(event){
   for(const marker of markers)marker.visible=false;
   for(const [layer,toggle,label] of [['muscles','muscles','Muskel'],['skeleton','bones','Skelett']]){
    if(!el(toggle).checked)continue;
-   for(const p of parts){p.mesh.visible=p.layer===layer;p.mesh.material=p.pickMaterial}
+   for(const p of parts){p.mesh.visible=p.layer===layer&&(layer!=='muscles'||inFocus(p.name));p.mesh.material=p.pickMaterial}
    renderer.render(scene,pickCamera);
    renderer.readRenderTargetPixels(pickTarget,0,0,1,1,pixel);
    const hit=parts[(pixel[0]*65536+pixel[1]*256+pixel[2])-1];
@@ -341,14 +375,19 @@ canvas.addEventListener('pointerup',e=>{
 
 function appearance(clearSelection=true){
  if(clearSelection){selectedParts.clear();el('selection').textContent=''}
- const [,label,active]=exercises[el('exercise').value];el('groups').textContent='Hervorgehoben: '+label;
+ const [,label,active]=exercises[el('exercise').value];el('groups').textContent=focus.value&&el('muscles').checked?'Muskelfokus: '+focus.selectedOptions[0].text:'Hervorgehoben: '+label;
  for(const {mesh,layer,name} of parts){
-  const muscle=layer==='muscles',overlay=muscle&&el('bones').checked;
-  mesh.visible=el(muscle?'muscles':'bones').checked;
+  const muscle=layer==='muscles',focused=Boolean(focus.value)&&el('muscles').checked;
+  const overlay=muscle&&!focused&&el('bones').checked;
+  mesh.visible=el(muscle?'muscles':'bones').checked&&(!muscle||inFocus(name));
   const mat=mesh.material,selected=selectedParts.has(name);
   const baseColor=anatomy[structureKey(name)]?.[2]??(muscle?0xba9094:0xeadcc4);
   mat.color.setHex(baseColor);
   if(muscle&&active.test(name))mat.color.lerp(new THREE.Color(0x92182b),.82);
+  if(focused){
+   if(muscle)mat.color.setHex(name.startsWith('iliacus')?0xaf5254:0xa53c49);
+   else mat.color.lerp(new THREE.Color(0xe4d9c9),.80);
+  }
   if(selected)mat.color.setHex(muscle?0xce766b:0xffce55);
   mat.transparent=overlay;mat.opacity=overlay?(selected?.71:active.test(name)?.83:.42):1;mat.depthWrite=!overlay;mat.needsUpdate=true;
  }
@@ -387,13 +426,39 @@ const shadow=new THREE.Mesh(new THREE.PlaneGeometry(height*.62,height*.39),
 shadow.rotation.x=-Math.PI/2;shadow.position.set(target.x,bounds.min.y-.006,target.z);
 shadow.layers.set(1);shadow.renderOrder=-1;scene.add(shadow);camera.layers.enable(1);
 orbit.target.copy(target);orbit.enablePan=false;
-function cameraAt(x,z){const distance=height*1.78;camera.position.copy(target).add(new THREE.Vector3(x,.095,z).normalize().multiplyScalar(distance));orbit.update()}
+function cameraAt(x,z){const distance=camera.position.distanceTo(orbit.target)||height*1.78;camera.position.copy(orbit.target).add(new THREE.Vector3(x,.095,z).normalize().multiplyScalar(distance));orbit.update()}
 el('side').onclick=()=>cameraAt(1,0);el('front').onclick=()=>cameraAt(0,1);
 new ResizeObserver(()=>{const c=el('view');renderer.setSize(c.clientWidth,c.clientHeight,false);camera.aspect=c.clientWidth/c.clientHeight;
  // Leave room for both arms in portrait when the user selects lateral raises.
  camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(rad(35)/2)*Math.max(1,.91/camera.aspect)));
  camera.updateProjectionMatrix()}).observe(el('view'));
-cameraAt(.65,1);appearance();pose(0);el('play').disabled=el('phase').disabled=false;el('status').textContent='Für den Namen eine Struktur antippen oder anklicken · Drehen durch Ziehen · Zoomen mit zwei Fingern oder Mausrad';
+function frameMuscle(){
+ const direction=camera.position.clone().sub(orbit.target).normalize();
+ let distance=height*1.78;
+ orbit.target.copy(target);
+ if(focus.value){
+  const box=new THREE.Box3(),point=V();
+  scene.updateMatrixWorld(true);
+  for(const {mesh,name,layer} of parts){
+   if(layer!=='muscles'||!inFocus(name))continue;
+   const geometry=mesh.geometry,positions=geometry.attributes.position;
+   const indices=geometry.index;
+   for(let i=0;i<(indices?indices.count:positions.count);i++){
+    const vertex=indices?indices.getX(i):i;
+    point.fromBufferAttribute(positions,vertex);
+    if(mesh.isSkinnedMesh)mesh.boneTransform(vertex,point);
+    box.expandByPoint(point.applyMatrix4(mesh.matrixWorld));
+   }
+  }
+  if(!box.isEmpty()){
+   box.getCenter(orbit.target);
+   distance=Math.max(height*.45,box.getSize(V()).length()*2.2);
+  }
+ }
+ camera.position.copy(orbit.target).addScaledVector(direction,distance);orbit.update();
+}
+camera.position.copy(target).add(new THREE.Vector3(.65,.095,1).normalize().multiplyScalar(height*1.78));
+pose(0);frameMuscle();appearance();el('play').disabled=el('phase').disabled=false;el('status').textContent='Für den Namen eine Struktur antippen oder anklicken · Drehen durch Ziehen · Zoomen mit zwei Fingern oder Mausrad';
 let last=0;renderer.setAnimationLoop(t=>{if(playing){time+=Math.min(.06,(t-last)/1000)*1.6;pose((1-Math.cos(time))/2)}last=t;renderer.render(scene,camera)});
 })().catch(e=>document.getElementById('status').textContent='3D-Ansicht konnte nicht geladen werden: '+e.message);
 </script></html>
