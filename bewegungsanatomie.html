@@ -151,10 +151,10 @@ for(const p of parts){
 // Triangle runs verified against the connected surfaces of anatomy-male.glb 0.1.0.
 const ribOrder=[8,11,5,1,4,9,2,7,6,10,3,12];
 const ribNames=ribOrder.map(number=>'rib_'+number);
-const glutealSurfaces=['hip_other','gluteus_maximus','gluteus_medius','gluteus_minimus','hip_other'];
+const glutealSurfaces=["gemellus_inferior","gemellus_superior","gluteus_maximus","gluteus_medius","gluteus_minimus","iliotibial_tract","obturator_externus","obturator_internus","piriformis","quadratus_femoris","tensor_fasciae_latae"];
 const surfaceRuns={
- gluteal_l:[glutealSurfaces,[278,572,438,640,2002]],
- gluteal_r:[glutealSurfaces,[284,570,420,626,2026]],
+ gluteal_l:[glutealSurfaces,[132,146,572,438,640,672,184,418,150,264,314]],
+ gluteal_r:[glutealSurfaces,[138,146,570,420,626,692,178,426,158,262,310]],
  calf_l:[["gastro_lateral","achilles","flexor_digitorum_longus","flexor_hallucis_longus","plantaris","popliteus","soleus","tibialis_posterior","gastro_medial"],[170,1144,706,324,160,120,352,1716,266]],
  calf_r:[["gastro_lateral","gastro_medial","achilles","flexor_digitorum_longus","flexor_hallucis_longus","plantaris","popliteus","soleus","tibialis_posterior"],[162,262,1164,712,314,160,108,346,1716]],
  quadriceps_l:[["rectus_femoris","sartorius","vastus_intermedius","vastus_lateralis","vastus_medialis"],[436,626,478,556,366]],
@@ -215,7 +215,14 @@ const anatomy={
  gluteus_maximus:['Musculus gluteus maximus','Großer Gesäßmuskel',0xa94e56],
  gluteus_medius:['Musculus gluteus medius','Mittlerer Gesäßmuskel',0xc77a72],
  gluteus_minimus:['Musculus gluteus minimus','Kleiner Gesäßmuskel',0x945969],
- hip_other:['Regio coxae','Weitere Strukturen der Hüftregion',0xb19091],
+ gemellus_inferior:['Musculus gemellus inferior','Unterer Zwillingsmuskel',0xb96c73],
+ gemellus_superior:['Musculus gemellus superior','Oberer Zwillingsmuskel',0xc47e71],
+ iliotibial_tract:['Tractus iliotibialis','Iliotibialband',0xe8dbc4],
+ obturator_externus:['Musculus obturatorius externus','Äußerer Hüftlochmuskel',0xa8686b],
+ obturator_internus:['Musculus obturatorius internus','Innerer Hüftlochmuskel',0xab5962],
+ piriformis:['Musculus piriformis','Birnenförmiger Muskel',0xac5260],
+ quadratus_femoris:['Musculus quadratus femoris','Viereckiger Oberschenkelmuskel',0x945567],
+ tensor_fasciae_latae:['Musculus tensor fasciae latae','Schenkelbindenspanner',0xb77975],
  gastro_medial:['M. gastrocnemius · Caput mediale','Innerer Wadenmuskelkopf',0xbb6266],
  gastro_lateral:['M. gastrocnemius · Caput laterale','Äußerer Wadenmuskelkopf',0x984853],
  soleus:['Musculus soleus','Schollenmuskel',0xac7067],
@@ -334,7 +341,8 @@ function selectionCard(label,name){
 }
 const focus=el('muscleFocus');
 const focusSets={
- gesaess:['Gesäßmuskulatur',['gluteus_maximus','gluteus_medius','gluteus_minimus']],
+ tiefe_huefte:['Tiefe Hüftaußenrotatoren',['piriformis','gemellus_superior','obturator_internus','gemellus_inferior','quadratus_femoris','obturator_externus']],
+ gesaess:['Drei Glutealmuskeln',['gluteus_maximus','gluteus_medius','gluteus_minimus']],
  flexors:['Hüftbeuger',['iliacus','psoas_major']],
  wade:['Wade mit Achillessehne',['gastro_medial','gastro_lateral','soleus','achilles']],
  quadrizeps:['Quadrizeps',['rectus_femoris','vastus_lateralis','vastus_medialis','vastus_intermedius']]
@@ -354,7 +362,7 @@ const muscleList=parts.filter(p=>p.layer==='muscles').map(p=>{
 });
 for(const option of muscleList.sort((a,b)=>a.text.localeCompare(b.text,'de')))focus.add(option);
 const requestedFocus=new URLSearchParams(location.search).get('fokus');
-const initialFocus={gesaess:'gesaess_l',hueftbeuger:'flexors_l',wade:'wade_l',quadrizeps:'quadrizeps_l'}[requestedFocus];
+const initialFocus={tiefe_huefte:'tiefe_huefte_l',gesaess:'gesaess_l',hueftbeuger:'flexors_l',wade:'wade_l',quadrizeps:'quadrizeps_l'}[requestedFocus];
 if(initialFocus&&Array.from(focus.options).some(option=>option.value===initialFocus)){
  focus.value=initialFocus;
  if(requestedFocus==='wade')el('exercise').value='calf';
@@ -394,7 +402,7 @@ function identify(event){
    renderer.render(scene,pickCamera);
    renderer.readRenderTargetPixels(pickTarget,0,0,1,1,pixel);
    const hit=parts[(pixel[0]*65536+pixel[1]*256+pixel[2])-1];
-   if(hit){selectedParts.add(hit.name);results.push(selectionCard(hit.name.startsWith('achilles_')?'Sehne':hit.name.startsWith('hip_other_')?'Hüftregion':label,hit.name))}
+   if(hit){selectedParts.add(hit.name);results.push(selectionCard(hit.name.startsWith('achilles_')?'Sehne':hit.name.startsWith('iliotibial_tract_')?'Faszie':label,hit.name))}
   }
  }finally{
   for(const p of parts){p.mesh.material=p.surface;p.mesh.visible=el(p.layer==='muscles'?'muscles':'bones').checked}
@@ -429,7 +437,7 @@ function appearance(clearSelection=true){
   mat.color.setHex(baseColor);
   if(muscle&&active.test(name))mat.color.lerp(new THREE.Color(0x92182b),.82);
   if(focused){
-   if(muscle)mat.color.setHex(focusSets[structureKey(focus.value)]||name.startsWith('achilles_')?baseColor:0xa53c49);
+   if(muscle)mat.color.setHex(focusSets[structureKey(focus.value)]||name.startsWith('achilles_')||name.startsWith('iliotibial_tract_')?baseColor:0xa53c49);
    else mat.color.lerp(new THREE.Color(0xe4d9c9),.80);
   }
   if(selected)mat.color.setHex(muscle?0xce766b:0xffce55);
@@ -501,7 +509,7 @@ function frameMuscle(){
  }
  camera.position.copy(orbit.target).addScaledVector(direction,distance);orbit.update();
 }
-camera.position.copy(target).add(new THREE.Vector3(.65,.095,['wade','gesaess'].includes(requestedFocus)?-1:1).normalize().multiplyScalar(height*1.78));
+camera.position.copy(target).add(new THREE.Vector3(.65,.095,['wade','gesaess','tiefe_huefte'].includes(requestedFocus)?-1:1).normalize().multiplyScalar(height*1.78));
 pose(0);frameMuscle();appearance();el('play').disabled=el('phase').disabled=false;el('status').textContent='Für den Namen eine Struktur antippen oder anklicken · Drehen durch Ziehen · Zoomen mit zwei Fingern oder Mausrad';
 let last=0;renderer.setAnimationLoop(t=>{if(playing){time+=Math.min(.06,(t-last)/1000)*1.6;pose((1-Math.cos(time))/2)}last=t;renderer.render(scene,camera)});
 })().catch(e=>document.getElementById('status').textContent='3D-Ansicht konnte nicht geladen werden: '+e.message);
