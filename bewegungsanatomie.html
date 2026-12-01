@@ -152,6 +152,14 @@ for(const p of parts){
 const ribOrder=[8,11,5,1,4,9,2,7,6,10,3,12];
 const ribNames=ribOrder.map(number=>'rib_'+number);
 const boneRuns={
+ spine_cervical:[["C1","C2","C5","C4","disc_C2_C3","disc_C5_C6","disc_C4_C5","disc_C7_T1","disc_C6_C7","disc_C3_C4","C7","C6","C3"],[574,620,598,510,156,168,176,260,326,158,580,556,500]],
+ foot_l:[["fd1","fd4","fd5","fd2","fd3","calcaneus","cuboid","mt5","mt1","mt4","cuneiform2","cuneiform3","cuneiform1","mt2","talus","mt3","fm4","fm5","fm2","fm3","navicular","fp1","fp4","fp5","fp2","fp3","ses_med","ses_lat"],[110,40,50,62,42,396,184,164,186,168,100,142,190,188,352,160,64,34,56,60,150,130,86,80,84,88,38,38]],
+ hand_l:[["hd2","hd5","hd3","hd4","hd1","capitate","mc5","mc1","mc4","hamate","lunate","pisiform","scaphoid","mc2","mc3","trapezium","trapezoid","triquetrum","hm2","hm5","hm3","hm4","hp2","hp5","hp3","hp4","hp1"],[52,58,46,50,62,86,120,112,122,100,66,42,74,166,134,92,86,66,68,70,76,74,98,68,102,88,72]],
+ foot_r:[["fd1","fd4","fd5","fd2","fd3","fm4","fm5","fm2","fm3","navicular","fp1","fp4","fp5","fp2","fp3","calcaneus","cuboid","mt5","mt1","mt4","cuneiform2","cuneiform3","cuneiform1","mt2","talus","mt3","ses_med","ses_lat"],[98,40,58,64,42,64,36,60,60,146,104,66,76,78,92,390,176,158,184,162,86,130,182,200,338,174,34,36]],
+ hand_r:[["hd2","hd5","hd3","hd4","hd1","hm2","hm5","hm3","hm4","hp2","hp5","hp3","hp4","hp1","capitate","mc5","mc1","mc4","hamate","lunate","pisiform","scaphoid","mc2","mc3","trapezium","trapezoid","triquetrum"],[64,52,44,44,62,72,62,82,68,88,70,92,74,66,78,94,106,122,104,76,28,78,156,138,84,80,54]],
+ spine_thoracic:[["T8","T11","T5","T1","T4","disc_T8_T9","disc_T11_T12","disc_T5_T6","disc_T1_T2","disc_T4_T5","disc_T9_T10","disc_T2_T3","disc_T7_T8","disc_T6_T7","disc_T10_T11","disc_T3_T4","T9","T2","T7","T6","T10","T3","T12"],[348,396,322,310,300,1148,1282,376,318,234,1062,368,602,590,1052,562,328,320,326,334,372,304,412]],
+ spine_lumbar:[["L5","L1","L4","disc_T12_L1","disc_L5_S1","disc_L1_L2","disc_L4_L5","disc_L2_L3","disc_L3_L4","L2","L3"],[180,178,210,1592,608,1520,1392,1260,1794,222,180]],
+ pelvis:[["coxa_l","coxa_r","sacral"],[872,924,1422]],
  forearm_l:[['radius','ulna'],[182,218]],
  forearm_r:[['radius','ulna'],[184,216]],
  lower_leg_l:[['fibula','tibia'],[204,416]],
@@ -165,7 +173,7 @@ for(const part of parts.slice()){
  if(!runs)continue;
  const [names,counts]=runs,original=part.mesh,geometry=original.geometry;
  if(geometry.index?.count!==3*counts.reduce((sum,n)=>sum+n,0))continue;
- const side=part.name.slice(-2);
+ const side=part.name.match(/_[lr]$/)?.[0]||'';
  let offset=0;
  const bones=names.map((key,i)=>{
   const segment=new THREE.BufferGeometry();
@@ -184,6 +192,25 @@ for(const part of parts.slice()){
  parts.splice(parts.indexOf(part),1,...bones);
 }
 const anatomy={
+ coxa:['Os coxae','Hüftbein',0xe8cba9],
+ sacral:['Regio sacrococcygea','Kreuzbein- und Steißbeinregion',0xc2cec3],
+ scaphoid:['Os scaphoideum','Kahnbein der Hand',0xe2bb9d],
+ lunate:['Os lunatum','Mondbein',0xc6bcc1],
+ triquetrum:['Os triquetrum','Dreiecksbein',0xe8cba9],
+ pisiform:['Os pisiforme','Erbsenbein',0xc2cec3],
+ trapezium:['Os trapezium','Großes Vieleckbein',0xe2bb9d],
+ trapezoid:['Os trapezoideum','Kleines Vieleckbein',0xc6bcc1],
+ capitate:['Os capitatum','Kopfbein',0xe8cba9],
+ hamate:['Os hamatum','Hakenbein',0xc2cec3],
+ talus:['Talus','Sprungbein',0xe2bb9d],
+ calcaneus:['Calcaneus','Fersenbein',0xc6bcc1],
+ navicular:['Os naviculare','Kahnbein des Fußes',0xe8cba9],
+ cuboid:['Os cuboideum','Würfelbein',0xc2cec3],
+ cuneiform1:['Os cuneiforme mediale','Inneres Keilbein',0xe2bb9d],
+ cuneiform2:['Os cuneiforme intermedium','Mittleres Keilbein',0xc6bcc1],
+ cuneiform3:['Os cuneiforme laterale','Äußeres Keilbein',0xe8cba9],
+ ses_med:['Os sesamoideum mediale hallucis','Inneres Sesambein der Großzehe',0xc2cec3],
+ ses_lat:['Os sesamoideum laterale hallucis','Äußeres Sesambein der Großzehe',0xe2bb9d],
  radius:['Radius','Speiche',0xe8cba9],
  ulna:['Ulna','Elle',0xc3d2c8],
  tibia:['Tibia','Schienbein',0xefd8b0],
@@ -230,6 +257,32 @@ const anatomy={
  quadriceps:['Musculus quadriceps femoris','Vierköpfiger Oberschenkelmuskel (Quadrizeps)',0xcf9c85],
  hamstrings:['Musculi ischiocrurales','Hintere Oberschenkelmuskulatur',0xb37c91]
 };
+const boneTones=[0xe8cba9,0xc2cec3,0xe2bb9d,0xc6bcc1];
+const numerals=['I','II','III','IV','V'];
+for(const [i,roman] of numerals.entries()){
+ const digit=i+1;
+ anatomy['mc'+digit]=['Os metacarpale '+roman,'Mittelhandknochen '+roman,boneTones[i%4]];
+ anatomy['mt'+digit]=['Os metatarsale '+roman,'Mittelfußknochen '+roman,boneTones[i%4]];
+ for(const [joint,latin,german,shade] of [['p','proximalis','Grundglied',0],['m','media','Mittelglied',1],['d','distalis','Endglied',2]]){
+  if(digit===1&&joint==='m')continue;
+  const finger=['Daumen','Zeigefinger','Mittelfinger','Ringfinger','Kleiner Finger'][i];
+  anatomy['h'+joint+digit]=['Phalanx '+latin+' digiti '+roman+' manus',finger+' · '+german,boneTones[(i+shade+1)%4]];
+  anatomy['f'+joint+digit]=['Phalanx '+latin+' digiti '+roman+' pedis',digit+'. Zehe · '+german,boneTones[(i+shade+1)%4]];
+ }
+}
+for(const [region,count,latin,german] of [['C',7,'cervicalis','Halswirbel'],['T',12,'thoracica','Brustwirbel'],['L',5,'lumbalis','Lendenwirbel']]){
+ for(let n=1;n<=count;n++){
+  const id=region+n;
+  const title=id==='C1'?'Atlas':id==='C2'?'Axis':'Vertebra '+latin;
+  anatomy[id]=[title+' ('+id+')',n+'. '+german,boneTones[n%2]];
+ }
+}
+for(const region of ['spine_cervical','spine_thoracic','spine_lumbar']){
+ for(const key of boneRuns[region][0].filter(key=>key.startsWith('disc_'))){
+  const level=key.slice(5).replace('_','/');
+  anatomy[key]=['Discus intervertebralis '+level,'Bandscheibe '+level,0x899aa6];
+ }
+}
 const structureKey=name=>name.replace(/_[lr]$/,'');
 function selectionCard(label,name){
  const [latin,german]=anatomy[structureKey(name)]||[name,''];
@@ -262,7 +315,7 @@ function identify(event){
    for(const p of parts){p.mesh.visible=p.layer===layer;p.mesh.material=p.pickMaterial}
    renderer.render(scene,pickCamera);
    renderer.readRenderTargetPixels(pickTarget,0,0,1,1,pixel);
-   const hit=parts[pixel[2]-1];
+   const hit=parts[(pixel[0]*65536+pixel[1]*256+pixel[2])-1];
    if(hit){selectedParts.add(hit.name);results.push(selectionCard(label,hit.name))}
   }
  }finally{
