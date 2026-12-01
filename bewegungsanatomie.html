@@ -148,7 +148,47 @@ for(const p of parts){
  if(p.layer==='muscles')smoothMuscleNormals(p.mesh.geometry);
  p.mesh.material=new THREE.MeshStandardMaterial({roughness:.8,side:THREE.DoubleSide});
 }
+// Triangle runs verified against the connected surfaces of anatomy-male.glb 0.1.0.
+const ribOrder=[8,11,5,1,4,9,2,7,6,10,3,12];
+const ribNames=ribOrder.map(number=>'rib_'+number);
+const boneRuns={
+ forearm_l:[['radius','ulna'],[182,218]],
+ forearm_r:[['radius','ulna'],[184,216]],
+ lower_leg_l:[['fibula','tibia'],[204,416]],
+ lower_leg_r:[['fibula','tibia'],[196,420]],
+ ribs_l:[ribNames,[1774,1160,1916,920,1856,1670,1486,2048,2028,1442,1658,830]],
+ ribs_r:[ribNames,[1754,1158,1934,938,1864,1652,1502,2046,1996,1452,1670,812]]
+};
+// Keep the existing joint attachment and local transform for each bone.
+for(const part of parts.slice()){
+ const runs=boneRuns[part.name];
+ if(!runs)continue;
+ const [names,counts]=runs,original=part.mesh,geometry=original.geometry;
+ if(geometry.index?.count!==3*counts.reduce((sum,n)=>sum+n,0))continue;
+ const side=part.name.slice(-2);
+ let offset=0;
+ const bones=names.map((key,i)=>{
+  const segment=new THREE.BufferGeometry();
+  for(const [attribute,buffer] of Object.entries(geometry.attributes))segment.setAttribute(attribute,buffer);
+  const end=offset+3*counts[i];
+  segment.setIndex(new THREE.BufferAttribute(geometry.index.array.subarray(offset,end),1));
+  offset=end;
+  const mesh=original.clone(false);
+  mesh.geometry=segment;
+  mesh.material=original.material.clone();
+  mesh.name=key+side;
+  original.parent.add(mesh);
+  return {mesh,layer:part.layer,name:mesh.name};
+ });
+ original.removeFromParent();
+ parts.splice(parts.indexOf(part),1,...bones);
+}
 const anatomy={
+ radius:['Radius','Speiche',0xe8cba9],
+ ulna:['Ulna','Elle',0xc3d2c8],
+ tibia:['Tibia','Schienbein',0xefd8b0],
+ fibula:['Fibula','Wadenbein',0xc7d3cc],
+ ...Object.fromEntries(['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'].map((roman,i)=>['rib_'+(i+1),['Costa '+roman,(i+1)+'. Rippe',0xf4e7ce]])),
  spine_cervical:['Vertebrae cervicales','Halswirbelsäule',0xc2afb1],
  spine_thoracic:['Vertebrae thoracicae','Brustwirbelsäule',0xe3c4a3],
  spine_lumbar:['Vertebrae lumbales','Lendenwirbelsäule',0xc6d2ba],
@@ -165,7 +205,7 @@ const anatomy={
  pelvis:['Pelvis ossea','Becken',0xc5b1a8],
  humerus:['Humerus','Oberarmknochen',0xebd9b7],
  patella:['Patella','Kniescheibe',0xc6947c],
- forearm:['Radius et ulna','Elle und Speiche',0xc3d2c8],
+ forearm:['Radius et ulna','Speiche und Elle',0xc3d2c8],
  scapula:['Scapula','Schulterblatt',0xb9c9bb],
  chest_muscles:['Musculi pectorales','Brustmuskulatur',0xbb8184],
  foot_muscles:['Musculi pedis','Fußmuskulatur',0xad8e9c],
