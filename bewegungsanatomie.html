@@ -152,7 +152,36 @@ for(const p of parts){
 const ribOrder=[8,11,5,1,4,9,2,7,6,10,3,12];
 const ribNames=ribOrder.map(number=>'rib_'+number);
 const glutealSurfaces=["gemellus_inferior","gemellus_superior","gluteus_maximus","gluteus_medius","gluteus_minimus","iliotibial_tract","obturator_externus","obturator_internus","piriformis","quadratus_femoris","tensor_fasciae_latae"];
+// Additional triangle ranges matched to the named BodyParts3D 4.0 source OBJ vertices.
 const surfaceRuns={
+ chest_muscles_l:[["pectoralis_major"],[1940]],
+ chest_muscles_r:[["pectoralis_major"],[1952]],
+ foot_muscles_l:[["abductor_digiti_minimi_pedis","lumbricalis_pedis_i","interosseus_plantaris_pedis_i","flexor_digiti_minimi_brevis_pedis","lumbricalis_pedis_iv","flexor_hallucis_brevis","abductor_hallucis","extensor_hallucis_brevis","quadratus_plantae","flexor_digitorum_brevis","flexor_hallucis_brevis","adductor_hallucis","opponens_digiti_minimi_pedis","lumbricalis_pedis_ii","interosseus_plantaris_pedis_ii","lumbricalis_pedis_iii","interosseus_plantaris_pedis_iii","adductor_hallucis"],[516,338,126,294,132,768,274,416,206,840,442,460,96,68,118,222,344,428]],
+ hand_muscles_l:[["abductor_digiti_minimi_manus","flexor_digiti_minimi_brevis_manus","abductor_pollicis_brevis","extensor_pollicis_brevis","opponens_pollicis","adductor_pollicis","opponens_digiti_minimi_manus","flexor_pollicis_brevis","interossei_dorsales_manus","lumbricales_manus","interossei_palmares_manus","flexor_pollicis_brevis","adductor_pollicis"],[238,90,230,206,354,244,224,218,1112,946,402,360,166]],
+ foot_muscles_r:[["abductor_digiti_minimi_pedis","lumbricalis_pedis_i","interosseus_plantaris_pedis_i","flexor_digiti_minimi_brevis_pedis","lumbricalis_pedis_iv","flexor_hallucis_brevis","adductor_hallucis","opponens_digiti_minimi_pedis","abductor_hallucis","extensor_hallucis_brevis","quadratus_plantae","flexor_digitorum_brevis","lumbricalis_pedis_ii","interosseus_plantaris_pedis_ii","lumbricalis_pedis_iii","interosseus_plantaris_pedis_iii","adductor_hallucis"],[514,340,132,294,128,1208,460,96,282,392,206,822,64,114,218,348,426]],
+ hand_muscles_r:[["abductor_digiti_minimi_manus","flexor_digiti_minimi_brevis_manus","flexor_pollicis_brevis","adductor_pollicis","opponens_digiti_minimi_manus","abductor_pollicis_brevis","extensor_pollicis_brevis","opponens_pollicis","interossei_dorsales_manus","lumbricales_manus","interossei_palmares_manus","flexor_pollicis_brevis","adductor_pollicis"],[246,94,216,242,222,230,196,352,1098,938,406,356,168]],
+ pelvic_floor:[["rest_pelvic_floor","sphincter_ani_externus","rest_pelvic_floor","sphincter_ani_externus","rest_pelvic_floor","sphincter_ani_externus","rest_pelvic_floor","sphincter_ani_externus","rest_pelvic_floor","sphincter_ani_externus","rest_pelvic_floor","sphincter_ani_externus","rest_pelvic_floor","sphincter_ani_externus","rest_pelvic_floor","sphincter_ani_externus","rest_pelvic_floor","sphincter_ani_externus","rest_pelvic_floor","sphincter_ani_externus","rest_pelvic_floor","coccygeus_l","iliococcygeus_l","pubococcygeus_l","puborectalis_l","coccygeus_r","iliococcygeus_r","pubococcygeus_r","puborectalis_r","rest_pelvic_floor","arcus_tendineus_musculi_levatoris_ani","rest_pelvic_floor","arcus_tendineus_musculi_levatoris_ani","rest_pelvic_floor","arcus_tendineus_musculi_levatoris_ani","rest_pelvic_floor","arcus_tendineus_musculi_levatoris_ani","rest_pelvic_floor","arcus_tendineus_musculi_levatoris_ani","rest_pelvic_floor","arcus_tendineus_musculi_levatoris_ani","rest_pelvic_floor","arcus_tendineus_musculi_levatoris_ani","rest_pelvic_floor","arcus_tendineus_musculi_levatoris_ani","rest_pelvic_floor"],[97,2,28,3,8,1,91,88,38,1,52,1,1,2,74,1,7,1,5,2,47,750,1692,1124,2186,410,964,778,1366,78,126,1,19,1,1,1,8,7,2,1,2,2,1,7,3,12]],
+ intercostals_r:[["rest_intercostals","transversus_thoracis"],[61896,1770]],
+ intercostals_l:[["intercostales_externi","intercostales_intimi","intercostales_interni","transversus_thoracis"],[24774,19104,17922,1774]],
+ forearm_muscles_l:[["flexor_carpi_ulnaris","pronator_teres","abductor_pollicis_longus","brachioradialis","extensor_carpi_radialis_brevis","extensor_carpi_radialis_longus","extensor_carpi_ulnaris","extensor_digiti_minimi","extensor_digitorum","extensor_indicis","extensor_pollicis_longus","flexor_carpi_radialis","flexor_digitorum_profundus","flexor_digitorum_superficialis","flexor_pollicis_longus","palmaris_longus","pronator_quadratus","supinator","flexor_carpi_ulnaris","pronator_teres"],[444,464,336,654,374,338,1394,194,880,192,324,156,946,1372,672,1302,732,598,662,170]],
+ forearm_muscles_r:[["flexor_carpi_ulnaris","pronator_teres","abductor_pollicis_longus","brachioradialis","extensor_carpi_radialis_brevis","extensor_carpi_radialis_longus","extensor_carpi_ulnaris","extensor_digiti_minimi","extensor_digitorum","extensor_indicis","extensor_pollicis_longus","flexor_carpi_radialis","flexor_digitorum_profundus","flexor_digitorum_superficialis","flexor_pollicis_longus","palmaris_longus","pronator_quadratus","supinator","flexor_carpi_ulnaris","pronator_teres"],[434,454,350,618,376,314,1392,204,886,194,334,162,946,1386,684,1304,720,590,680,170]],
+ neck_muscles_l:[["longus_colli","digastricus","longus_capitis","mylohyoideus","obliquus_capitis_inferior","obliquus_capitis_superior","omohyoideus","platysma","rectus_capitis_anterior","rectus_capitis_lateralis","rectus_capitis_posterior_major","rectus_capitis_posterior_minor","scalenus_anterior","scalenus_medius","scalenus_posterior","sternocleidomastoideus","sternohyoideus","sternothyroideus","stylohyoideus","thyrohyoideus","intertransversarii_anteriores_cervicis","interspinales_cervicis","intertransversarii_posteriores_cervicis","longus_colli"],[110,374,318,190,126,538,414,542,176,160,194,194,280,720,402,840,212,186,190,158,310,312,342,564]],
+ upper_arm_muscles_l:[["triceps_brachii","anconeus","brachialis","coracobrachialis","biceps_brachii","triceps_brachii","biceps_brachii"],[282,340,262,148,222,374,524]],
+ upper_arm_muscles_r:[["triceps_brachii","biceps_brachii","triceps_brachii","anconeus","brachialis","coracobrachialis","biceps_brachii"],[300,224,366,344,272,152,504]],
+ back_muscles_r:[["rest_back_muscles","rotatores_cervicis","iliocostalis_cervicis","iliocostalis_lumborum","iliocostalis_thoracis","interspinalis_thoracis","longissimus_capitis","longissimus_cervicis","longissimus_thoracis","rotatores_lumborum","semispinalis_capitis","semispinalis_cervicis","semispinalis_thoracis","spinalis_thoracis","splenius_capitis","splenius_cervicis","rest_back_muscles","levatores_costarum_breves","levatores_costarum_longi","rest_back_muscles"],[906,1772,566,1908,984,138,462,674,3754,1796,1132,914,1376,1432,748,1008,264,1724,1522,3928]],
+ back_muscles_l:[["intertransversarius_lateralis_lumborum","rotatores_cervicis","iliocostalis_cervicis","iliocostalis_lumborum","iliocostalis_thoracis","interspinalis_thoracis","longissimus_capitis","longissimus_cervicis","longissimus_thoracis","rotatores_lumborum","semispinalis_capitis","semispinalis_cervicis","semispinalis_thoracis","spinalis_thoracis","splenius_capitis","splenius_cervicis","intertransversarius_medialis_lumborum","interspinales_lumborum","levatores_costarum_breves","levatores_costarum_longi","spinalis","rotatores_thoracis"],[564,1786,564,1960,974,138,476,664,3832,1798,1130,904,1382,1466,744,1008,338,266,1730,1526,370,3584]],
+ adductors_l:[["adductor_brevis","adductor_longus","adductor_magnus","adductor_minimus","gracilis","pectineus"],[240,174,1108,448,408,184]],
+ shin_muscles_l:[["extensor_digitorum_longus","extensor_hallucis_longus","fibularis_brevis","fibularis_longus","fibularis_tertius","tibialis_anterior"],[1076,406,448,610,522,564]],
+ abdominal_muscles:[["obliquus_externus_abdominis_l","linea_alba","obliquus_externus_abdominis_r"],[11122,438,11004]],
+ rotator_cuff_l:[["infraspinatus","subscapularis","supraspinatus","teres_minor"],[188,1136,248,78]],
+ shoulder_muscles_l:[["levator_scapulae","pectoralis_minor","rhomboideus_major","rhomboideus_minor","serratus_anterior","serratus_posterior_inferior","serratus_posterior_superior","subclavius","teres_major"],[702,1362,1070,248,3024,1666,1300,226,328]],
+ hamstrings_l:[["semimembranosus","semitendinosus","biceps_femoris"],[376,404,636]],
+ hamstrings_r:[["biceps_femoris","semimembranosus","semitendinosus","biceps_femoris"],[380,372,398,266]],
+ adductors_r:[["adductor_brevis","adductor_longus","adductor_magnus","adductor_minimus","gracilis","pectineus"],[238,170,1116,434,412,178]],
+ neck_muscles_r:[["digastricus","longus_capitis","mylohyoideus","obliquus_capitis_inferior","obliquus_capitis_superior","omohyoideus","platysma","rectus_capitis_anterior","rectus_capitis_lateralis","rectus_capitis_posterior_major","rectus_capitis_posterior_minor","scalenus_anterior","scalenus_medius","scalenus_posterior","sternocleidomastoideus","sternohyoideus","sternothyroideus","stylohyoideus","thyrohyoideus","rest_neck_muscles"],[360,390,178,122,610,544,830,224,112,220,226,342,730,460,1078,276,182,148,210,948]],
+ shin_muscles_r:[["extensor_digitorum_longus","extensor_hallucis_longus","fibularis_brevis","fibularis_longus","fibularis_tertius","tibialis_anterior"],[1088,396,446,606,522,584]],
+ rotator_cuff_r:[["infraspinatus","subscapularis","supraspinatus","teres_minor"],[210,1152,248,86]],
+ shoulder_muscles_r:[["levator_scapulae","pectoralis_minor","rhomboideus_major","rhomboideus_minor","serratus_anterior","serratus_posterior_inferior","serratus_posterior_superior","subclavius","teres_major"],[684,1346,1072,256,2968,1634,1296,218,336]],
  gluteal_l:[glutealSurfaces,[132,146,572,438,640,672,184,418,150,264,314]],
  gluteal_r:[glutealSurfaces,[138,146,570,420,626,692,178,426,158,262,310]],
  calf_l:[["gastro_lateral","achilles","flexor_digitorum_longus","flexor_hallucis_longus","plantaris","popliteus","soleus","tibialis_posterior","gastro_medial"],[170,1144,706,324,160,120,352,1716,266]],
@@ -234,7 +263,7 @@ function finishMuscleSurface(part){
   patches.get(id).push(i);
  }
  const coords=new Float32Array(positions.count*4);
- const cuff=part.name.startsWith('rotator_cuff_');
+ const cuff=/^(infraspinatus|supraspinatus|teres_minor|subscapularis)_/.test(part.name);
  const connective=/^(achilles|iliotibial_tract)_/.test(part.name);
  let patchNumber=0;
  for(const ids of patches.values()){
@@ -511,6 +540,163 @@ const attachments={
   ["Interossei dorsales pedis", "Benachbarte Seiten der Mittelfußknochen.", "Grundglieder II–IV, an Zehe II beidseits.", "Kurze Sehnen an Grundgliedern und Streckapparat.", "mt1 mt2 mt3 mt4 mt5", "fp2 fp3 fp4"],
   ["Interossei plantares", "Mediale Flächen der Mittelfußknochen III–V.", "Mediale Basen der Grundglieder III–V.", "Kurze Sehnen strahlen teilweise in den Streckapparat ein.", "mt3 mt4 mt5", "fp3 fp4 fp5"]]
 };
+const individualMuscles={
+ pectoralis_major:["M. pectoralis major","Großer Brustmuskel","chest_muscles","pectoralis major"],
+ abductor_digiti_minimi_pedis:["M. abductor digiti minimi pedis","","foot_muscles","abductor digiti minimi pedis"],
+ lumbricalis_pedis_i:["M. lumbricalis pedis I","","foot_muscles","lumbricalis pedis I"],
+ interosseus_plantaris_pedis_i:["M. interosseus plantaris pedis I","","foot_muscles","interosseus plantaris pedis I"],
+ flexor_digiti_minimi_brevis_pedis:["M. flexor digiti minimi brevis pedis","","foot_muscles","flexor digiti minimi brevis pedis"],
+ lumbricalis_pedis_iv:["M. lumbricalis pedis IV","","foot_muscles","lumbricalis pedis IV"],
+ flexor_hallucis_brevis:["M. flexor hallucis brevis","","foot_muscles","flexor hallucis brevis"],
+ abductor_hallucis:["M. abductor hallucis","","foot_muscles","abductor hallucis"],
+ extensor_hallucis_brevis:["M. extensor hallucis brevis","","foot_muscles","extensor hallucis brevis"],
+ quadratus_plantae:["M. quadratus plantae","","foot_muscles","quadratus plantae"],
+ flexor_digitorum_brevis:["M. flexor digitorum brevis","","foot_muscles","flexor digitorum brevis"],
+ adductor_hallucis:["M. adductor hallucis","","foot_muscles","adductor hallucis"],
+ opponens_digiti_minimi_pedis:["M. opponens digiti minimi pedis","","foot_muscles","opponens digiti minimi pedis"],
+ lumbricalis_pedis_ii:["M. lumbricalis pedis II","","foot_muscles","lumbricalis pedis II"],
+ interosseus_plantaris_pedis_ii:["M. interosseus plantaris pedis II","","foot_muscles","interosseus plantaris pedis II"],
+ lumbricalis_pedis_iii:["M. lumbricalis pedis III","","foot_muscles","lumbricalis pedis III"],
+ interosseus_plantaris_pedis_iii:["M. interosseus plantaris pedis III","","foot_muscles","interosseus plantaris pedis III"],
+ abductor_digiti_minimi_manus:["M. abductor digiti minimi manus","","hand_muscles","abductor digiti minimi manus"],
+ flexor_digiti_minimi_brevis_manus:["M. flexor digiti minimi brevis manus","","hand_muscles","flexor digiti minimi brevis manus"],
+ abductor_pollicis_brevis:["M. abductor pollicis brevis","","hand_muscles","abductor pollicis brevis"],
+ extensor_pollicis_brevis:["M. extensor pollicis brevis","","hand_muscles","extensor pollicis brevis"],
+ opponens_pollicis:["M. opponens pollicis","","hand_muscles","opponens pollicis"],
+ adductor_pollicis:["M. adductor pollicis","","hand_muscles","adductor pollicis"],
+ opponens_digiti_minimi_manus:["M. opponens digiti minimi manus","","hand_muscles","opponens digiti minimi manus"],
+ flexor_pollicis_brevis:["M. flexor pollicis brevis","","hand_muscles","flexor pollicis brevis"],
+ interossei_dorsales_manus:["Interossei dorsales manus","","hand_muscles","interossei dorsales manus"],
+ lumbricales_manus:["Lumbricales manus","","hand_muscles","lumbricales manus"],
+ interossei_palmares_manus:["Interossei palmares manus","","hand_muscles","interossei palmares manus"],
+ rest_pelvic_floor:["Teilfläche ohne Einzelzuordnung","","pelvic_floor","anatomical entity"],
+ sphincter_ani_externus:["M. sphincter ani externus","","pelvic_floor","sphincter ani externus"],
+ coccygeus:["M. coccygeus","","pelvic_floor","coccygeus"],
+ iliococcygeus:["M. iliococcygeus","","pelvic_floor","iliococcygeus"],
+ pubococcygeus:["M. pubococcygeus","","pelvic_floor","pubococcygeus"],
+ puborectalis:["M. puborectalis","","pelvic_floor","puborectalis"],
+ arcus_tendineus_musculi_levatoris_ani:["Arcus tendineus musculi levatoris ani","","pelvic_floor","arcus tendineus musculi levatoris ani"],
+ rest_intercostals:["Teilfläche ohne Einzelzuordnung","","intercostals","anatomical entity"],
+ transversus_thoracis:["M. transversus thoracis","","intercostals","transversus thoracis"],
+ intercostales_externi:["Intercostales externi","","intercostals","intercostales externi"],
+ intercostales_intimi:["Intercostales intimi","","intercostals","intercostales intimi"],
+ intercostales_interni:["Intercostales interni","","intercostals","intercostales interni"],
+ flexor_carpi_ulnaris:["M. flexor carpi ulnaris","","forearm_muscles","flexor carpi ulnaris"],
+ pronator_teres:["M. pronator teres","","forearm_muscles","pronator teres"],
+ abductor_pollicis_longus:["M. abductor pollicis longus","","forearm_muscles","abductor pollicis longus"],
+ brachioradialis:["M. brachioradialis","Oberarmspeichenmuskel","forearm_muscles","brachioradialis"],
+ extensor_carpi_radialis_brevis:["M. extensor carpi radialis brevis","","forearm_muscles","extensor carpi radialis brevis"],
+ extensor_carpi_radialis_longus:["M. extensor carpi radialis longus","","forearm_muscles","extensor carpi radialis longus"],
+ extensor_carpi_ulnaris:["M. extensor carpi ulnaris","","forearm_muscles","extensor carpi ulnaris"],
+ extensor_digiti_minimi:["M. extensor digiti minimi","","forearm_muscles","extensor digiti minimi"],
+ extensor_digitorum:["M. extensor digitorum","","forearm_muscles","extensor digitorum"],
+ extensor_indicis:["M. extensor indicis","","forearm_muscles","extensor indicis"],
+ extensor_pollicis_longus:["M. extensor pollicis longus","","forearm_muscles","extensor pollicis longus"],
+ flexor_carpi_radialis:["M. flexor carpi radialis","","forearm_muscles","flexor carpi radialis"],
+ flexor_digitorum_profundus:["M. flexor digitorum profundus","","forearm_muscles","flexor digitorum profundus"],
+ flexor_digitorum_superficialis:["M. flexor digitorum superficialis","","forearm_muscles","flexor digitorum superficialis"],
+ flexor_pollicis_longus:["M. flexor pollicis longus","","forearm_muscles","flexor pollicis longus"],
+ palmaris_longus:["M. palmaris longus","","forearm_muscles","palmaris longus"],
+ pronator_quadratus:["M. pronator quadratus","","forearm_muscles","pronator quadratus"],
+ supinator:["M. supinator","","forearm_muscles","supinator"],
+ longus_colli:["M. longus colli","","neck_muscles","longus colli"],
+ digastricus:["M. digastricus","","neck_muscles","digastricus"],
+ longus_capitis:["M. longus capitis","","neck_muscles","longus capitis"],
+ mylohyoideus:["M. mylohyoideus","","neck_muscles","mylohyoideus"],
+ obliquus_capitis_inferior:["M. obliquus capitis inferior","","neck_muscles","obliquus capitis inferior"],
+ obliquus_capitis_superior:["M. obliquus capitis superior","","neck_muscles","obliquus capitis superior"],
+ omohyoideus:["M. omohyoideus","","neck_muscles","omohyoideus"],
+ platysma:["M. platysma","","neck_muscles","platysma"],
+ rectus_capitis_anterior:["M. rectus capitis anterior","","neck_muscles","rectus capitis anterior"],
+ rectus_capitis_lateralis:["M. rectus capitis lateralis","","neck_muscles","rectus capitis lateralis"],
+ rectus_capitis_posterior_major:["M. rectus capitis posterior major","","neck_muscles","rectus capitis posterior major"],
+ rectus_capitis_posterior_minor:["M. rectus capitis posterior minor","","neck_muscles","rectus capitis posterior minor"],
+ scalenus_anterior:["M. scalenus anterior","","neck_muscles","scalenus anterior"],
+ scalenus_medius:["M. scalenus medius","","neck_muscles","scalenus medius"],
+ scalenus_posterior:["M. scalenus posterior","","neck_muscles","scalenus posterior"],
+ sternocleidomastoideus:["M. sternocleidomastoideus","","neck_muscles","sternocleidomastoideus"],
+ sternohyoideus:["M. sternohyoideus","","neck_muscles","sternohyoideus"],
+ sternothyroideus:["M. sternothyroideus","","neck_muscles","sternothyroideus"],
+ stylohyoideus:["M. stylohyoideus","","neck_muscles","stylohyoideus"],
+ thyrohyoideus:["M. thyrohyoideus","","neck_muscles","thyrohyoideus"],
+ intertransversarii_anteriores_cervicis:["Intertransversarii anteriores cervicis","","neck_muscles","intertransversarii anteriores cervicis"],
+ interspinales_cervicis:["Interspinales cervicis","","neck_muscles","interspinales cervicis"],
+ intertransversarii_posteriores_cervicis:["Intertransversarii posteriores cervicis","","neck_muscles","intertransversarii posteriores cervicis"],
+ triceps_brachii:["M. triceps brachii","Dreiköpfiger Oberarmmuskel","upper_arm_muscles","triceps brachii"],
+ anconeus:["M. anconeus","Ellenbogenmuskel","upper_arm_muscles","anconeus"],
+ brachialis:["M. brachialis","Oberarmmuskel","upper_arm_muscles","brachialis"],
+ coracobrachialis:["M. coracobrachialis","Rabenschnabel-Oberarm-Muskel","upper_arm_muscles","coracobrachialis"],
+ biceps_brachii:["M. biceps brachii","Zweiköpfiger Oberarmmuskel","upper_arm_muscles","biceps brachii"],
+ rest_back_muscles:["Teilfläche ohne Einzelzuordnung","","back_muscles","anatomical entity"],
+ rotatores_cervicis:["Rotatores cervicis","","back_muscles","rotatores cervicis"],
+ iliocostalis_cervicis:["M. iliocostalis cervicis","","back_muscles","iliocostalis cervicis"],
+ iliocostalis_lumborum:["M. iliocostalis lumborum","","back_muscles","iliocostalis lumborum"],
+ iliocostalis_thoracis:["M. iliocostalis thoracis","","back_muscles","iliocostalis thoracis"],
+ interspinalis_thoracis:["M. interspinalis thoracis","","back_muscles","interspinalis thoracis"],
+ longissimus_capitis:["M. longissimus capitis","","back_muscles","longissimus capitis"],
+ longissimus_cervicis:["M. longissimus cervicis","","back_muscles","longissimus cervicis"],
+ longissimus_thoracis:["M. longissimus thoracis","","back_muscles","longissimus thoracis"],
+ rotatores_lumborum:["Rotatores lumborum","","back_muscles","rotatores lumborum"],
+ semispinalis_capitis:["M. semispinalis capitis","","back_muscles","semispinalis capitis"],
+ semispinalis_cervicis:["M. semispinalis cervicis","","back_muscles","semispinalis cervicis"],
+ semispinalis_thoracis:["M. semispinalis thoracis","","back_muscles","semispinalis thoracis"],
+ spinalis_thoracis:["M. spinalis thoracis","","back_muscles","spinalis thoracis"],
+ splenius_capitis:["M. splenius capitis","","back_muscles","splenius capitis"],
+ splenius_cervicis:["M. splenius cervicis","","back_muscles","splenius cervicis"],
+ levatores_costarum_breves:["Levatores costarum breves","","back_muscles","levatores costarum breves"],
+ levatores_costarum_longi:["Levatores costarum longi","","back_muscles","levatores costarum longi"],
+ intertransversarius_lateralis_lumborum:["M. intertransversarius lateralis lumborum","","back_muscles","intertransversarius lateralis lumborum"],
+ intertransversarius_medialis_lumborum:["M. intertransversarius medialis lumborum","","back_muscles","intertransversarius medialis lumborum"],
+ interspinales_lumborum:["Interspinales lumborum","","back_muscles","interspinales lumborum"],
+ spinalis:["M. spinalis","","back_muscles","spinalis"],
+ rotatores_thoracis:["Rotatores thoracis","","back_muscles","rotatores thoracis"],
+ adductor_brevis:["M. adductor brevis","Kurzer Adduktor","adductors","adductor brevis"],
+ adductor_longus:["M. adductor longus","Langer Adduktor","adductors","adductor longus"],
+ adductor_magnus:["M. adductor magnus","Großer Adduktor","adductors","adductor magnus"],
+ adductor_minimus:["M. adductor minimus","","adductors","adductor minimus"],
+ gracilis:["M. gracilis","Schlankmuskel","adductors","gracilis"],
+ pectineus:["M. pectineus","Kammmuskel","adductors","pectineus"],
+ extensor_digitorum_longus:["M. extensor digitorum longus","","shin_muscles","extensor digitorum longus"],
+ extensor_hallucis_longus:["M. extensor hallucis longus","","shin_muscles","extensor hallucis longus"],
+ fibularis_brevis:["M. fibularis brevis","Kurzer Wadenbeinmuskel","shin_muscles","fibularis brevis"],
+ fibularis_longus:["M. fibularis longus","Langer Wadenbeinmuskel","shin_muscles","fibularis longus"],
+ fibularis_tertius:["M. fibularis tertius","","shin_muscles","fibularis tertius"],
+ tibialis_anterior:["M. tibialis anterior","Vorderer Schienbeinmuskel","shin_muscles","tibialis anterior"],
+ obliquus_externus_abdominis:["M. obliquus externus abdominis","Äußerer schräger Bauchmuskel","abdominal_muscles","obliquus externus abdominis"],
+ linea_alba:["Linea alba","Weiße Linie","abdominal_muscles","linea alba"],
+ infraspinatus:["M. infraspinatus","Untergrätenmuskel","rotator_cuff","infraspinatus"],
+ subscapularis:["M. subscapularis","Unterschulterblattmuskel","rotator_cuff","subscapularis"],
+ supraspinatus:["M. supraspinatus","Obergrätenmuskel","rotator_cuff","supraspinatus"],
+ teres_minor:["M. teres minor","Kleiner Rundmuskel","rotator_cuff","teres minor"],
+ levator_scapulae:["M. levator scapulae","Schulterblattheber","shoulder_muscles","levator scapulae"],
+ pectoralis_minor:["M. pectoralis minor","Kleiner Brustmuskel","shoulder_muscles","pectoralis minor"],
+ rhomboideus_major:["M. rhomboideus major","Großer Rautenmuskel","shoulder_muscles","rhomboideus major"],
+ rhomboideus_minor:["M. rhomboideus minor","Kleiner Rautenmuskel","shoulder_muscles","rhomboideus minor"],
+ serratus_anterior:["M. serratus anterior","Vorderer Sägemuskel","shoulder_muscles","serratus anterior"],
+ serratus_posterior_inferior:["M. serratus posterior inferior","","shoulder_muscles","serratus posterior inferior"],
+ serratus_posterior_superior:["M. serratus posterior superior","","shoulder_muscles","serratus posterior superior"],
+ subclavius:["M. subclavius","Unterschlüsselbeinmuskel","shoulder_muscles","subclavius"],
+ teres_major:["M. teres major","Großer Rundmuskel","shoulder_muscles","teres major"],
+ semimembranosus:["M. semimembranosus","Halbmembranmuskel","hamstrings","semimembranosus"],
+ semitendinosus:["M. semitendinosus","Halbsehnenmuskel","hamstrings","semitendinosus"],
+ biceps_femoris:["M. biceps femoris","Zweiköpfiger Oberschenkelmuskel","hamstrings","biceps femoris"],
+ rest_neck_muscles:["Teilfläche ohne Einzelzuordnung","","neck_muscles","anatomical entity"]
+};
+const cuffColors={infraspinatus:0xbc5b62,teres_minor:0xa86f89,supraspinatus:0xcd897f,subscapularis:0xab626e};
+for(const [key,[latin,german,group,sourceName]] of Object.entries(individualMuscles)){
+ const base=anatomy[group];
+ anatomy[key]=[latin,german||base[1],cuffColors[key]??base[2]];
+ const matches=entry=>entry[0].toLowerCase()===sourceName.toLowerCase();
+ const row=attachments[group]?.find(matches)||Object.values(attachments).flat().find(matches);
+ if(row)attachments[key]=[['',...row.slice(1)]];
+}
+const groupMembers={};
+for(const group of ["chest_muscles_l","chest_muscles_r","foot_muscles_l","hand_muscles_l","foot_muscles_r","hand_muscles_r","pelvic_floor","intercostals_r","intercostals_l","forearm_muscles_l","forearm_muscles_r","neck_muscles_l","upper_arm_muscles_l","upper_arm_muscles_r","back_muscles_r","back_muscles_l","adductors_l","shin_muscles_l","abdominal_muscles","rotator_cuff_l","shoulder_muscles_l","hamstrings_l","hamstrings_r","adductors_r","neck_muscles_r","shin_muscles_r","rotator_cuff_r","shoulder_muscles_r"]){
+ const side=group.match(/_[lr]$/)?.[0]||'';
+ groupMembers[group]=Array.from(new Set(surfaceRuns[group][0].map(key=>key+side)));
+}
+const parentGroup=new Map();
+for(const [group,members] of Object.entries(groupMembers))for(const member of members)parentGroup.set(member,group);
 let attachmentHighlights=new Set(),attachmentColor=0;
 function showAttachments(name){
  attachmentHighlights.clear();
@@ -576,6 +762,10 @@ const focusSets={
  wade:['Wade mit Achillessehne',['gastro_medial','gastro_lateral','soleus','achilles']],
  quadrizeps:['Quadrizeps',['rectus_femoris','vastus_lateralis','vastus_medialis','vastus_intermedius']]
 };
+for(const group of Object.keys(groupMembers)){
+ const side=group.endsWith('_l')?' · links':group.endsWith('_r')?' · rechts':'';
+ focus.add(new Option(anatomy[structureKey(group)][1]+side,group));
+}
 for(const [id,[label,members]] of Object.entries(focusSets)){
  const group=document.createElement('optgroup');group.label=label;
  for(const side of ['l','r']){
@@ -604,6 +794,7 @@ const companionSurface={
 };
 function inFocus(name){
  if(!focus.value||attachmentHighlights.has(name))return true;
+ if(groupMembers[focus.value])return groupMembers[focus.value].includes(name);
  const members=focusSets[structureKey(focus.value)]?.[1];
  if(members)return name.slice(-2)===focus.value.slice(-2)&&members.includes(structureKey(name));
  const side=focus.value.match(/_[lr]$/)?.[0];
@@ -671,16 +862,17 @@ function appearance(clearSelection=true){
   const overlay=muscle&&!focused&&el('bones').checked;
   mesh.visible=el(muscle?'muscles':'bones').checked&&(!muscle||inFocus(name));
   const mat=mesh.material,selected=selectedParts.has(name);
+  const group=parentGroup.get(name),working=active.test(name)||(group&&active.test(group)&&!(/upper_arm_muscles/.test(group)&&!/^biceps_brachii|^brachialis/.test(name)));
   const baseColor=anatomy[structureKey(name)]?.[2]??(muscle?0xba9094:0xeadcc4);
   mat.color.setHex(baseColor);
-  if(muscle&&active.test(name))mat.color.lerp(new THREE.Color(0x92182b),.82);
+  if(muscle&&working)mat.color.lerp(new THREE.Color(0x92182b),.82);
   if(focused){
-   if(muscle)mat.color.setHex(focusSets[structureKey(focus.value)]||name.startsWith('achilles_')||name.startsWith('iliotibial_tract_')?baseColor:0xa53c49);
+   if(muscle)mat.color.setHex(groupMembers[focus.value]||focusSets[structureKey(focus.value)]||name.startsWith('achilles_')||name.startsWith('iliotibial_tract_')?baseColor:0xa53c49);
    else mat.color.lerp(new THREE.Color(0xe4d9c9),.80);
   }
-  if(selected)mat.color.setHex(muscle?0xce766b:0xffce55);
+  if(selected)mat.color.setHex(muscle?0xe48149:0xffce55);
   if(attachmentHighlights.has(name))mat.color.setHex(attachmentColor);
-  mat.transparent=overlay;mat.opacity=overlay?(selected?.71:active.test(name)?.83:.42):1;mat.depthWrite=!overlay;mat.needsUpdate=true;
+  mat.transparent=overlay;mat.opacity=overlay?(selected?.71:working?.83:.42):1;mat.depthWrite=!overlay;mat.needsUpdate=true;
  }
  for(const m of markers)m.visible=el('joints').checked;
 }
