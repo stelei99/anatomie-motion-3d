@@ -4,7 +4,7 @@
 body{background:linear-gradient(160deg,#0b3047,#061c2b 70%);min-height:100vh}main{padding:clamp(12px,3vw,28px)}h1{font-weight:650;letter-spacing:-.035em}.setup{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}.setup label{grid-column:1/-1;font-size:.8rem;color:#bdd1dc}.setup select{min-width:0;width:100%}button,select{min-height:42px;border-color:#41667c;border-radius:9px}fieldset{border:0;padding:0;gap:5px;margin:12px 0}legend{font-size:.8rem;color:#bdd1dc;margin-bottom:4px}fieldset label{display:inline-flex;align-items:center;gap:4px;padding:7px 8px;background:#12394e;border-radius:7px;font-size:.88rem}fieldset input{margin:0}canvas{border-radius:14px;background:radial-gradient(ellipse at 45% 34%,#365567,#1b3748 55%,#102a3c)}#selection:not(:empty){display:grid;gap:8px;padding:10px 12px;background:#103348;border-radius:10px;margin-top:6px}#selection section{padding-left:10px;border-left:3px solid #e98978}#selection section.bone{border-color:#edcc83}#selection b,#selection small{display:block}#selection b{font-weight:600}#status{font-size:.85rem;color:#bfd3de}@media(min-width:680px){.setup{grid-template-columns:auto minmax(170px,340px) auto auto;justify-content:start}.setup label{grid-column:auto}}
 .focusControl{display:flex;align-items:center;gap:8px;margin:10px 0}.focusControl select{min-width:0;max-width:100%;flex:1}@media(min-width:680px){.focusControl select{flex:0 1 420px}}#attachmentPanel:not(:empty){border-radius:10px;background:#103348;margin-top:8px;padding:12px}#attachmentPanel label{display:block;margin-top:8px;white-space:normal}#attachmentPanel select{max-width:100%}#attachmentPanel dl{margin:.65em 0;display:grid;grid-template-columns:auto 1fr;gap:.45em .8em}#attachmentPanel dt{color:#c6e4ed;font-weight:600}#attachmentPanel dd{margin:0}.attachmentActions{display:flex;flex-wrap:wrap;gap:6px}.attachmentActions button[aria-pressed=true]{outline:2px solid #ffcb05}#attachmentPanel small,#attachmentPanel a{display:block;margin-top:6px;font-size:.8rem}@media(max-width:480px){#attachmentPanel dl{display:block}#attachmentPanel dt:not(:first-child){margin-top:.45em}}</style><main><h1>Bewegungsanatomie</h1><div class="tools setup"><label for="exercise">Übung</label><select id="exercise"></select><button id="side">Seite</button><button id="front">Vorne</button></div>
 <fieldset><legend>Anatomische Ebenen</legend><label><input type="checkbox" id="muscles" checked> Muskeln</label><label><input type="checkbox" id="bones" checked> Knochen</label><label><input type="checkbox" id="joints" checked> Gelenkzentren</label></fieldset><label class="focusControl" for="muscleFocus">Muskelfokus <select id="muscleFocus"><option value="">Alle Muskeln</option></select></label>
-<canvas id="view" aria-label="Drehbares anatomisches Modell"></canvas><div id="selection" role="status"></div><section id="attachmentPanel" aria-label="Muskelbefestigungen"></section><p id="status" role="status">Anatomiemodell wird geladen …</p><div class="tools"><button id="play" disabled>Abspielen</button><label for="phase">Bewegung</label><input id="phase" disabled type="range" min="0" max="100" value="0"><output id="percent">0 %</output></div><p id="groups"></p><small>Struktur antippen für Latein und Deutsch. Die Auswahl erscheint korallenrot (Muskel) oder goldgelb (Knochen). Dunkelrot markiert die hervorgehobenen Muskelgruppen. Gelbe Punkte markieren geschätzte Gelenkzentren. Die Bewegungen sind kinematische Annäherungen. <a href="index.html">Zum Anatomieatlas</a></small></main>
+<canvas id="view" aria-label="Drehbares anatomisches Modell"></canvas><div id="selection" role="status"></div><section id="attachmentPanel" aria-label="Muskelbefestigungen"></section><p id="status" role="status">Anatomiemodell wird geladen …</p><div class="tools"><button id="play" disabled>Abspielen</button><label for="phase">Bewegung</label><input id="phase" disabled type="range" min="0" max="100" value="0"><output id="percent">0 %</output></div><p id="groups"></p><small>Struktur antippen für Latein und Deutsch. Die Auswahl erscheint korallenrot (Muskel) oder goldgelb (Knochen). Dunkelrot markiert die hervorgehobenen Muskelgruppen. Gelbe Punkte markieren geschätzte Gelenkzentren. Faserverläufe und helle Sehnenübergänge sind schematisch dargestellt. Die Bewegungen sind kinematische Annäherungen. <a href="index.html">Zum Anatomieatlas</a></small></main>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -211,6 +211,76 @@ for(const part of parts.slice()){
  original.removeFromParent();
  parts.splice(parts.indexOf(part),1,...segments);
 }
+// Derive a stable fibre coordinate system for each connected surface in the rest pose.
+// This also handles atlas meshes containing several muscles and split UV seams.
+function finishMuscleSurface(part){
+ const mesh=part.mesh,geometry=mesh.geometry,positions=geometry.attributes.position;
+ const indices=geometry.index?.array||Uint32Array.from({length:positions.count},(_,i)=>i);
+ const parent=new Int32Array(positions.count).fill(-1),seams=new Map(),vertices=[];
+ const root=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i]}return i};
+ const point=V();
+ for(const i of indices){
+  if(parent[i]!==-1)continue;
+  point.fromBufferAttribute(positions,i);
+  const key=point.toArray().join(',');
+  parent[i]=seams.get(key)??i;seams.set(key,i);vertices.push(i);
+ }
+ for(let n=0;n<indices.length;n+=3){
+  const first=root(indices[n]);parent[root(indices[n+1])]=first;parent[root(indices[n+2])]=first;
+ }
+ const patches=new Map();
+ for(const i of vertices){
+  const id=root(i);if(!patches.has(id))patches.set(id,[]);
+  patches.get(id).push(i);
+ }
+ const coords=new Float32Array(positions.count*4);
+ const cuff=part.name.startsWith('rotator_cuff_');
+ const connective=/^(achilles|iliotibial_tract)_/.test(part.name);
+ let patchNumber=0;
+ for(const ids of patches.values()){
+  const points=ids.map(i=>V().fromBufferAttribute(positions,i).applyMatrix4(mesh.matrixWorld));
+  const center=points.reduce((sum,p)=>sum.add(p),V()).divideScalar(points.length);
+  for(const p of points)p.sub(center);
+  const axis=points.reduce((longest,p)=>p.lengthSq()>longest.lengthSq()?p:longest,points[0]).clone().normalize();
+  for(let n=0;n<8;n++){
+   const next=V();for(const p of points)next.addScaledVector(p,p.dot(axis));
+   if(next.lengthSq()<1e-20)break;
+   axis.copy(next.normalize());
+  }
+  if(cuff&&axis.x*center.x<0)axis.negate();
+  const across=V().crossVectors(axis,Math.abs(axis.z)<.8?new THREE.Vector3(0,0,1):new THREE.Vector3(0,1,0)).normalize();
+  const depth=V().crossVectors(axis,across);
+  let min=Infinity,max=-Infinity;
+  for(const p of points){const a=p.dot(axis);min=Math.min(min,a);max=Math.max(max,a)}
+  const length=Math.max(.0001,max-min),tint=(patchNumber++%4)/3;
+  points.forEach((p,n)=>{
+   const t=(p.dot(axis)-min)/length;
+   const acrossM=p.dot(across),depthM=p.dot(depth);
+   const taper=cuff?THREE.MathUtils.smoothstep(t,.70,.97):
+    Math.max(1-THREE.MathUtils.smoothstep(t,.025,.14),THREE.MathUtils.smoothstep(t,.82,.98));
+   const fibre=(acrossM+.36*depthM)/(.78+.36*Math.sin(Math.PI*t));
+   coords.set([t,fibre,connective?1:taper,tint],ids[n]*4);
+  });
+ }
+ geometry.setAttribute('tissue',new THREE.BufferAttribute(coords,4));
+ const material=mesh.material;
+ material.roughness=connective?.43:.54;
+ material.onBeforeCompile=shader=>{
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 tissue; varying vec4 vTissue;')
+   .replace('#include <begin_vertex>','#include <begin_vertex>\nvTissue=tissue;');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vTissue;')
+   .replace('#include <color_fragment>',`#include <color_fragment>
+    float phase=vTissue.y*1850.0 + 1.15*sin(vTissue.x*7.0+vTissue.y*32.0);
+    float detail=1.0-smoothstep(.4,3.0,fwidth(phase));
+    float ridge=sin(phase)*.65+sin(phase*1.65+.7)*.35;
+    float tendon=smoothstep(.04,.97,vTissue.z+.055*ridge*detail);
+    vec3 belly=diffuseColor.rgb*mix(vec3(1.05,.94,.93),vec3(.92,.94,1.08),vTissue.w);
+    diffuseColor.rgb=mix(belly,vec3(.89,.84,.78),tendon)*(1.0+ridge*.10*detail);
+   `);
+ };
+}
+for(const part of parts)if(part.layer==='muscles')finishMuscleSurface(part);
+
 const anatomy={
  gluteus_maximus:['Musculus gluteus maximus','Großer Gesäßmuskel',0xa94e56],
  gluteus_medius:['Musculus gluteus medius','Mittlerer Gesäßmuskel',0xc77a72],
@@ -673,14 +743,13 @@ function frameMuscle(){
   }
   if(!box.isEmpty()){
    box.getCenter(orbit.target);
-   distance=Math.max(height*.45,box.getSize(V()).length()*2.2);
+   distance=Math.max(height*.22,box.getSize(V()).length()*2.05);
   }
  }
  camera.position.copy(orbit.target).addScaledVector(direction,distance);orbit.update();
 }
-camera.position.copy(target).add(new THREE.Vector3(.65,.095,(['wade','gesaess','tiefe_huefte'].includes(requestedFocus)||focus.value.startsWith('soleus_'))?-1:1).normalize().multiplyScalar(height*1.78));
+camera.position.copy(target).add(new THREE.Vector3(.65,.095,((['wade','gesaess','tiefe_huefte'].includes(requestedFocus)||focus.value.startsWith('rotator_cuff_'))||focus.value.startsWith('soleus_'))?-1:1).normalize().multiplyScalar(height*1.78));
 pose(0);frameMuscle();appearance();el('play').disabled=el('phase').disabled=false;el('status').textContent='Für den Namen eine Struktur antippen oder anklicken · Drehen durch Ziehen · Zoomen mit zwei Fingern oder Mausrad';
 let last=0;renderer.setAnimationLoop(t=>{if(playing){time+=Math.min(.06,(t-last)/1000)*1.6;pose((1-Math.cos(time))/2)}last=t;renderer.render(scene,camera)});
 })().catch(e=>document.getElementById('status').textContent='3D-Ansicht konnte nicht geladen werden: '+e.message);
 </script></html>
-
