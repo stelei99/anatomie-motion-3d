@@ -4,7 +4,7 @@
 body{background:linear-gradient(160deg,#0b3047,#061c2b 70%);min-height:100vh}main{padding:clamp(12px,3vw,28px)}h1{font-weight:650;letter-spacing:-.035em}.setup{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}.setup label{grid-column:1/-1;font-size:.8rem;color:#bdd1dc}.setup select{min-width:0;width:100%}button,select{min-height:42px;border-color:#41667c;border-radius:9px}fieldset{border:0;padding:0;gap:5px;margin:12px 0}legend{font-size:.8rem;color:#bdd1dc;margin-bottom:4px}fieldset label{display:inline-flex;align-items:center;gap:4px;padding:7px 8px;background:#12394e;border-radius:7px;font-size:.88rem}fieldset input{margin:0}canvas{border-radius:14px;background:radial-gradient(ellipse at 45% 34%,#365567,#1b3748 55%,#102a3c)}#selection:not(:empty){display:grid;gap:8px;padding:10px 12px;background:#103348;border-radius:10px;margin-top:6px}#selection section{padding-left:10px;border-left:3px solid #e98978}#selection section.bone{border-color:#edcc83}#selection b,#selection small{display:block}#selection b{font-weight:600}#status{font-size:.85rem;color:#bfd3de}@media(min-width:680px){.setup{grid-template-columns:auto minmax(170px,340px) auto auto;justify-content:start}.setup label{grid-column:auto}}
 .focusControl{display:flex;align-items:center;gap:8px;margin:10px 0}.focusControl select{min-width:0;max-width:100%;flex:1}@media(min-width:680px){.focusControl select{flex:0 1 420px}}#attachmentPanel:not(:empty){border-radius:10px;background:#103348;margin-top:8px;padding:12px}#attachmentPanel label{display:block;margin-top:8px;white-space:normal}#attachmentPanel select{max-width:100%}#attachmentPanel dl{margin:.65em 0;display:grid;grid-template-columns:auto 1fr;gap:.45em .8em}#attachmentPanel dt{color:#c6e4ed;font-weight:600}#attachmentPanel dd{margin:0}.attachmentActions{display:flex;flex-wrap:wrap;gap:6px}.attachmentActions button[aria-pressed=true]{outline:2px solid #ffcb05}#attachmentPanel small,#attachmentPanel a{display:block;margin-top:6px;font-size:.8rem}@media(max-width:480px){#attachmentPanel dl{display:block}#attachmentPanel dt:not(:first-child){margin-top:.45em}}</style><main><h1>Bewegungsanatomie</h1><div class="tools setup"><label for="exercise">Übung</label><select id="exercise"></select><button id="side">Seite</button><button id="front">Vorne</button></div>
 <fieldset><legend>Anatomische Ebenen</legend><label><input type="checkbox" id="muscles" checked> Muskeln</label><label><input type="checkbox" id="bones" checked> Knochen</label><label><input type="checkbox" id="joints" checked> Gelenkzentren</label></fieldset><label class="focusControl" for="muscleFocus">Muskelfokus <select id="muscleFocus"><option value="">Alle Muskeln</option></select></label>
-<canvas id="view" aria-label="Drehbares anatomisches Modell"></canvas><div id="selection" role="status"></div><section id="attachmentPanel" aria-label="Muskelbefestigungen"></section><p id="status" role="status">Anatomiemodell wird geladen …</p><div class="tools"><button id="play" disabled>Abspielen</button><label for="phase">Bewegung</label><input id="phase" disabled type="range" min="0" max="100" value="0"><output id="percent">0 %</output></div><details id="rigDiagnostics" style="margin:12px 0;padding:12px;background:#103348;border:1px solid #41667c;border-radius:10px"><summary style="cursor:pointer">Gelenkdiagnose · Entwicklungsmodus</summary><p style="font-size:.85rem;color:#c5e6f3">Exportiert die tatsächlichen lokalen Rotationen des aktuellen Modells, nicht anatomisch validierte Gelenkwinkel.</p><button id="exportRigPose" type="button" disabled>Aktuelle Gelenkpose als JSON exportieren</button> <button id="exportAllRigPoses" type="button" disabled>Alle Übungen prüfen und JSON exportieren</button><p id="rigPoseStatus" role="status" style="font-size:.85rem"></p></details><p id="groups"></p><small>Struktur antippen für Latein und Deutsch. Die Auswahl erscheint korallenrot (Muskel) oder goldgelb (Knochen). Dunkelrot markiert die hervorgehobenen Muskelgruppen. Gelbe Punkte markieren geschätzte Gelenkzentren. Faserverläufe und helle Sehnenübergänge sind schematisch dargestellt. Die Bewegungen sind kinematische Annäherungen. <a href="index.html">Zum Anatomieatlas</a></small></main>
+<canvas id="view" aria-label="Drehbares anatomisches Modell"></canvas><div id="selection" role="status"></div><section id="attachmentPanel" aria-label="Muskelbefestigungen"></section><p id="status" role="status">Anatomiemodell wird geladen …</p><div class="tools"><button id="play" disabled>Abspielen</button><label><input id="dynamicMotion" type="checkbox"> Dynamische Steuerung (Test)</label><label for="phase">Bewegung</label><input id="phase" disabled type="range" min="0" max="100" value="0"><output id="percent">0 %</output></div><details id="rigDiagnostics" style="margin:12px 0;padding:12px;background:#103348;border:1px solid #41667c;border-radius:10px"><summary style="cursor:pointer">Gelenkdiagnose · Entwicklungsmodus</summary><p style="font-size:.85rem;color:#c5e6f3">Exportiert die tatsächlichen lokalen Rotationen des aktuellen Modells, nicht anatomisch validierte Gelenkwinkel.</p><button id="exportRigPose" type="button" disabled>Aktuelle Gelenkpose als JSON exportieren</button> <button id="exportAllRigPoses" type="button" disabled>Alle Übungen prüfen und JSON exportieren</button><p id="rigPoseStatus" role="status" style="font-size:.85rem"></p></details><p id="groups"></p><small>Struktur antippen für Latein und Deutsch. Die Auswahl erscheint korallenrot (Muskel) oder goldgelb (Knochen). Dunkelrot markiert die hervorgehobenen Muskelgruppen. Gelbe Punkte markieren geschätzte Gelenkzentren. Faserverläufe und helle Sehnenübergänge sind schematisch dargestellt. Die Bewegungen sind kinematische Annäherungen. <a href="index.html">Zum Anatomieatlas</a></small></main>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -13,6 +13,7 @@ body{background:linear-gradient(160deg,#0b3047,#061c2b 70%);min-height:100vh}mai
 (async()=>{
 const el=id=>document.getElementById(id), V=()=>new THREE.Vector3(), rad=THREE.MathUtils.degToRad;
 const {exerciseTargets}=await import('./src/exercise-motion-controller.js');
+const {DynamicMotionController}=await import('./src/dynamic-motion-controller.js');
 const {solveCCD,snapshotChain,restoreChain}=await import('./src/whole-body-ik.js');
 const renderer=new THREE.WebGLRenderer({canvas:el('view'),antialias:true,alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor(0,0);
@@ -879,24 +880,38 @@ function appearance(clearSelection=true){
  for(const m of markers)m.visible=el('joints').checked;
 }
 let phase=0,playing=false,time=0;
-function pose(value){
- const cfg=exercises[el('exercise').value][3];
- const target=exerciseTargets(el('exercise').value,cfg,value);
- phase=target.phase;
+const dynamics=new DynamicMotionController();
+function targetAngles(target){
+ const out={trunk:target.trunk};
+ for(const [side,a] of Object.entries(target.sides))
+  for(const key of ['foot','shin','thigh','armX','armZ','forearm'])out[side+'.'+key]=a[key];
+ return out;
+}
+function applyAngles(angles,value){
+ phase=value;
  for(const [side,L] of Object.entries(limbs)){
-  const a=target.sides[side];
-  L.foot.rotation.x=rad(a.foot);
-  L.shin.rotation.x=rad(a.shin);
-  L.thigh.rotation.x=rad(a.thigh);
+  L.foot.rotation.x=rad(angles[side+'.foot']);
+  L.shin.rotation.x=rad(angles[side+'.shin']);
+  L.thigh.rotation.x=rad(angles[side+'.thigh']);
   L.arm.rotation.order='ZXY';
-  L.arm.rotation.x=rad(a.armX);
-  L.arm.rotation.z=rad(a.armZ);
-  L.forearm.rotation.x=rad(a.forearm);
+  L.arm.rotation.x=rad(angles[side+'.armX']);
+  L.arm.rotation.z=rad(angles[side+'.armZ']);
+  L.forearm.rotation.x=rad(angles[side+'.forearm']);
  }
  pelvis.position.copy(mid(limbs.l.hip.getWorldPosition(V()),limbs.r.hip.getWorldPosition(V())));
- trunk.rotation.x=rad(target.trunk);
+ trunk.rotation.x=rad(angles.trunk);
  el('phase').value=Math.round(phase*100);
  el('percent').textContent=el('phase').value+' %';
+}
+function pose(value){
+ const target=exerciseTargets(el('exercise').value,exercises[el('exercise').value][3],value);
+ const angles=targetAngles(target);
+ applyAngles(angles,target.phase);
+ dynamics.reset(angles);
+}
+function dynamicPose(value,dt){
+ const target=exerciseTargets(el('exercise').value,exercises[el('exercise').value][3],value);
+ applyAngles(dynamics.step(targetAngles(target),dt),target.phase);
 }
 // Contact and balance diagnostics use measured scene coordinates, not assumed joint axes.
 // Capture neutral foot-ground and pelvis references once; roots are anchored to the scene.
@@ -1156,6 +1171,6 @@ function frameMuscle(){
 }
 camera.position.copy(target).add(new THREE.Vector3(.65,.095,((['wade','gesaess','tiefe_huefte'].includes(requestedFocus)||focus.value.startsWith('rotator_cuff_'))||focus.value.startsWith('soleus_'))?-1:1).normalize().multiplyScalar(height*1.78));
 pose(0);frameMuscle();appearance();el('play').disabled=el('phase').disabled=false;el('status').textContent='Für den Namen eine Struktur antippen oder anklicken · Drehen durch Ziehen · Zoomen mit zwei Fingern oder Mausrad';
-let last=0;renderer.setAnimationLoop(t=>{if(playing){time+=Math.min(.06,(t-last)/1000)*1.6;pose((1-Math.cos(time))/2)}last=t;renderer.render(scene,camera)});
+let last=0;renderer.setAnimationLoop(t=>{if(playing){time+=Math.min(.06,(t-last)/1000)*1.6;(el('dynamicMotion').checked?dynamicPose((1-Math.cos(time))/2,Math.min(.06,(t-last)/1000)):pose((1-Math.cos(time))/2))}last=t;renderer.render(scene,camera)});
 })().catch(e=>document.getElementById('status').textContent='3D-Ansicht konnte nicht geladen werden: '+e.message);
 </script></html>
