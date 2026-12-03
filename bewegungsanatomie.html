@@ -3,7 +3,7 @@
 *{box-sizing:border-box}body{margin:0;background:#052640;color:#eaf7fd;font:16px system-ui}main{max-width:1000px;margin:auto;padding:16px}h1{font-size:1.5rem;margin:0 0 12px}.tools,fieldset{display:flex;flex-wrap:wrap;gap:12px;align-items:center}fieldset{border:1px solid #48738b;border-radius:10px;margin:12px 0}button,select{font:inherit;background:#07345b;color:white;border:1px solid #6997ad;padding:8px;border-radius:6px}canvas{width:100%;height:clamp(350px,61vh,700px);background:radial-gradient(ellipse at 50% 43%,#29485a 0%,#183549 43%,#0c273b 80%,#092236 100%);box-shadow:inset 0 0 0 1px #37566b;min-height:260px;display:block;border-radius:10px;touch-action:none}input{accent-color:#08a9ef}#phase{flex:1;min-width:90px}small,a{color:#c5e6f3}#status{min-height:1.4em}label{white-space:nowrap}
 body{background:linear-gradient(160deg,#0b3047,#061c2b 70%);min-height:100vh}main{padding:clamp(12px,3vw,28px)}h1{font-weight:650;letter-spacing:-.035em}.setup{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}.setup label{grid-column:1/-1;font-size:.8rem;color:#bdd1dc}.setup select{min-width:0;width:100%}button,select{min-height:42px;border-color:#41667c;border-radius:9px}fieldset{border:0;padding:0;gap:5px;margin:12px 0}legend{font-size:.8rem;color:#bdd1dc;margin-bottom:4px}fieldset label{display:inline-flex;align-items:center;gap:4px;padding:7px 8px;background:#12394e;border-radius:7px;font-size:.88rem}fieldset input{margin:0}canvas{border-radius:14px;background:radial-gradient(ellipse at 45% 34%,#365567,#1b3748 55%,#102a3c)}#selection:not(:empty){display:grid;gap:8px;padding:10px 12px;background:#103348;border-radius:10px;margin-top:6px}#selection section{padding-left:10px;border-left:3px solid #e98978}#selection section.bone{border-color:#edcc83}#selection b,#selection small{display:block}#selection b{font-weight:600}#status{font-size:.85rem;color:#bfd3de}@media(min-width:680px){.setup{grid-template-columns:auto minmax(170px,340px) auto auto;justify-content:start}.setup label{grid-column:auto}}
 .focusControl{display:flex;align-items:center;gap:8px;margin:10px 0}.focusControl select{min-width:0;max-width:100%;flex:1}@media(min-width:680px){.focusControl select{flex:0 1 420px}}#attachmentPanel:not(:empty){border-radius:10px;background:#103348;margin-top:8px;padding:12px}#attachmentPanel label{display:block;margin-top:8px;white-space:normal}#attachmentPanel select{max-width:100%}#attachmentPanel dl{margin:.65em 0;display:grid;grid-template-columns:auto 1fr;gap:.45em .8em}#attachmentPanel dt{color:#c6e4ed;font-weight:600}#attachmentPanel dd{margin:0}.attachmentActions{display:flex;flex-wrap:wrap;gap:6px}.attachmentActions button[aria-pressed=true]{outline:2px solid #ffcb05}#attachmentPanel small,#attachmentPanel a{display:block;margin-top:6px;font-size:.8rem}@media(max-width:480px){#attachmentPanel dl{display:block}#attachmentPanel dt:not(:first-child){margin-top:.45em}}</style><main><h1>Bewegungsanatomie</h1><div class="tools setup"><label for="exercise">Übung</label><select id="exercise"></select><button id="side">Seite</button><button id="front">Vorne</button></div>
-<fieldset><legend>Anatomische Ebenen</legend><label><input type="checkbox" id="muscles" checked> Muskeln</label><label><input type="checkbox" id="bones" checked> Knochen</label><label><input type="checkbox" id="joints" checked> Gelenkzentren</label><label><input type="checkbox" id="transparentMuscles"> Muskeln durchsichtig</label></fieldset><label class="focusControl" for="muscleFocus">Muskelfokus <select id="muscleFocus"><option value="">Alle Muskeln</option></select></label>
+<fieldset><legend>Anatomische Ebenen</legend><label><input type="checkbox" id="muscles" checked> Muskeln</label><label><input type="checkbox" id="bones" checked> Knochen</label><label><input type="checkbox" id="joints" checked> Gelenkzentren</label><label><input type="checkbox" id="transparentMuscles"> Muskeln durchsichtig</label></fieldset><label class="focusControl" for="muscleFocus">Anatomischer Fokus <select id="muscleFocus"><option value="">Ganzkörper</option></select></label>
 <canvas id="view" aria-label="Drehbares anatomisches Modell"></canvas><div id="selection" role="status"></div><section id="attachmentPanel" aria-label="Muskelbefestigungen"></section><p id="status" role="status">Anatomiemodell wird geladen …</p><div class="tools"><button id="play" disabled>Abspielen</button><label for="phase">Bewegung</label><input id="phase" disabled type="range" min="0" max="100" value="0"><output id="percent">0 %</output></div><p id="groups"></p><small>Struktur antippen für Latein und Deutsch. Die Auswahl erscheint korallenrot (Muskel) oder goldgelb (Knochen). Dunkelrot markiert die hervorgehobenen Muskelgruppen. Gelbe Punkte markieren geschätzte Gelenkzentren. Faserverläufe und helle Sehnenübergänge sind schematisch dargestellt. Die Bewegungen sind kinematische Annäherungen. <a href="index.html">Zum Anatomieatlas</a></small></main>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
@@ -216,6 +216,30 @@ for(const part of parts.slice()){
  const ranges=new Map();
  names.forEach((key,i)=>{
   const end=offset+3*counts[i];
+  if(part.name==='pelvis'){
+   // Estimated adult pelvic regions on the pinned male atlas in rest-world metres.
+   // Preserve the original triangles, contour and joint attachment.
+   const byRegion=new Map(),vertices=geometry.attributes.position,idx=geometry.index.array;
+   const centroid=V(),point=V();
+   for(let j=offset;j<end;j+=3){
+    centroid.set(0,0,0);
+    for(let n=0;n<3;n++)centroid.add(point.fromBufferAttribute(vertices,idx[j+n]));
+    centroid.divideScalar(3).applyMatrix4(original.matrixWorld);
+    const {y,z}=centroid;
+    let region;
+    if(key==='sacral')region=y<.889?'coccyx':'sacrum';
+    else{
+     // Three sectors meet at the acetabulum; the pubic sector extends anteriorly.
+     const aboveSocket=y-.902,anterior=z+.021;
+     const portion=aboveSocket>.28*Math.abs(anterior)?'ilium':anterior>.18*(-aboveSocket)?'pubis':'ischium';
+     region=portion+key.slice(-2);
+    }
+    if(!byRegion.has(region))byRegion.set(region,[]);
+    byRegion.get(region).push(idx[j],idx[j+1],idx[j+2]);
+   }
+   for(const [region,values] of byRegion)ranges.set(region,[new idx.constructor(values)]);
+   offset=end;return;
+  }
   if(!ranges.has(key))ranges.set(key,[]);
   ranges.get(key).push(geometry.index.array.subarray(offset,end));
   offset=end;
@@ -411,6 +435,11 @@ const anatomy={
  sartorius:['Musculus sartorius','Schneidermuskel',0xaa777b],
  iliacus:['Musculus iliacus','Darmbeinmuskel',0xb87877],
  psoas_major:['Musculus psoas major','Großer Lendenmuskel',0xb96e70],
+ ilium:['Os ilium','Darmbein',0xe8cda3],
+ ischium:['Os ischii','Sitzbein',0xb7ccb9],
+ pubis:['Os pubis','Schambein',0xd8afa6],
+ sacrum:['Os sacrum','Kreuzbein',0xc7b6a4],
+ coccyx:['Os coccygis','Steißbein',0xe3c583],
  coxa:['Os coxae','Hüftbein',0xe8cba9],
  sacral:['Regio sacrococcygea','Kreuzbein- und Steißbeinregion',0xc2cec3],
  scaphoid:['Os scaphoideum','Kahnbein der Hand',0xe2bb9d],
@@ -791,7 +820,8 @@ function showAttachments(name){
   }
   for(const [label,keys,color] of [['Ursprungsstrukturen',from,0x2aaeac],['Ansatzstrukturen',to,0xf1ad42]]){
    const suffix=name.match(/_[lr]$/)?.[0];
-   const related=parts.filter(p=>keys.split(' ').includes(structureKey(p.name))&&(!suffix||!p.name.match(/_[lr]$/)||p.name.endsWith(suffix)));
+   const targets=keys.split(' ').flatMap(k=>k==='coxa'?['ilium','ischium','pubis']:k==='sacral'?['sacrum','coccyx']:[k]);
+   const related=parts.filter(p=>targets.includes(structureKey(p.name))&&(!suffix||!p.name.match(/_[lr]$/)||p.name.endsWith(suffix)));
    if(!related.length)continue;
    const button=document.createElement('button');button.textContent=label;button.setAttribute('aria-pressed','false');
    button.onclick=()=>{
@@ -828,6 +858,8 @@ function selectionCard(label,name){
  card.append(title,detail);return card;
 }
 const focus=el('muscleFocus');
+const pelvicBones=new Set(['ilium','ischium','pubis','sacrum','coccyx']);
+focus.add(new Option('Becken · Knochen','becken'));
 const focusSets={
  tiefe_huefte:['Tiefe Hüftaußenrotatoren',['piriformis','gemellus_superior','obturator_internus','gemellus_inferior','quadratus_femoris','obturator_externus']],
  gesaess:['Drei Glutealmuskeln',['gluteus_maximus','gluteus_medius','gluteus_minimus']],
@@ -857,6 +889,7 @@ const requestedFocus=new URLSearchParams(location.search).get('fokus');
 const initialFocus={tiefe_huefte:'tiefe_huefte_l',gesaess:'gesaess_l',hueftbeuger:'flexors_l',wade:'wade_l',quadrizeps:'quadrizeps_l'}[requestedFocus]||requestedFocus;
 if(initialFocus&&Array.from(focus.options).some(option=>option.value===initialFocus)){
  focus.value=initialFocus;
+ if(initialFocus==='becken')el('bones').checked=true;
  if(requestedFocus==='wade'||initialFocus.startsWith('soleus_'))el('exercise').value='calf';
  el('joints').checked=false;
 }
@@ -866,6 +899,7 @@ const companionSurface={
  tensor_fasciae_latae:'iliotibial_tract',gluteus_maximus:'iliotibial_tract'
 };
 function inFocus(name){
+ if(focus.value==='becken')return pelvicBones.has(structureKey(name));
  if(!focus.value||attachmentHighlights.has(name))return true;
  if(groupMembers[focus.value])return groupMembers[focus.value].includes(name);
  const members=focusSets[structureKey(focus.value)]?.[1];
@@ -875,7 +909,8 @@ function inFocus(name){
  return name===focus.value||Boolean(side&&companion&&name===companion+side);
 }
 focus.onchange=()=>{
- if(focus.value)el('muscles').checked=true;
+ if(focus.value==='becken')el('bones').checked=true;
+ else if(focus.value)el('muscles').checked=true;
  appearance();frameMuscle();
 };
 const selectedParts=new Set();
@@ -899,7 +934,7 @@ function identify(event){
   for(const marker of markers)marker.visible=false;
   for(const [layer,toggle,label] of [['muscles','muscles','Muskel'],['skeleton','bones','Skelett']]){
    if(!el(toggle).checked)continue;
-   for(const p of parts){p.mesh.visible=p.layer===layer&&(layer!=='muscles'||inFocus(p.name));p.mesh.material=p.pickMaterial}
+   for(const p of parts){p.mesh.visible=p.layer===layer&&((layer!=='muscles'&&focus.value!=='becken')||inFocus(p.name));p.mesh.material=p.pickMaterial}
    renderer.render(scene,pickCamera);
    renderer.readRenderTargetPixels(pickTarget,0,0,1,1,pixel);
    const hit=parts[(pixel[0]*65536+pixel[1]*256+pixel[2])-1];
@@ -907,7 +942,7 @@ function identify(event){
   }
  }finally{
   for(const p of parts){p.mesh.material=p.surface;p.mesh.visible=el(p.layer==='muscles'?'muscles':'bones').checked}
-  for(const m of markers)m.visible=el('joints').checked;
+  for(const m of markers)m.visible=el('joints').checked&&focus.value!=='becken';
   renderer.setRenderTarget(originalTarget);renderer.setClearColor(background,0);
  }
  showAttachments(chosenMuscle||(el('muscles').checked?focus.value:''));
@@ -930,17 +965,17 @@ canvas.addEventListener('pointerup',e=>{
 function appearance(clearSelection=true){
  if(clearSelection){selectedParts.clear();el('selection').textContent='';showAttachments(el('muscles').checked?focus.value:'')}
  el('transparentMuscles').disabled=!el('muscles').checked||!el('bones').checked;
- const [,label,active]=exercises[el('exercise').value];el('groups').textContent=focus.value&&el('muscles').checked?'Muskelfokus: '+focus.selectedOptions[0].text:'Hervorgehoben: '+label;
+ const [,label,active]=exercises[el('exercise').value];el('groups').textContent=focus.value==='becken'?'Becken · Regionengrenzen im Modell angenähert':focus.value&&el('muscles').checked?'Muskelfokus: '+focus.selectedOptions[0].text:'Hervorgehoben: '+label;
  for(const {mesh,layer,name} of parts){
   const muscle=layer==='muscles',focused=Boolean(focus.value)&&el('muscles').checked;
   const overlay=muscle&&el('bones').checked&&el('transparentMuscles').checked;
-  mesh.visible=el(muscle?'muscles':'bones').checked&&(!muscle||inFocus(name));
+  mesh.visible=el(muscle?'muscles':'bones').checked&&((!muscle&&focus.value!=='becken')||inFocus(name));
   const mat=mesh.material,selected=selectedParts.has(name);
   const group=parentGroup.get(name),working=active.test(name)||(group&&active.test(group)&&!(/upper_arm_muscles/.test(group)&&!/^biceps_brachii|^brachialis/.test(name)));
   const baseColor=anatomy[structureKey(name)]?.[2]??(muscle?0xba9094:0xeadcc4);
   mat.color.setHex(baseColor);
   if(muscle&&working)mat.color.lerp(new THREE.Color(0x92182b),.82);
-  if(focused){
+  if(focused&&focus.value!=='becken'){
    if(muscle)mat.color.setHex(groupMembers[focus.value]||focusSets[structureKey(focus.value)]||name.startsWith('achilles_')||name.startsWith('iliotibial_tract_')?baseColor:0xa53c49);
    else mat.color.lerp(new THREE.Color(0xe4d9c9),.80);
   }
@@ -948,7 +983,7 @@ function appearance(clearSelection=true){
   if(attachmentHighlights.has(name))mat.color.setHex(attachmentColor);
   mat.transparent=overlay;mat.opacity=overlay?(selected?.71:working?.83:.42):1;mat.depthWrite=!overlay;mat.needsUpdate=true;
  }
- for(const m of markers)m.visible=el('joints').checked;
+ for(const m of markers)m.visible=el('joints').checked&&focus.value!=='becken';
 }
 let phase=0,playing=false,time=0;
 function pose(value){
@@ -997,7 +1032,7 @@ function frameMuscle(){
   const box=new THREE.Box3(),point=V();
   scene.updateMatrixWorld(true);
   for(const {mesh,name,layer} of parts){
-   if(layer!=='muscles'||!inFocus(name))continue;
+   if((focus.value==='becken'?layer!=='skeleton':layer!=='muscles')||!inFocus(name))continue;
    const geometry=mesh.geometry,positions=geometry.attributes.position;
    const indices=geometry.index;
    for(let i=0;i<(indices?indices.count:positions.count);i++){
