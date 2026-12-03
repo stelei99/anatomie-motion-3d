@@ -897,6 +897,31 @@ function pose(value){
  el('phase').value=Math.round(phase*100);
  el('percent').textContent=el('phase').value+' %';
 }
+// Contact and balance diagnostics use measured scene coordinates, not assumed joint axes.
+// Capture neutral foot-ground and pelvis references once; roots are anchored to the scene.
+pose(0);
+scene.updateMatrixWorld(true);
+const standingReference={
+ footY:Object.fromEntries(Object.entries(limbs).map(([side,L])=>[side,L.foot.getWorldPosition(V()).y])),
+ footX:Object.fromEntries(Object.entries(limbs).map(([side,L])=>[side,L.foot.getWorldPosition(V()).x])),
+ hipHeight:pelvis.getWorldPosition(V()).y
+};
+function assessPosture(){
+ scene.updateMatrixWorld(true);
+ const footPositions=Object.fromEntries(Object.entries(limbs).map(([side,L])=>[side,L.foot.getWorldPosition(V()).toArray()]));
+ const hip=pelvis.getWorldPosition(V()).toArray();
+ const span=Math.abs(standingReference.footX.l-standingReference.footX.r);
+ const halfWidth=Math.max(.02,span*.7);
+ const footCenterX=(footPositions.l[0]+footPositions.r[0])/2;
+ const lateralOffset=hip[0]-footCenterX;
+ return {reference:'standing-foot-roots',units:'model units',
+   feet:{l:{position:footPositions.l,verticalDrift:footPositions.l[1]-standingReference.footY.l},
+         r:{position:footPositions.r,verticalDrift:footPositions.r[1]-standingReference.footY.r}},
+   pelvis:{position:hip,heightChange:hip[1]-standingReference.hipHeight},
+   lateral:{pelvisOffset:lateralOffset,estimatedSupportHalfWidth:halfWidth,
+     withinApproximateSupport:Math.abs(lateralOffset)<=halfWidth},
+   limitations:'Fußwurzel-Pivots und Beckenmittelpunkt; keine Bodenkollision, kein Körperschwerpunkt und keine dynamische Gleichgewichtsberechnung.'};
+}
 function captureRigPose(){
  scene.updateMatrixWorld(true);
  const joints=[];
@@ -942,10 +967,15 @@ function captureAllExercises(){
    for(const sample of samples){
     pose(sample);
     const snapshot=captureRigPose();
+    const posture=assessPosture();
     const targets=exerciseTargets(id,exercises[id][3],sample);
     const problems=validateRigPose(snapshot);
     for(const d of targets.diagnostics)problems.push({joint:d.side+'.'+d.segment,code:d.code,requestedDegrees:d.requested});
-    records.push({exercise:id,label,phase:sample,targets, joints:snapshot.joints});
+    records.push({exercise:id,label,phase:sample,targets,posture,joints:snapshot.joints});
+    for(const [side,foot] of Object.entries(posture.feet))if(Math.abs(foot.verticalDrift)>1e-4)
+      problems.push({joint:side+'.foot',code:'foot_root_vertical_drift',drift:foot.verticalDrift});
+    if(!posture.lateral.withinApproximateSupport)
+      problems.push({joint:'pelvis',code:'lateral_support_estimate',offset:posture.lateral.pelvisOffset});
     for(const problem of problems)issues.push({exercise:id,phase:sample,...problem});
    }
   }
