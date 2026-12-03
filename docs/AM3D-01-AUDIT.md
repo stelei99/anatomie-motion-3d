@@ -78,3 +78,9 @@ Die Gesamtdiagnose führt nun je Pose zusätzlich zu beiden Armen zwei IK-Zielte
 ## Experimentelle dynamische Bewegungssteuerung
 
 `src/dynamic-motion-controller.js` implementiert einen gemeinsamen Gelenk-Zielwertfolger mit gedämpfter Beschleunigung, begrenzter Geschwindigkeit und begrenzter Beschleunigung. `bewegungsanatomie.html` bietet die standardmäßig **deaktivierte** Checkbox **„Dynamische Steuerung (Test)“**. Bei Wiedergabe mit aktivierter Option werden die Zielwinkel aller vorhandenen linken/rechten Arm-/Beinsegmente und des Rumpfes pro Frame dynamisch angenähert. Der Regler ist **kinematisch**, nicht physikalisch: keine Trägheitsmomente, Gravitation, Muskelkräfte, Bodenkontakte oder Ganzkörper-IK. Die direkte Pose-Steuerung und die 45-Posen-Diagnose bleiben erhalten. Noch kein Browser-/Android-Laufzeittest durchgeführt; nicht auf `main` veröffentlicht.
+
+## Experiment: dynamische Wiedergabe mit aktiver Handziel-IK
+
+`bewegungsanatomie.html` bietet nun zusätzlich die standardmäßig deaktivierte Option **„Handziel-IK (Experiment)“**. Bei Aktivierung wird die dynamische Steuerung eingeschaltet. Während der Wiedergabe werden pro Frame die dynamischen Basiswinkel gesetzt und dann die linke/rechte Hand durch CCD-IK jeweils einem kleinen, phasenabhängigen Weltkoordinaten-Ziel angenähert. Die Korrektur startet in jedem Frame von der Basispose, damit sich die Rotation nicht unbegrenzt aufsummiert. Bei Solver-Fehlern wird die jeweilige Armkette zurückgesetzt. Abschalten stellt die Basispose wieder her.
+
+**Keine Hantelbindung:** Die Zielposition ist derzeit ein synthetischer Testpunkt, nicht ein Geräte-Griffpunkt. Lokale Achsen und ±12°-IK-Testbereiche sind unkalibriert; es fehlen Schulterblattsteuerung, Kollisionsprüfung, Fingerkontakt und validierte Winkelgrenzen. Die Option ist daher ausdrücklich experimentell, nicht für den produktiven Standardmodus gedacht. Browser-/Android-Test steht aus.
