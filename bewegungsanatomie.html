@@ -12,6 +12,7 @@ body{background:linear-gradient(160deg,#0b3047,#061c2b 70%);min-height:100vh}mai
 <script>
 (async()=>{
 const el=id=>document.getElementById(id), V=()=>new THREE.Vector3(), rad=THREE.MathUtils.degToRad;
+const {exerciseTargets}=await import('./src/exercise-motion-controller.js');
 const renderer=new THREE.WebGLRenderer({canvas:el('view'),antialias:true,alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor(0,0);
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(35,1,.01,100),orbit=new THREE.OrbitControls(camera,el('view'));
@@ -878,17 +879,23 @@ function appearance(clearSelection=true){
 }
 let phase=0,playing=false,time=0;
 function pose(value){
- phase=value;const cfg=exercises[el('exercise').value][3],angle=k=>rad(cfg[k]||0)*value;
- const lean=cfg.row?rad(48):angle('trunk'),shin=cfg.row?rad(3):angle('shin'),thigh=cfg.row?rad(-15):angle('thigh');
- for(const [s,L] of Object.entries(limbs)){
-  L.foot.rotation.x=angle('heel');L.shin.rotation.x=shin-L.foot.rotation.x;L.thigh.rotation.x=thigh-shin;
-  const raise=cfg.row?lean-rad(68)*value:angle('front');
-  L.arm.rotation.order='ZXY';L.arm.rotation.x=-raise;L.arm.rotation.z=(s==='l'?1:-1)*angle('side');
-  const fraction=cfg.alternate?(s==='l'?value:1-value):0;
-  L.forearm.rotation.x=-(angle('curl')+rad(cfg.alternate||0)*fraction+(cfg.row?rad(84)*value:0));
+ const cfg=exercises[el('exercise').value][3];
+ const target=exerciseTargets(el('exercise').value,cfg,value);
+ phase=target.phase;
+ for(const [side,L] of Object.entries(limbs)){
+  const a=target.sides[side];
+  L.foot.rotation.x=rad(a.foot);
+  L.shin.rotation.x=rad(a.shin);
+  L.thigh.rotation.x=rad(a.thigh);
+  L.arm.rotation.order='ZXY';
+  L.arm.rotation.x=rad(a.armX);
+  L.arm.rotation.z=rad(a.armZ);
+  L.forearm.rotation.x=rad(a.forearm);
  }
  pelvis.position.copy(mid(limbs.l.hip.getWorldPosition(V()),limbs.r.hip.getWorldPosition(V())));
- trunk.rotation.x=lean;el('phase').value=Math.round(value*100);el('percent').textContent=el('phase').value+' %';
+ trunk.rotation.x=rad(target.trunk);
+ el('phase').value=Math.round(phase*100);
+ el('percent').textContent=el('phase').value+' %';
 }
 function captureRigPose(){
  scene.updateMatrixWorld(true);
