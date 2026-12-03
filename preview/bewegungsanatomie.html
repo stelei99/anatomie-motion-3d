@@ -1,0 +1,1205 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bewegungsanatomie · Anatomie Motion 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#052640;color:#eaf7fd;font:16px system-ui}main{max-width:1000px;margin:auto;padding:16px}h1{font-size:1.5rem;margin:0 0 12px}.tools,fieldset{display:flex;flex-wrap:wrap;gap:12px;align-items:center}fieldset{border:1px solid #48738b;border-radius:10px;margin:12px 0}button,select{font:inherit;background:#07345b;color:white;border:1px solid #6997ad;padding:8px;border-radius:6px}canvas{width:100%;height:clamp(350px,61vh,700px);background:radial-gradient(ellipse at 50% 43%,#29485a 0%,#183549 43%,#0c273b 80%,#092236 100%);box-shadow:inset 0 0 0 1px #37566b;min-height:260px;display:block;border-radius:10px;touch-action:none}input{accent-color:#08a9ef}#phase{flex:1;min-width:90px}small,a{color:#c5e6f3}#status{min-height:1.4em}label{white-space:nowrap}
+body{background:linear-gradient(160deg,#0b3047,#061c2b 70%);min-height:100vh}main{padding:clamp(12px,3vw,28px)}h1{font-weight:650;letter-spacing:-.035em}.setup{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}.setup label{grid-column:1/-1;font-size:.8rem;color:#bdd1dc}.setup select{min-width:0;width:100%}button,select{min-height:42px;border-color:#41667c;border-radius:9px}fieldset{border:0;padding:0;gap:5px;margin:12px 0}legend{font-size:.8rem;color:#bdd1dc;margin-bottom:4px}fieldset label{display:inline-flex;align-items:center;gap:4px;padding:7px 8px;background:#12394e;border-radius:7px;font-size:.88rem}fieldset input{margin:0}canvas{border-radius:14px;background:radial-gradient(ellipse at 45% 34%,#365567,#1b3748 55%,#102a3c)}#selection:not(:empty){display:grid;gap:8px;padding:10px 12px;background:#103348;border-radius:10px;margin-top:6px}#selection section{padding-left:10px;border-left:3px solid #e98978}#selection section.bone{border-color:#edcc83}#selection b,#selection small{display:block}#selection b{font-weight:600}#status{font-size:.85rem;color:#bfd3de}@media(min-width:680px){.setup{grid-template-columns:auto minmax(170px,340px) auto auto;justify-content:start}.setup label{grid-column:auto}}
+.focusControl{display:flex;align-items:center;gap:8px;margin:10px 0}.focusControl select{min-width:0;max-width:100%;flex:1}@media(min-width:680px){.focusControl select{flex:0 1 420px}}#attachmentPanel:not(:empty){border-radius:10px;background:#103348;margin-top:8px;padding:12px}#attachmentPanel label{display:block;margin-top:8px;white-space:normal}#attachmentPanel select{max-width:100%}#attachmentPanel dl{margin:.65em 0;display:grid;grid-template-columns:auto 1fr;gap:.45em .8em}#attachmentPanel dt{color:#c6e4ed;font-weight:600}#attachmentPanel dd{margin:0}.attachmentActions{display:flex;flex-wrap:wrap;gap:6px}.attachmentActions button[aria-pressed=true]{outline:2px solid #ffcb05}#attachmentPanel small,#attachmentPanel a{display:block;margin-top:6px;font-size:.8rem}@media(max-width:480px){#attachmentPanel dl{display:block}#attachmentPanel dt:not(:first-child){margin-top:.45em}}</style><main><h1>Bewegungsanatomie</h1><div class="tools setup"><label for="exercise">Übung</label><select id="exercise"></select><button id="side">Seite</button><button id="front">Vorne</button></div>
+<fieldset><legend>Anatomische Ebenen</legend><label><input type="checkbox" id="muscles" checked> Muskeln</label><label><input type="checkbox" id="bones" checked> Knochen</label><label><input type="checkbox" id="joints" checked> Gelenkzentren</label></fieldset><label class="focusControl" for="muscleFocus">Muskelfokus <select id="muscleFocus"><option value="">Alle Muskeln</option></select></label>
+<canvas id="view" aria-label="Drehbares anatomisches Modell"></canvas><div id="selection" role="status"></div><section id="attachmentPanel" aria-label="Muskelbefestigungen"></section><p id="status" role="status">Anatomiemodell wird geladen …</p><div class="tools"><button id="play" disabled>Abspielen</button><label><input id="dynamicMotion" type="checkbox"> Dynamische Steuerung (Test)</label><label><input id="liveIK" type="checkbox"> Handziel-IK (Experiment)</label><label for="phase">Bewegung</label><input id="phase" disabled type="range" min="0" max="100" value="0"><output id="percent">0 %</output></div><details id="rigDiagnostics" style="margin:12px 0;padding:12px;background:#103348;border:1px solid #41667c;border-radius:10px"><summary style="cursor:pointer">Gelenkdiagnose · Entwicklungsmodus</summary><p style="font-size:.85rem;color:#c5e6f3">Exportiert die tatsächlichen lokalen Rotationen des aktuellen Modells, nicht anatomisch validierte Gelenkwinkel.</p><button id="exportRigPose" type="button" disabled>Aktuelle Gelenkpose als JSON exportieren</button> <button id="exportAllRigPoses" type="button" disabled>Alle Übungen prüfen und JSON exportieren</button><p id="rigPoseStatus" role="status" style="font-size:.85rem"></p></details><p id="groups"></p><small>Struktur antippen für Latein und Deutsch. Die Auswahl erscheint korallenrot (Muskel) oder goldgelb (Knochen). Dunkelrot markiert die hervorgehobenen Muskelgruppen. Gelbe Punkte markieren geschätzte Gelenkzentren. Faserverläufe und helle Sehnenübergänge sind schematisch dargestellt. Die Bewegungen sind kinematische Annäherungen. <a href="index.html">Zum Anatomieatlas</a></small></main>
+<script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/meshoptimizer@0.20.0/meshopt_decoder.js"></script>
+<script>
+(async()=>{
+const el=id=>document.getElementById(id), V=()=>new THREE.Vector3(), rad=THREE.MathUtils.degToRad;
+const {exerciseTargets}=await import('./src/exercise-motion-controller.js');
+const {DynamicMotionController}=await import('./src/dynamic-motion-controller.js');
+const {solveCCD,snapshotChain,restoreChain}=await import('./src/whole-body-ik.js');
+const renderer=new THREE.WebGLRenderer({canvas:el('view'),antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor(0,0);
+const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(35,1,.01,100),orbit=new THREE.OrbitControls(camera,el('view'));
+scene.add(new THREE.HemisphereLight(0xfff4e8,0x9aaeb8,.95));
+const keyLight=new THREE.DirectionalLight(0xfff3e8,.68);keyLight.position.set(-3,4,3);scene.add(keyLight);
+const rimLight=new THREE.DirectionalLight(0xd4e8fa,.34);rimLight.position.set(2,2,-3);scene.add(rimLight);
+const exercises={
+ squat:['Kniebeuge','M. quadriceps femoris · M. gluteus maximus',/quadriceps|rectus_femoris|vastus_|gluteal|gluteus_maximus/,{shin:28,thigh:-65,trunk:32,front:60}],
+ quarter:['Viertelkniebeuge','M. quadriceps femoris · M. gluteus maximus',/quadriceps|rectus_femoris|vastus_|gluteal|gluteus_maximus/,{shin:14,thigh:-28,trunk:13,front:28}],
+ hinge:['Hüftbeuge / Good Morning','M. gluteus maximus · Mm. ischiocrurales · M. erector spinae',/gluteal|gluteus_maximus|hamstrings|back_muscles/,{shin:2,thigh:-16,trunk:60}],
+ calf:['Wadenheben','M. gastrocnemius · M. soleus',/^(calf|gastro_|soleus)/,{heel:24}],
+ curl:['Armbeugen beidseits','Flexores brachii',/upper_arm_muscles/,{curl:108}],
+ alt:['Armbeugen im Wechsel','Flexores brachii',/upper_arm_muscles/,{alternate:105}],
+ lateral:['Seitheben','M. deltoideus',/deltoid/,{side:73,curl:10}],
+ raise:['Frontheben','M. deltoideus (pars clavicularis)',/deltoid/,{front:78,curl:8}],
+ row:['Vorgebeugtes Rudern','Mm. dorsi · M. deltoideus (pars spinalis) · Flexores brachii',/back_muscles|deltoid|upper_arm_muscles/,{row:true}]
+};
+for(const [key,[label]] of Object.entries(exercises))el('exercise').add(new Option(label,key));
+const loader=new THREE.GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const {scene:source}=await loader.loadAsync('https://cdn.jsdelivr.net/npm/open-anatomy-3d@0.1.0/models/anatomy-male.glb');
+source.updateMatrixWorld(true);
+const parts=[],lookup={},markers=[];
+for(const layer of ['skeleton','muscles']){
+ source.getObjectByName(layer).traverse(mesh=>{
+  if(!mesh.isMesh)return;
+  const item={mesh,layer,name:mesh.name};parts.push(item);lookup[mesh.name]=mesh;
+ });
+}
+// Average the vertices near each bone end in world space.
+function end(name,top){
+ const mesh=lookup[name],attr=mesh.geometry.attributes.position,box=new THREE.Box3().setFromObject(mesh),sum=V(),v=V();
+ const span=box.max.y-box.min.y,limit=top?box.max.y-span*.12:box.min.y+span*.12;let count=0;
+ for(let i=0;i<attr.count;i++){v.fromBufferAttribute(attr,i).applyMatrix4(mesh.matrixWorld);if(top?v.y>=limit:v.y<=limit){sum.add(v);count++}}
+ return count?sum.divideScalar(count):box.getCenter(sum);
+}
+function joint(parent,point,show=true){
+ const g=new THREE.Group();parent.add(g);g.position.copy(parent.worldToLocal(point.clone()));g.updateMatrixWorld(true);
+ if(show){const marker=new THREE.Mesh(new THREE.SphereGeometry(.011,16,12),new THREE.MeshBasicMaterial({color:0xffcb05,depthTest:false}));marker.renderOrder=3;g.add(marker);markers.push(marker)}
+ return g;
+}
+const mid=(a,b)=>a.clone().lerp(b,.5),hipMid=mid(end('femur_l',true),end('femur_r',true));
+const pelvis=joint(scene,hipMid,false),trunk=joint(pelvis,hipMid,false),limbs={};
+for(const s of ['l','r']){
+ const at=(n,t)=>end(n+'_'+s,t);
+ const footBox=new THREE.Box3().setFromObject(lookup['foot_'+s]);
+ const toe=footBox.getCenter(V());toe.z=footBox.max.z;toe.y=footBox.min.y;
+ const foot=joint(scene,toe,false),shin=joint(foot,at('lower_leg',false));
+ const thigh=joint(shin,mid(at('lower_leg',true),at('femur',false))),hip=joint(thigh,at('femur',true));
+ const arm=joint(trunk,at('humerus',true)),forearm=joint(arm,mid(at('humerus',false),at('forearm',true))),hand=joint(forearm,mid(at('forearm',false),at('hand',true)));
+ limbs[s]={foot,shin,thigh,hip,arm,forearm,hand};
+}
+// Atlas muscle groups include tendons crossing one or more joints. Blend
+// each vertex between the adjacent segments in the original standing pose.
+function bindLegMuscle(part, limb){
+ const segments=[limb.foot,limb.shin,limb.thigh,pelvis,trunk];
+ const ankle=limb.shin.getWorldPosition(V()).y,knee=limb.thigh.getWorldPosition(V()).y,hip=limb.hip.getWorldPosition(V()).y;
+ const leg=hip-ankle;
+ const limits=[[ankle,.035],[knee,.085],[hip,.13],[hip+.18*leg,.045]];
+ bindAcrossJoints(part,segments,limits.map(([center,width])=>[center,width*leg]));
+}
+function bindArmMuscle(part,limb){
+ const wrist=limb.hand.getWorldPosition(V()).y,elbow=limb.forearm.getWorldPosition(V()).y;
+ const forearmLength=limb.hand.position.length(),upperLength=limb.forearm.position.length();
+ bindAcrossJoints(part,[limb.hand,limb.forearm,limb.arm],[
+  [wrist,forearmLength*.13],[elbow,upperLength*.22]
+ ]);
+}
+function bindAcrossJoints(part,segments,limits){
+ const original=part.mesh,geometry=original.geometry.clone();
+ const position=geometry.attributes.position,indices=[],weights=[],point=V();
+ for(let i=0;i<position.count;i++){
+  point.fromBufferAttribute(position,i).applyMatrix4(original.matrixWorld);
+  let from=0,blend=0;
+  for(const [center,radius] of limits){
+   if(point.y<center+radius){
+    blend=THREE.MathUtils.smoothstep(point.y,center-radius,center+radius);
+    break;
+   }
+   from++;
+  }
+  indices.push(from,Math.min(from+1,segments.length-1),0,0);
+  weights.push(1-blend,blend,0,0);
+ }
+ geometry.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(indices,4));
+ geometry.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));
+ const skinned=new THREE.SkinnedMesh(geometry,original.material);
+ skinned.name=part.name;
+ original.matrixWorld.decompose(skinned.position,skinned.quaternion,skinned.scale);
+ scene.add(skinned);skinned.updateMatrixWorld(true);
+ skinned.bind(new THREE.Skeleton(segments),skinned.matrixWorld.clone());
+ skinned.frustumCulled=false;
+ part.mesh=skinned;
+}
+// Share the shading direction across coincident muscle vertices while keeping
+// the original topology, skin weights and anatomical boundaries intact.
+function smoothMuscleNormals(geometry){
+ const position=geometry.getAttribute('position'),index=geometry.index;
+ const groups=new Map(),atVertex=[],a=V(),b=V(),c=V();
+ for(let i=0;i<position.count;i++){
+  a.fromBufferAttribute(position,i);
+  const key=a.x+','+a.y+','+a.z;
+  if(!groups.has(key))groups.set(key,V());
+  atVertex.push(groups.get(key));
+ }
+ const count=index?index.count:position.count;
+ for(let t=0;t+2<count;t+=3){
+  const i=index?index.getX(t):t,j=index?index.getX(t+1):t+1,k=index?index.getX(t+2):t+2;
+  a.fromBufferAttribute(position,i);b.fromBufferAttribute(position,j);c.fromBufferAttribute(position,k);
+  const face=b.sub(a).cross(c.sub(a));
+  atVertex[i].add(face);atVertex[j].add(face);atVertex[k].add(face);
+ }
+ for(const normal of groups.values())normal.normalize();
+ const values=new Float32Array(position.count*3),previous=geometry.getAttribute('normal');
+ for(let i=0;i<position.count;i++){
+  const normal=atVertex[i];
+  (normal.lengthSq()||!previous?normal:a.fromBufferAttribute(previous,i)).toArray(values,3*i);
+ }
+ geometry.setAttribute('normal',new THREE.BufferAttribute(values,3));
+}
+for(const p of parts){
+ const n=p.name,L=limbs[n.slice(-1)];let parent=trunk;
+ if(/^pelvis|^pelvic_floor|^gluteal|^iliopsoas/.test(n))parent=pelvis;
+ else if(L){
+  if(/^(foot)/.test(n))parent=L.foot;
+  if(/^(calf|lower_leg|shin_muscles|patella)/.test(n))parent=L.shin;
+  if(/^(femur|hamstrings|adductors|quadriceps)/.test(n))parent=L.thigh;
+  if(/^(humerus|upper_arm|deltoid)/.test(n))parent=L.arm;
+  if(/^forearm/.test(n))parent=L.forearm;
+  if(/^hand/.test(n))parent=L.hand;
+ }
+ if(p.layer==='muscles'&&L&&/^(gluteal|iliopsoas|quadriceps|adductors|hamstrings|calf|shin_muscles)_/.test(n))bindLegMuscle(p,L);
+ else if(p.layer==='muscles'&&L&&/^(upper_arm_muscles|forearm_muscles|hand_muscles)_/.test(n))bindArmMuscle(p,L);
+ else parent.attach(p.mesh);
+ if(p.layer==='muscles')smoothMuscleNormals(p.mesh.geometry);
+ p.mesh.material=new THREE.MeshStandardMaterial({roughness:.8,side:THREE.DoubleSide});
+}
+// Triangle runs verified against the connected surfaces of anatomy-male.glb 0.1.0.
+const ribOrder=[8,11,5,1,4,9,2,7,6,10,3,12];
+const ribNames=ribOrder.map(number=>'rib_'+number);
+const glutealSurfaces=["gemellus_inferior","gemellus_superior","gluteus_maximus","gluteus_medius","gluteus_minimus","iliotibial_tract","obturator_externus","obturator_internus","piriformis","quadratus_femoris","tensor_fasciae_latae"];
+// Additional triangle ranges matched to the named BodyParts3D 4.0 source OBJ vertices.
+const surfaceRuns={
+ chest_muscles_l:[["pectoralis_major"],[1940]],
+ chest_muscles_r:[["pectoralis_major"],[1952]],
+ foot_muscles_l:[["abductor_digiti_minimi_pedis","lumbricalis_pedis_i","interosseus_plantaris_pedis_i","flexor_digiti_minimi_brevis_pedis","lumbricalis_pedis_iv","flexor_hallucis_brevis","abductor_hallucis","extensor_hallucis_brevis","quadratus_plantae","flexor_digitorum_brevis","flexor_hallucis_brevis","adductor_hallucis","opponens_digiti_minimi_pedis","lumbricalis_pedis_ii","interosseus_plantaris_pedis_ii","lumbricalis_pedis_iii","interosseus_plantaris_pedis_iii","adductor_hallucis"],[516,338,126,294,132,768,274,416,206,840,442,460,96,68,118,222,344,428]],
+ hand_muscles_l:[["abductor_digiti_minimi_manus","flexor_digiti_minimi_brevis_manus","abductor_pollicis_brevis","extensor_pollicis_brevis","opponens_pollicis","adductor_pollicis","opponens_digiti_minimi_manus","flexor_pollicis_brevis","interossei_dorsales_manus","lumbricales_manus","interossei_palmares_manus","flexor_pollicis_brevis","adductor_pollicis"],[238,90,230,206,354,244,224,218,1112,946,402,360,166]],
+ foot_muscles_r:[["abductor_digiti_minimi_pedis","lumbricalis_pedis_i","interosseus_plantaris_pedis_i","flexor_digiti_minimi_brevis_pedis","lumbricalis_pedis_iv","flexor_hallucis_brevis","adductor_hallucis","opponens_digiti_minimi_pedis","abductor_hallucis","extensor_hallucis_brevis","quadratus_plantae","flexor_digitorum_brevis","lumbricalis_pedis_ii","interosseus_plantaris_pedis_ii","lumbricalis_pedis_iii","interosseus_plantaris_pedis_iii","adductor_hallucis"],[514,340,132,294,128,1208,460,96,282,392,206,822,64,114,218,348,426]],
+ hand_muscles_r:[["abductor_digiti_minimi_manus","flexor_digiti_minimi_brevis_manus","flexor_pollicis_brevis","adductor_pollicis","opponens_digiti_minimi_manus","abductor_pollicis_brevis","extensor_pollicis_brevis","opponens_pollicis","interossei_dorsales_manus","lumbricales_manus","interossei_palmares_manus","flexor_pollicis_brevis","adductor_pollicis"],[246,94,216,242,222,230,196,352,1098,938,406,356,168]],
+ pelvic_floor:[["rest_pelvic_floor","sphincter_ani_externus","rest_pelvic_floor","sphincter_ani_externus","rest_pelvic_floor","sphincter_ani_externus","rest_pelvic_floor","sphincter_ani_externus","rest_pelvic_floor","sphincter_ani_externus","rest_pelvic_floor","sphincter_ani_externus","rest_pelvic_floor","sphincter_ani_externus","rest_pelvic_floor","sphincter_ani_externus","rest_pelvic_floor","sphincter_ani_externus","rest_pelvic_floor","sphincter_ani_externus","rest_pelvic_floor","coccygeus_l","iliococcygeus_l","pubococcygeus_l","puborectalis_l","coccygeus_r","iliococcygeus_r","pubococcygeus_r","puborectalis_r","rest_pelvic_floor","arcus_tendineus_musculi_levatoris_ani","rest_pelvic_floor","arcus_tendineus_musculi_levatoris_ani","rest_pelvic_floor","arcus_tendineus_musculi_levatoris_ani","rest_pelvic_floor","arcus_tendineus_musculi_levatoris_ani","rest_pelvic_floor","arcus_tendineus_musculi_levatoris_ani","rest_pelvic_floor","arcus_tendineus_musculi_levatoris_ani","rest_pelvic_floor","arcus_tendineus_musculi_levatoris_ani","rest_pelvic_floor","arcus_tendineus_musculi_levatoris_ani","rest_pelvic_floor"],[97,2,28,3,8,1,91,88,38,1,52,1,1,2,74,1,7,1,5,2,47,750,1692,1124,2186,410,964,778,1366,78,126,1,19,1,1,1,8,7,2,1,2,2,1,7,3,12]],
+ intercostals_r:[["rest_intercostals","transversus_thoracis"],[61896,1770]],
+ intercostals_l:[["intercostales_externi","intercostales_intimi","intercostales_interni","transversus_thoracis"],[24774,19104,17922,1774]],
+ forearm_muscles_l:[["flexor_carpi_ulnaris","pronator_teres","abductor_pollicis_longus","brachioradialis","extensor_carpi_radialis_brevis","extensor_carpi_radialis_longus","extensor_carpi_ulnaris","extensor_digiti_minimi","extensor_digitorum","extensor_indicis","extensor_pollicis_longus","flexor_carpi_radialis","flexor_digitorum_profundus","flexor_digitorum_superficialis","flexor_pollicis_longus","palmaris_longus","pronator_quadratus","supinator","flexor_carpi_ulnaris","pronator_teres"],[444,464,336,654,374,338,1394,194,880,192,324,156,946,1372,672,1302,732,598,662,170]],
+ forearm_muscles_r:[["flexor_carpi_ulnaris","pronator_teres","abductor_pollicis_longus","brachioradialis","extensor_carpi_radialis_brevis","extensor_carpi_radialis_longus","extensor_carpi_ulnaris","extensor_digiti_minimi","extensor_digitorum","extensor_indicis","extensor_pollicis_longus","flexor_carpi_radialis","flexor_digitorum_profundus","flexor_digitorum_superficialis","flexor_pollicis_longus","palmaris_longus","pronator_quadratus","supinator","flexor_carpi_ulnaris","pronator_teres"],[434,454,350,618,376,314,1392,204,886,194,334,162,946,1386,684,1304,720,590,680,170]],
+ neck_muscles_l:[["longus_colli","digastricus","longus_capitis","mylohyoideus","obliquus_capitis_inferior","obliquus_capitis_superior","omohyoideus","platysma","rectus_capitis_anterior","rectus_capitis_lateralis","rectus_capitis_posterior_major","rectus_capitis_posterior_minor","scalenus_anterior","scalenus_medius","scalenus_posterior","sternocleidomastoideus","sternohyoideus","sternothyroideus","stylohyoideus","thyrohyoideus","intertransversarii_anteriores_cervicis","interspinales_cervicis","intertransversarii_posteriores_cervicis","longus_colli"],[110,374,318,190,126,538,414,542,176,160,194,194,280,720,402,840,212,186,190,158,310,312,342,564]],
+ upper_arm_muscles_l:[["triceps_brachii","anconeus","brachialis","coracobrachialis","biceps_brachii","triceps_brachii","biceps_brachii"],[282,340,262,148,222,374,524]],
+ upper_arm_muscles_r:[["triceps_brachii","biceps_brachii","triceps_brachii","anconeus","brachialis","coracobrachialis","biceps_brachii"],[300,224,366,344,272,152,504]],
+ back_muscles_r:[["rest_back_muscles","rotatores_cervicis","iliocostalis_cervicis","iliocostalis_lumborum","iliocostalis_thoracis","interspinalis_thoracis","longissimus_capitis","longissimus_cervicis","longissimus_thoracis","rotatores_lumborum","semispinalis_capitis","semispinalis_cervicis","semispinalis_thoracis","spinalis_thoracis","splenius_capitis","splenius_cervicis","rest_back_muscles","levatores_costarum_breves","levatores_costarum_longi","rest_back_muscles"],[906,1772,566,1908,984,138,462,674,3754,1796,1132,914,1376,1432,748,1008,264,1724,1522,3928]],
+ back_muscles_l:[["intertransversarius_lateralis_lumborum","rotatores_cervicis","iliocostalis_cervicis","iliocostalis_lumborum","iliocostalis_thoracis","interspinalis_thoracis","longissimus_capitis","longissimus_cervicis","longissimus_thoracis","rotatores_lumborum","semispinalis_capitis","semispinalis_cervicis","semispinalis_thoracis","spinalis_thoracis","splenius_capitis","splenius_cervicis","intertransversarius_medialis_lumborum","interspinales_lumborum","levatores_costarum_breves","levatores_costarum_longi","spinalis","rotatores_thoracis"],[564,1786,564,1960,974,138,476,664,3832,1798,1130,904,1382,1466,744,1008,338,266,1730,1526,370,3584]],
+ adductors_l:[["adductor_brevis","adductor_longus","adductor_magnus","adductor_minimus","gracilis","pectineus"],[240,174,1108,448,408,184]],
+ shin_muscles_l:[["extensor_digitorum_longus","extensor_hallucis_longus","fibularis_brevis","fibularis_longus","fibularis_tertius","tibialis_anterior"],[1076,406,448,610,522,564]],
+ abdominal_muscles:[["obliquus_externus_abdominis_l","linea_alba","obliquus_externus_abdominis_r"],[11122,438,11004]],
+ rotator_cuff_l:[["infraspinatus","subscapularis","supraspinatus","teres_minor"],[188,1136,248,78]],
+ shoulder_muscles_l:[["levator_scapulae","pectoralis_minor","rhomboideus_major","rhomboideus_minor","serratus_anterior","serratus_posterior_inferior","serratus_posterior_superior","subclavius","teres_major"],[702,1362,1070,248,3024,1666,1300,226,328]],
+ hamstrings_l:[["semimembranosus","semitendinosus","biceps_femoris"],[376,404,636]],
+ hamstrings_r:[["biceps_femoris","semimembranosus","semitendinosus","biceps_femoris"],[380,372,398,266]],
+ adductors_r:[["adductor_brevis","adductor_longus","adductor_magnus","adductor_minimus","gracilis","pectineus"],[238,170,1116,434,412,178]],
+ neck_muscles_r:[["digastricus","longus_capitis","mylohyoideus","obliquus_capitis_inferior","obliquus_capitis_superior","omohyoideus","platysma","rectus_capitis_anterior","rectus_capitis_lateralis","rectus_capitis_posterior_major","rectus_capitis_posterior_minor","scalenus_anterior","scalenus_medius","scalenus_posterior","sternocleidomastoideus","sternohyoideus","sternothyroideus","stylohyoideus","thyrohyoideus","rest_neck_muscles"],[360,390,178,122,610,544,830,224,112,220,226,342,730,460,1078,276,182,148,210,948]],
+ shin_muscles_r:[["extensor_digitorum_longus","extensor_hallucis_longus","fibularis_brevis","fibularis_longus","fibularis_tertius","tibialis_anterior"],[1088,396,446,606,522,584]],
+ rotator_cuff_r:[["infraspinatus","subscapularis","supraspinatus","teres_minor"],[210,1152,248,86]],
+ shoulder_muscles_r:[["levator_scapulae","pectoralis_minor","rhomboideus_major","rhomboideus_minor","serratus_anterior","serratus_posterior_inferior","serratus_posterior_superior","subclavius","teres_major"],[684,1346,1072,256,2968,1634,1296,218,336]],
+ gluteal_l:[glutealSurfaces,[132,146,572,438,640,672,184,418,150,264,314]],
+ gluteal_r:[glutealSurfaces,[138,146,570,420,626,692,178,426,158,262,310]],
+ calf_l:[["gastro_lateral","achilles","flexor_digitorum_longus","flexor_hallucis_longus","plantaris","popliteus","soleus","tibialis_posterior","gastro_medial"],[170,1144,706,324,160,120,352,1716,266]],
+ calf_r:[["gastro_lateral","gastro_medial","achilles","flexor_digitorum_longus","flexor_hallucis_longus","plantaris","popliteus","soleus","tibialis_posterior"],[162,262,1164,712,314,160,108,346,1716]],
+ quadriceps_l:[["rectus_femoris","sartorius","vastus_intermedius","vastus_lateralis","vastus_medialis"],[436,626,478,556,366]],
+ quadriceps_r:[["rectus_femoris","sartorius","vastus_intermedius","vastus_lateralis","vastus_medialis"],[460,614,464,554,370]],
+ iliopsoas_l:[["iliacus","psoas_major"],[638,776]],
+ iliopsoas_r:[["iliacus","psoas_major"],[636,812]],
+ spine_cervical:[["C1","C2","C5","C4","disc_C2_C3","disc_C5_C6","disc_C4_C5","disc_C7_T1","disc_C6_C7","disc_C3_C4","C7","C6","C3"],[574,620,598,510,156,168,176,260,326,158,580,556,500]],
+ foot_l:[["fd1","fd4","fd5","fd2","fd3","calcaneus","cuboid","mt5","mt1","mt4","cuneiform2","cuneiform3","cuneiform1","mt2","talus","mt3","fm4","fm5","fm2","fm3","navicular","fp1","fp4","fp5","fp2","fp3","ses_med","ses_lat"],[110,40,50,62,42,396,184,164,186,168,100,142,190,188,352,160,64,34,56,60,150,130,86,80,84,88,38,38]],
+ hand_l:[["hd2","hd5","hd3","hd4","hd1","capitate","mc5","mc1","mc4","hamate","lunate","pisiform","scaphoid","mc2","mc3","trapezium","trapezoid","triquetrum","hm2","hm5","hm3","hm4","hp2","hp5","hp3","hp4","hp1"],[52,58,46,50,62,86,120,112,122,100,66,42,74,166,134,92,86,66,68,70,76,74,98,68,102,88,72]],
+ foot_r:[["fd1","fd4","fd5","fd2","fd3","fm4","fm5","fm2","fm3","navicular","fp1","fp4","fp5","fp2","fp3","calcaneus","cuboid","mt5","mt1","mt4","cuneiform2","cuneiform3","cuneiform1","mt2","talus","mt3","ses_med","ses_lat"],[98,40,58,64,42,64,36,60,60,146,104,66,76,78,92,390,176,158,184,162,86,130,182,200,338,174,34,36]],
+ hand_r:[["hd2","hd5","hd3","hd4","hd1","hm2","hm5","hm3","hm4","hp2","hp5","hp3","hp4","hp1","capitate","mc5","mc1","mc4","hamate","lunate","pisiform","scaphoid","mc2","mc3","trapezium","trapezoid","triquetrum"],[64,52,44,44,62,72,62,82,68,88,70,92,74,66,78,94,106,122,104,76,28,78,156,138,84,80,54]],
+ spine_thoracic:[["T8","T11","T5","T1","T4","disc_T8_T9","disc_T11_T12","disc_T5_T6","disc_T1_T2","disc_T4_T5","disc_T9_T10","disc_T2_T3","disc_T7_T8","disc_T6_T7","disc_T10_T11","disc_T3_T4","T9","T2","T7","T6","T10","T3","T12"],[348,396,322,310,300,1148,1282,376,318,234,1062,368,602,590,1052,562,328,320,326,334,372,304,412]],
+ spine_lumbar:[["L5","L1","L4","disc_T12_L1","disc_L5_S1","disc_L1_L2","disc_L4_L5","disc_L2_L3","disc_L3_L4","L2","L3"],[180,178,210,1592,608,1520,1392,1260,1794,222,180]],
+ pelvis:[["coxa_l","coxa_r","sacral"],[872,924,1422]],
+ forearm_l:[['radius','ulna'],[182,218]],
+ forearm_r:[['radius','ulna'],[184,216]],
+ lower_leg_l:[['fibula','tibia'],[204,416]],
+ lower_leg_r:[['fibula','tibia'],[196,420]],
+ ribs_l:[ribNames,[1774,1160,1916,920,1856,1670,1486,2048,2028,1442,1658,830]],
+ ribs_r:[ribNames,[1754,1158,1934,938,1864,1652,1502,2046,1996,1452,1670,812]]
+};
+// Keep the existing joint attachment and local transform for each bone.
+for(const part of parts.slice()){
+ const runs=surfaceRuns[part.name];
+ if(!runs)continue;
+ const [names,counts]=runs,original=part.mesh,geometry=original.geometry;
+ if(geometry.index?.count!==3*counts.reduce((sum,n)=>sum+n,0))continue;
+ const side=part.name.match(/_[lr]$/)?.[0]||'';
+ let offset=0;
+ const ranges=new Map();
+ names.forEach((key,i)=>{
+  const end=offset+3*counts[i];
+  if(!ranges.has(key))ranges.set(key,[]);
+  ranges.get(key).push(geometry.index.array.subarray(offset,end));
+  offset=end;
+ });
+ const segments=Array.from(ranges,([key,slices])=>{
+  const segment=new THREE.BufferGeometry();
+  for(const [attribute,buffer] of Object.entries(geometry.attributes))segment.setAttribute(attribute,buffer);
+  let indices=slices[0];
+  if(slices.length>1){
+   indices=new geometry.index.array.constructor(slices.reduce((sum,slice)=>sum+slice.length,0));
+   let start=0;
+   for(const slice of slices){indices.set(slice,start);start+=slice.length}
+  }
+  segment.setIndex(new THREE.BufferAttribute(indices,1));
+  const mesh=original.clone(false);
+  mesh.geometry=segment;
+  mesh.material=original.material.clone();
+  mesh.name=key+side;
+  original.parent.add(mesh);
+  return {mesh,layer:part.layer,name:mesh.name};
+ });
+ original.removeFromParent();
+ parts.splice(parts.indexOf(part),1,...segments);
+}
+// Derive a stable fibre coordinate system for each connected surface in the rest pose.
+// This also handles atlas meshes containing several muscles and split UV seams.
+function finishMuscleSurface(part){
+ const mesh=part.mesh,geometry=mesh.geometry,positions=geometry.attributes.position;
+ const indices=geometry.index?.array||Uint32Array.from({length:positions.count},(_,i)=>i);
+ const parent=new Int32Array(positions.count).fill(-1),seams=new Map(),vertices=[];
+ const root=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i]}return i};
+ const point=V();
+ for(const i of indices){
+  if(parent[i]!==-1)continue;
+  point.fromBufferAttribute(positions,i);
+  const key=point.toArray().join(',');
+  parent[i]=seams.get(key)??i;seams.set(key,i);vertices.push(i);
+ }
+ for(let n=0;n<indices.length;n+=3){
+  const first=root(indices[n]);parent[root(indices[n+1])]=first;parent[root(indices[n+2])]=first;
+ }
+ const patches=new Map();
+ for(const i of vertices){
+  const id=root(i);if(!patches.has(id))patches.set(id,[]);
+  patches.get(id).push(i);
+ }
+ const coords=new Float32Array(positions.count*4);
+ const cuff=/^(infraspinatus|supraspinatus|teres_minor|subscapularis)_/.test(part.name);
+ const connective=/^(achilles|iliotibial_tract)_/.test(part.name);
+ let patchNumber=0;
+ for(const ids of patches.values()){
+  const points=ids.map(i=>V().fromBufferAttribute(positions,i).applyMatrix4(mesh.matrixWorld));
+  const center=points.reduce((sum,p)=>sum.add(p),V()).divideScalar(points.length);
+  for(const p of points)p.sub(center);
+  const axis=points.reduce((longest,p)=>p.lengthSq()>longest.lengthSq()?p:longest,points[0]).clone().normalize();
+  for(let n=0;n<8;n++){
+   const next=V();for(const p of points)next.addScaledVector(p,p.dot(axis));
+   if(next.lengthSq()<1e-20)break;
+   axis.copy(next.normalize());
+  }
+  if(cuff&&axis.x*center.x<0)axis.negate();
+  const across=V().crossVectors(axis,Math.abs(axis.z)<.8?new THREE.Vector3(0,0,1):new THREE.Vector3(0,1,0)).normalize();
+  const depth=V().crossVectors(axis,across);
+  let min=Infinity,max=-Infinity;
+  for(const p of points){const a=p.dot(axis);min=Math.min(min,a);max=Math.max(max,a)}
+  const length=Math.max(.0001,max-min),tint=(patchNumber++%4)/3;
+  points.forEach((p,n)=>{
+   const t=(p.dot(axis)-min)/length;
+   const acrossM=p.dot(across),depthM=p.dot(depth);
+   const taper=cuff?THREE.MathUtils.smoothstep(t,.70,.97):
+    Math.max(1-THREE.MathUtils.smoothstep(t,.025,.14),THREE.MathUtils.smoothstep(t,.82,.98));
+   const fibre=(acrossM+.36*depthM)/(.78+.36*Math.sin(Math.PI*t));
+   coords.set([t,fibre,connective?1:taper,tint],ids[n]*4);
+  });
+ }
+ geometry.setAttribute('tissue',new THREE.BufferAttribute(coords,4));
+ const material=mesh.material;
+ material.roughness=connective?.43:.54;
+ material.onBeforeCompile=shader=>{
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 tissue; varying vec4 vTissue;')
+   .replace('#include <begin_vertex>','#include <begin_vertex>\nvTissue=tissue;');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vTissue;')
+   .replace('#include <color_fragment>',`#include <color_fragment>
+    float phase=vTissue.y*1850.0 + 1.15*sin(vTissue.x*7.0+vTissue.y*32.0);
+    float detail=1.0-smoothstep(.4,3.0,fwidth(phase));
+    float ridge=sin(phase)*.65+sin(phase*1.65+.7)*.35;
+    float tendon=smoothstep(.04,.97,vTissue.z+.055*ridge*detail);
+    vec3 belly=diffuseColor.rgb*mix(vec3(1.05,.94,.93),vec3(.92,.94,1.08),vTissue.w);
+    diffuseColor.rgb=mix(belly,vec3(.89,.84,.78),tendon)*(1.0+ridge*.10*detail);
+   `);
+ };
+}
+for(const part of parts)if(part.layer==='muscles')finishMuscleSurface(part);
+
+const anatomy={
+ gluteus_maximus:['Musculus gluteus maximus','Großer Gesäßmuskel',0xa94e56],
+ gluteus_medius:['Musculus gluteus medius','Mittlerer Gesäßmuskel',0xc77a72],
+ gluteus_minimus:['Musculus gluteus minimus','Kleiner Gesäßmuskel',0x945969],
+ gemellus_inferior:['Musculus gemellus inferior','Unterer Zwillingsmuskel',0xb96c73],
+ gemellus_superior:['Musculus gemellus superior','Oberer Zwillingsmuskel',0xc47e71],
+ iliotibial_tract:['Tractus iliotibialis','Iliotibialband',0xe8dbc4],
+ obturator_externus:['Musculus obturatorius externus','Äußerer Hüftlochmuskel',0xa8686b],
+ obturator_internus:['Musculus obturatorius internus','Innerer Hüftlochmuskel',0xab5962],
+ piriformis:['Musculus piriformis','Birnenförmiger Muskel',0xac5260],
+ quadratus_femoris:['Musculus quadratus femoris','Viereckiger Oberschenkelmuskel',0x945567],
+ tensor_fasciae_latae:['Musculus tensor fasciae latae','Schenkelbindenspanner',0xb77975],
+ gastro_medial:['M. gastrocnemius · Caput mediale','Innerer Wadenmuskelkopf',0xbb6266],
+ gastro_lateral:['M. gastrocnemius · Caput laterale','Äußerer Wadenmuskelkopf',0x984853],
+ soleus:['Musculus soleus','Schollenmuskel',0xac7067],
+ achilles:['Tendo calcaneus','Achillessehne',0xc2d6e0],
+ flexor_digitorum_longus:['M. flexor digitorum longus','Langer Zehenbeuger',0xaa777b],
+ flexor_hallucis_longus:['M. flexor hallucis longus','Langer Großzehenbeuger',0xaa777b],
+ plantaris:['Musculus plantaris','Langer Fußsohlenmuskel',0xaa777b],
+ popliteus:['Musculus popliteus','Kniekehlenmuskel',0xaa777b],
+ tibialis_posterior:['M. tibialis posterior','Hinterer Schienbeinmuskel',0xaa777b],
+ rectus_femoris:['M. rectus femoris','Gerader Oberschenkelmuskel',0xba6265],
+ vastus_intermedius:['M. vastus intermedius','Mittlerer breiter Oberschenkelmuskel',0xa06d73],
+ vastus_lateralis:['M. vastus lateralis','Äußerer breiter Oberschenkelmuskel',0x98505d],
+ vastus_medialis:['M. vastus medialis','Innerer breiter Oberschenkelmuskel',0xc37572],
+ sartorius:['Musculus sartorius','Schneidermuskel',0xaa777b],
+ iliacus:['Musculus iliacus','Darmbeinmuskel',0xb87877],
+ psoas_major:['Musculus psoas major','Großer Lendenmuskel',0xb96e70],
+ coxa:['Os coxae','Hüftbein',0xe8cba9],
+ sacral:['Regio sacrococcygea','Kreuzbein- und Steißbeinregion',0xc2cec3],
+ scaphoid:['Os scaphoideum','Kahnbein der Hand',0xe2bb9d],
+ lunate:['Os lunatum','Mondbein',0xc6bcc1],
+ triquetrum:['Os triquetrum','Dreiecksbein',0xe8cba9],
+ pisiform:['Os pisiforme','Erbsenbein',0xc2cec3],
+ trapezium:['Os trapezium','Großes Vieleckbein',0xe2bb9d],
+ trapezoid:['Os trapezoideum','Kleines Vieleckbein',0xc6bcc1],
+ capitate:['Os capitatum','Kopfbein',0xe8cba9],
+ hamate:['Os hamatum','Hakenbein',0xc2cec3],
+ talus:['Talus','Sprungbein',0xe2bb9d],
+ calcaneus:['Calcaneus','Fersenbein',0xc6bcc1],
+ navicular:['Os naviculare','Kahnbein des Fußes',0xe8cba9],
+ cuboid:['Os cuboideum','Würfelbein',0xc2cec3],
+ cuneiform1:['Os cuneiforme mediale','Inneres Keilbein',0xe2bb9d],
+ cuneiform2:['Os cuneiforme intermedium','Mittleres Keilbein',0xc6bcc1],
+ cuneiform3:['Os cuneiforme laterale','Äußeres Keilbein',0xe8cba9],
+ ses_med:['Os sesamoideum mediale hallucis','Inneres Sesambein der Großzehe',0xc2cec3],
+ ses_lat:['Os sesamoideum laterale hallucis','Äußeres Sesambein der Großzehe',0xe2bb9d],
+ radius:['Radius','Speiche',0xe8cba9],
+ ulna:['Ulna','Elle',0xc3d2c8],
+ tibia:['Tibia','Schienbein',0xefd8b0],
+ fibula:['Fibula','Wadenbein',0xc7d3cc],
+ ...Object.fromEntries(['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'].map((roman,i)=>['rib_'+(i+1),['Costa '+roman,(i+1)+'. Rippe',0xf4e7ce]])),
+ spine_cervical:['Vertebrae cervicales','Halswirbelsäule',0xc2afb1],
+ spine_thoracic:['Vertebrae thoracicae','Brustwirbelsäule',0xe3c4a3],
+ spine_lumbar:['Vertebrae lumbales','Lendenwirbelsäule',0xc6d2ba],
+ sternum:['Sternum','Brustbein',0xcca487],
+ foot:['Ossa pedis','Fußknochen',0xe8cba9],
+ hand:['Ossa manus','Handknochen',0xeadbc1],
+ skull:['Cranium','Schädel',0xf1dfba],
+ teeth:['Dentes','Zähne',0xfffae9],
+ mandible:['Mandibula','Unterkiefer',0xd1ad96],
+ clavicle:['Clavicula','Schlüsselbein',0xe6c287],
+ ribs:['Costae','Rippen',0xf4e7ce],
+ femur:['Femur','Oberschenkelknochen',0xefd8b0],
+ lower_leg:['Tibia et fibula','Schienbein und Wadenbein',0xc7d3cc],
+ pelvis:['Pelvis ossea','Becken',0xc5b1a8],
+ humerus:['Humerus','Oberarmknochen',0xebd9b7],
+ patella:['Patella','Kniescheibe',0xc6947c],
+ forearm:['Radius et ulna','Speiche und Elle',0xc3d2c8],
+ scapula:['Scapula','Schulterblatt',0xb9c9bb],
+ chest_muscles:['Musculi pectorales','Brustmuskulatur',0xbb8184],
+ foot_muscles:['Musculi pedis','Fußmuskulatur',0xad8e9c],
+ hand_muscles:['Musculi manus','Handmuskulatur',0xad8e9c],
+ deltoid:['Musculus deltoideus','Deltamuskel',0xce977f],
+ trapezius:['Musculus trapezius','Trapezmuskel',0xbc949f],
+ diaphragm:['Diaphragma','Zwerchfell',0xc68e7c],
+ pelvic_floor:['Musculi diaphragmatis pelvis','Beckenbodenmuskulatur',0xba838a],
+ intercostals:['Musculi intercostales','Zwischenrippenmuskulatur',0xaa8799],
+ forearm_muscles:['Musculi antebrachii','Unterarmmuskulatur',0xbc90a0],
+ neck_muscles:['Musculi colli','Halsmuskulatur',0xc18b7d],
+ calf:['Musculi posteriores cruris','Wadenmuskulatur',0xbd8993],
+ upper_arm_muscles:['Musculi brachii','Oberarmmuskulatur',0xb57c87],
+ back_muscles:['Musculi dorsi','Rückenmuskulatur',0xa57d8c],
+ adductors:['Musculi adductores femoris','Adduktoren des Oberschenkels',0xa77b92],
+ shin_muscles:['Musculi anteriores cruris','Schienbeinmuskulatur',0xd2a181],
+ abdominal_muscles:['Musculi abdominis','Bauchmuskulatur',0xd3a18e],
+ gluteal:['Musculi glutei','Gesäßmuskulatur',0xbf8580],
+ iliopsoas:['Musculus iliopsoas','Lendendarmbeinmuskel',0xb58c9f],
+ rotator_cuff:['Mm. supraspinatus, infraspinatus, teres minor et subscapularis','Rotatorenmanschette',0xac7a8c],
+ shoulder_muscles:['Musculi humeri','Schultermuskulatur',0xc593a2],
+ quadriceps:['Musculus quadriceps femoris','Vierköpfiger Oberschenkelmuskel (Quadrizeps)',0xcf9c85],
+ hamstrings:['Musculi ischiocrurales','Hintere Oberschenkelmuskulatur',0xb37c91]
+};
+const boneTones=[0xe8cba9,0xc2cec3,0xe2bb9d,0xc6bcc1];
+const numerals=['I','II','III','IV','V'];
+for(const [i,roman] of numerals.entries()){
+ const digit=i+1;
+ anatomy['mc'+digit]=['Os metacarpale '+roman,'Mittelhandknochen '+roman,boneTones[i%4]];
+ anatomy['mt'+digit]=['Os metatarsale '+roman,'Mittelfußknochen '+roman,boneTones[i%4]];
+ for(const [joint,latin,german,shade] of [['p','proximalis','Grundglied',0],['m','media','Mittelglied',1],['d','distalis','Endglied',2]]){
+  if(digit===1&&joint==='m')continue;
+  const finger=['Daumen','Zeigefinger','Mittelfinger','Ringfinger','Kleiner Finger'][i];
+  anatomy['h'+joint+digit]=['Phalanx '+latin+' digiti '+roman+' manus',finger+' · '+german,boneTones[(i+shade+1)%4]];
+  anatomy['f'+joint+digit]=['Phalanx '+latin+' digiti '+roman+' pedis',digit+'. Zehe · '+german,boneTones[(i+shade+1)%4]];
+ }
+}
+for(const [region,count,latin,german] of [['C',7,'cervicalis','Halswirbel'],['T',12,'thoracica','Brustwirbel'],['L',5,'lumbalis','Lendenwirbel']]){
+ for(let n=1;n<=count;n++){
+  const id=region+n;
+  const title=id==='C1'?'Atlas':id==='C2'?'Axis':'Vertebra '+latin;
+  anatomy[id]=[title+' ('+id+')',n+'. '+german,boneTones[n%2]];
+ }
+}
+for(const region of ['spine_cervical','spine_thoracic','spine_lumbar']){
+ for(const key of surfaceRuns[region][0].filter(key=>key.startsWith('disc_'))){
+  const level=key.slice(5).replace('_','/');
+  anatomy[key]=['Discus intervertebralis '+level,'Bandscheibe '+level,0x899aa6];
+ }
+}
+const structureKey=name=>name.replace(/_[lr]$/,'');
+const attachments={
+ gluteus_maximus:[["", "Hinteres Darmbein, dorsales Kreuz- und Steißbein sowie Lig. sacrotuberale.", "Tractus iliotibialis und Tuberositas glutea am Femur.", "Ein großer Teil der Fasern strahlt in den Tractus ein. Tiefere Fasern setzen am Femur an.", "coxa sacral", "femur iliotibial_tract"]],
+ gluteus_medius:[["", "Außenfläche des Darmbeins zwischen vorderer und hinterer Gesäßlinie.", "Laterale Fläche des Trochanter major.", "Breite Ansatzsehne an der Außenseite des großen Rollhügels.", "coxa", "femur"]],
+ gluteus_minimus:[["", "Außenfläche des Darmbeins zwischen vorderer und unterer Gesäßlinie.", "Vordere Fläche des Trochanter major, mit Verbindung zur Hüftkapsel.", "Die Ansatzsehne liegt tief unter dem Gluteus medius.", "coxa", "femur"]],
+ piriformis:[["", "Vorderfläche des Kreuzbeins, meist auf Höhe S2–S4.", "Oberer Rand des Trochanter major.", "Die Sehne erreicht den Rollhügel nach dem Austritt durch das große Sitzbeinloch.", "sacral", "femur"]],
+ gemellus_superior:[["", "Spina ischiadica des Sitzbeins.", "Mediale Fläche des Trochanter major über die Sehne des Obturatorius internus.", "Schließt sich der gemeinsamen Ansatzsehne von oben an.", "coxa", "femur"]],
+ gemellus_inferior:[["", "Sitzbeinhöcker.", "Mediale Fläche des Trochanter major über die Sehne des Obturatorius internus.", "Schließt sich der gemeinsamen Ansatzsehne von unten an.", "coxa", "femur"]],
+ obturator_internus:[["", "Innenseite der Membrana obturatoria und angrenzendes Hüftbein.", "Mediale Fläche des Trochanter major.", "Die Sehne ändert am kleinen Sitzbeinloch ihre Richtung.", "coxa", "femur"]],
+ obturator_externus:[["", "Außenseite der Membrana obturatoria und knöcherner Rand des Hüftlochs.", "Fossa trochanterica des Femurs.", "Die Sehne verläuft unter und hinter dem Schenkelhals.", "coxa", "femur"]],
+ quadratus_femoris:[["", "Außenrand des Sitzbeinhöckers.", "Tuberculum quadratum der Crista intertrochanterica.", "Kurzer, breiter Ansatz an der Rückseite des proximalen Femurs.", "coxa", "femur"]],
+ tensor_fasciae_latae:[["", "Vorderer Darmbeinkamm und Spina iliaca anterior superior.", "Tractus iliotibialis, der zur lateralen proximalen Tibia zieht.", "Der Muskel geht in die verstärkte Oberschenkelfaszie über.", "coxa", "iliotibial_tract tibia"]],
+ gastro_medial:[["", "Femur unmittelbar oberhalb des medialen Kondylus.", "Über die Achillessehne am hinteren Fersenbeinhöcker.", "Die Sehnenplatte vereinigt sich mit Anteilen des lateralen Kopfes und des Soleus.", "femur", "achilles calcaneus"]],
+ gastro_lateral:[["", "Außenfläche des lateralen Femurkondylus.", "Über die Achillessehne am hinteren Fersenbeinhöcker.", "Beide Gastrocnemiusköpfe tragen zur gemeinsamen Achillessehne bei.", "femur", "achilles calcaneus"]],
+ soleus:[["", "Hinteres Fibulaköpfchen, proximale Fibula, Linea musculi solei der Tibia und Sehnenbogen.", "Über die Achillessehne am hinteren Fersenbeinhöcker.", "Sehnenplatten im Muskel gehen distal in die Achillessehne über.", "fibula tibia", "achilles calcaneus"]],
+ plantaris:[["", "Laterale suprakondyläre Linie des Femurs und schräge Kniekehlenbandanteile.", "Hinteres Fersenbein, mit variablem Bezug zur Achillessehne.", "Sehr lange, dünne Sehne entlang der medialen Achillesseite.", "femur", "calcaneus"]],
+ popliteus:[["", "Lateraler Femurkondylus, mit Verbindung zum Außenmeniskus.", "Hintere proximale Tibia oberhalb der Soleuslinie.", "Die proximale Sehne liegt innerhalb der Gelenkkapsel.", "femur", "tibia"]],
+ tibialis_posterior:[["", "Rückflächen von Tibia und Fibula sowie Membrana interossea.", "Vor allem Tuberositas ossis navicularis, mit Ausläufern zu weiteren Fußwurzel- und Mittelfußknochen.", "Die Sehne zieht hinter dem Innenknöchel zum inneren Fußgewölbe.", "tibia fibula", "navicular"]],
+ flexor_digitorum_longus:[["", "Hinterfläche der Tibia unterhalb der Soleuslinie.", "Basen der Endglieder der Zehen II–V plantar.", "Hinter dem Innenknöchel zum Fuß, dort Aufteilung in vier Endsehnen.", "tibia", "fd2 fd3 fd4 fd5"]],
+ flexor_hallucis_longus:[["", "Distale Hinterfläche der Fibula und Membrana interossea.", "Plantare Basis des Großzehenendglieds.", "Die Sehne zieht hinter dem Sprungbein und unter dem Sustentaculum tali zur Großzehe.", "fibula", "fd1"]],
+ rectus_femoris:[["", "Spina iliaca anterior inferior und Pfannenrand oberhalb des Hüftgelenks.", "Basis der Patella, Kraftübertragung über das Lig. patellae zur Tuberositas tibiae.", "Zwei proximale Sehnenursprünge, distal gemeinsame Quadrizepssehne.", "coxa", "patella tibia"]],
+ vastus_lateralis:[["", "Trochanter major und laterale Lippe der Linea aspera.", "Patella und über das Lig. patellae die Tuberositas tibiae.", "Lateraler Anteil der Quadrizepssehne und des Patellaretinakulums.", "femur", "patella tibia"]],
+ vastus_medialis:[["", "Linea intertrochanterica und mediale Lippe der Linea aspera.", "Patella und über das Lig. patellae die Tuberositas tibiae.", "Medialer Anteil der Quadrizepssehne und des Patellaretinakulums.", "femur", "patella tibia"]],
+ vastus_intermedius:[["", "Vorder- und Außenfläche des Femurschafts.", "Patella und über das Lig. patellae die Tuberositas tibiae.", "Tiefer Anteil der Quadrizepssehne.", "femur", "patella tibia"]],
+ sartorius:[["", "Spina iliaca anterior superior.", "Obere mediale Tibia am Pes anserinus.", "Die flache Endsehne bildet mit Gracilis und Semitendinosus den oberflächlichen Gänsefuß.", "coxa", "tibia"]],
+ iliacus:[["", "Fossa iliaca an der Innenseite des Darmbeins.", "Trochanter minor und angrenzender Femur.", "Die Fasern schließen sich überwiegend der Iliopsoassehne an.", "coxa", "femur"]],
+ psoas_major:[["", "Wirbelkörper und Bandscheiben T12–L5 sowie Querfortsätze L1–L5.", "Trochanter minor des Femurs.", "Die Iliopsoassehne zieht vor dem Hüftgelenk zum kleinen Rollhügel.", "T12 L1 L2 L3 L4 L5", "femur"]],
+ deltoid:[["", "Laterales Drittel der Clavicula, Acromion und Spina scapulae.", "Tuberositas deltoidea des Humerus.", "Die drei Abschnitte laufen zu einer gemeinsamen Ansatzregion zusammen.", "clavicle scapula", "humerus"]],
+ trapezius:[["", "Hinterhauptbein, Lig. nuchae und Dornfortsätze C7–T12.", "Laterales Drittel der Clavicula, Acromion und Spina scapulae.", "Breite sehnige Abschnitte am Ursprung und am medialen Ende der Schulterblattgräte.", "skull C7 T1 T2 T3 T4 T5 T6 T7 T8 T9 T10 T11 T12", "clavicle scapula"]],
+ diaphragm:[["", "Schwertfortsatz, untere sechs Rippen mit Knorpeln und Lendenwirbelsäule über die Zwerchfellschenkel.", "Centrum tendineum.", "Die Fasern laufen aus mehreren Richtungen in eine zentrale Sehnenplatte.", "sternum rib_7 rib_8 rib_9 rib_10 rib_11 rib_12 L1 L2 L3", ""]],
+ rotator_cuff:[["Supraspinatus", "Fossa supraspinata der Scapula.", "Obere Facette des Tuberculum majus.", "Sehne zieht unter dem Acromion zum Oberarm.", "scapula", "humerus"],
+  ["Infraspinatus", "Fossa infraspinata der Scapula.", "Mittlere Facette des Tuberculum majus.", "Ansatzsehne verstärkt die hintere Schulterkapsel.", "scapula", "humerus"],
+  ["Teres minor", "Lateraler Schulterblattrand.", "Untere Facette des Tuberculum majus.", "Kurze Sehne an der hinteren Schulterkapsel.", "scapula", "humerus"],
+  ["Subscapularis", "Fossa subscapularis auf der Rippenseite des Schulterblatts.", "Tuberculum minus des Humerus.", "Breite Sehne an der Vorderseite des Schultergelenks.", "scapula", "humerus"]],
+ chest_muscles:[["Pectoralis major", "Mediale Clavicula, Sternum, obere Rippenknorpel und vordere Rektusscheide.", "Laterale Lippe des Sulcus intertubercularis.", "Breite Ansatzsehne an der Vorderseite des Oberarms.", "clavicle sternum", "humerus"],
+  ["Pectoralis minor", "Meist Rippen III–V.", "Processus coracoideus der Scapula.", "Kurze Endsehne am Rabenschnabelfortsatz.", "rib_3 rib_4 rib_5", "scapula"]],
+ upper_arm_muscles:[["Biceps brachii", "Langer Kopf am Tuberculum supraglenoidale und Labrum, kurzer Kopf am Processus coracoideus.", "Tuberositas radii und Unterarmfaszie.", "Die lange Ursprungssehne zieht durch die Bizepsrinne. Distal zweigt die Bizepsaponeurose ab.", "scapula", "radius"],
+  ["Brachialis", "Vordere distale Hälfte des Humerus.", "Tuberositas ulnae und Processus coronoideus.", "Breiter Ansatz tief unter der Bizepssehne.", "humerus", "ulna"],
+  ["Triceps brachii", "Langer Kopf unter der Schulterpfanne, lateraler und medialer Kopf an der Humerusrückseite.", "Olecranon der Ulna.", "Gemeinsame Strecksehne an der Ellenbogenrückseite.", "scapula humerus", "ulna"],
+  ["Coracobrachialis", "Processus coracoideus.", "Mittlere mediale Humerusfläche.", "Gemeinsamer proximaler Sehnenursprung mit dem kurzen Bizepskopf.", "scapula", "humerus"]],
+ hamstrings:[["Biceps femoris", "Langer Kopf am Sitzbeinhöcker, kurzer Kopf an Linea aspera und lateraler suprakondylärer Linie.", "Vor allem am Fibulaköpfchen.", "Die gemeinsame Endsehne ist außen am Knie tastbar.", "coxa femur", "fibula"],
+  ["Semitendinosus", "Sitzbeinhöcker.", "Obere mediale Tibia.", "Die lange Endsehne zieht zum Pes anserinus.", "coxa", "tibia"],
+  ["Semimembranosus", "Sitzbeinhöcker.", "Hinterfläche des medialen Tibiakondylus.", "Breite proximale Sehnenplatte und mehrere distale Sehnenzüge.", "coxa", "tibia"]],
+ adductors:[["Adductor longus", "Schambeinkörper unterhalb des Schambeinkamms.", "Mittleres Drittel der Linea aspera.", "Kurze kräftige Ursprungssehne und breiter distaler Ansatz.", "coxa", "femur"],
+  ["Adductor brevis", "Schambeinkörper und unterer Schambeinast.", "Linea pectinea und proximale Linea aspera.", "Breiter Ansatz an der Femurrückseite.", "coxa", "femur"],
+  ["Adductor magnus", "Unterer Schambeinast, Sitzbeinast und Sitzbeinhöcker.", "Linea aspera und mediale suprakondyläre Linie, ischiokruraler Anteil am Tuberculum adductorium.", "Distale Sehne des ischiokruralen Anteils am medialen Femur.", "coxa", "femur"],
+  ["Gracilis", "Schambeinkörper und unterer Schambeinast.", "Obere mediale Tibia.", "Schmale Endsehne im Pes anserinus.", "coxa", "tibia"],
+  ["Pectineus", "Pecten ossis pubis.", "Linea pectinea des Femurs.", "Kurzer Ansatz unterhalb des kleinen Rollhügels.", "coxa", "femur"]],
+ shin_muscles:[["Tibialis anterior", "Lateraler Tibiakondylus, laterale Tibia und Membrana interossea.", "Os cuneiforme mediale und Basis des ersten Mittelfußknochens.", "Sehne über die Vorderseite des Sprunggelenks zum medialen Fuß.", "tibia", "cuneiform1 mt1"],
+  ["Extensor hallucis longus", "Vordere Fibula und Membrana interossea.", "Dorsale Basis des Großzehenendglieds.", "Die lange Sehne verläuft über den Fußrücken.", "fibula", "fd1"],
+  ["Extensor digitorum longus", "Lateraler Tibiakondylus, vordere Fibula und Membrana interossea.", "Mittel- und Endglieder der Zehen II–V.", "Vier Strecksehnen verzweigen sich in die Dorsalaponeurosen.", "tibia fibula", "fm2 fm3 fm4 fm5 fd2 fd3 fd4 fd5"],
+  ["Fibularis longus", "Fibulaköpfchen und proximale laterale Fibula.", "Basis des ersten Mittelfußknochens und mediales Keilbein plantar.", "Sehne hinter dem Außenknöchel und unter dem Würfelbein quer durch die Fußsohle.", "fibula", "mt1 cuneiform1"],
+  ["Fibularis brevis", "Distale laterale Fibula.", "Tuberositas des fünften Mittelfußknochens.", "Sehne hinter dem Außenknöchel zur Fußaußenseite.", "fibula", "mt5"]],
+ back_muscles:[["Latissimus dorsi", "Untere Brustwirbel, Fascia thoracolumbalis, hinterer Darmbeinkamm und untere Rippen.", "Boden des Sulcus intertubercularis des Humerus.", "Flache Endsehne zieht an der hinteren Achselfalte nach vorn.", "coxa T7 T8 T9 T10 T11 T12", "humerus"],
+  ["Erector spinae", "Gemeinsame Sehnenplatte an Kreuzbein, Darmbeinkamm und unteren Wirbelfortsätzen.", "Je nach Faserzug Rippen, Quer- und Dornfortsätze oder Processus mastoideus.", "Iliocostalis, Longissimus und Spinalis besitzen zahlreiche segmentale Befestigungen.", "sacral coxa", ""],
+  ["Multifidus", "Kreuzbein, hinteres Darmbein und Wirbelfortsätze je nach Höhe.", "Dornfortsätze typischerweise zwei bis vier Segmente kranial.", "Viele kurze segmentale Faserzüge mit eigenen Befestigungen.", "sacral coxa", ""]],
+ shoulder_muscles:[["Teres major", "Rückseite des unteren Schulterblattwinkels.", "Mediale Lippe des Sulcus intertubercularis.", "Flache Endsehne in Nachbarschaft zur Latissimussehne.", "scapula", "humerus"],
+  ["Rhomboideus major und minor", "Dornfortsätze C7–T5, je nach Muskel, zusätzlich Nackenband beim Minor.", "Medialer Schulterblattrand an und unter der Spina scapulae.", "Breiter Ansatz entlang des Schulterblattrands.", "C7 T1 T2 T3 T4 T5", "scapula"],
+  ["Serratus anterior", "Außenseiten der oberen acht bis neun Rippen.", "Rippenseite des medialen Schulterblattrands.", "Mehrere Ursprungszacken und flächiger Ansatz.", "rib_1 rib_2 rib_3 rib_4 rib_5 rib_6 rib_7 rib_8", "scapula"]],
+ neck_muscles:[["Sternocleidomastoideus", "Manubrium sterni und mediale Clavicula.", "Processus mastoideus und laterale obere Nackenlinie.", "Zwei proximale Köpfe und breiter Ansatz am Schädel.", "sternum clavicle", "skull"],
+  ["Scaleni", "Querfortsätze der Halswirbel, je nach Muskel unterschiedlich.", "Erste Rippe beim vorderen und mittleren, zweite Rippe beim hinteren Skalenus.", "Kurze Sehnenzüge am Rippenansatz.", "", "rib_1 rib_2"],
+  ["Levator scapulae", "Querfortsätze C1–C4.", "Oberer medialer Schulterblattrand.", "Mehrere Ursprungssehnen an der Halswirbelsäule.", "C1 C2 C3 C4", "scapula"]],
+ abdominal_muscles:[["Rectus abdominis", "Schambeinkamm und Symphyse.", "Rippenknorpel V–VII und Processus xiphoideus.", "Zwischensehnen gliedern den Muskelbauch innerhalb der Rektusscheide.", "coxa", "sternum rib_5 rib_6 rib_7"],
+  ["Obliquus externus abdominis", "Außenflächen der Rippen V–XII.", "Linea alba, Tuberculum pubicum und vorderer Darmbeinkamm.", "Breite Aponeurose, deren Unterrand das Leistenband bildet.", "rib_5 rib_6 rib_7 rib_8 rib_9 rib_10 rib_11 rib_12", "coxa"],
+  ["Obliquus internus abdominis", "Fascia thoracolumbalis, Darmbeinkamm und Leistenband.", "Untere Rippen, Linea alba und Schambein.", "Die Aponeurose beteiligt sich an der Rektusscheide.", "coxa", "rib_10 rib_11 rib_12 coxa"],
+  ["Transversus abdominis", "Innenseiten der unteren Rippenknorpel, Fascia thoracolumbalis, Darmbeinkamm und Leistenband.", "Linea alba und Schambein.", "Breite vordere Sehnenplatte.", "coxa", "coxa"]],
+ pelvic_floor:[["Levator ani", "Schambein, Arcus tendineus und Spina ischiadica, je nach Anteil.", "Dammkörper, Wand von Beckenorganen, Raphe anococcygea und Steißbein, je nach Anteil.", "Breite muskulär-fasziale Aufhängung mit mehreren Befestigungen.", "coxa", "sacral"],
+  ["Coccygeus", "Spina ischiadica.", "Seitlicher Rand von unterem Kreuzbein und Steißbein.", "Faserzüge liegen dem Lig. sacrospinale an.", "coxa", "sacral"]],
+ intercostals:[["Äußere und innere Interkostalmuskeln", "Rippenrand der jeweils oberen Rippe.", "Benachbarter Rand der darunterliegenden Rippe.", "Flächige Befestigung. Äußere und innere Schicht gehen in unterschiedlichen Abschnitten in Membranen über.", "", ""]],
+ forearm_muscles:[["Brachioradialis", "Laterale suprakondyläre Leiste des Humerus.", "Distaler Radius nahe dem Griffelfortsatz.", "Lange distale Sehne an der radialen Unterarmseite.", "humerus", "radius"],
+  ["Flexor digitorum superficialis", "Medialer Epicondylus, Processus coronoideus und Radius.", "Mittelglieder der Finger II–V.", "Vier Sehnen durch den Karpaltunnel. Jede teilt sich vor ihrem Ansatz.", "humerus ulna radius", "hm2 hm3 hm4 hm5"],
+  ["Flexor digitorum profundus", "Proximale Ulna und Membrana interossea.", "Endglieder der Finger II–V.", "Vier tiefe Beugesehnen ziehen durch die Aufspaltung der oberflächlichen Sehnen.", "ulna", "hd2 hd3 hd4 hd5"],
+  ["Extensor digitorum", "Lateraler Epicondylus des Humerus.", "Streckaponeurosen der Finger II–V bis zu Mittel- und Endgliedern.", "Vier Sehnen ziehen über die Handrückseite.", "humerus", "hm2 hm3 hm4 hm5 hd2 hd3 hd4 hd5"],
+  ["Flexor carpi radialis", "Medialer Epicondylus des Humerus.", "Basis des zweiten, oft auch dritten Mittelhandknochens.", "Eigener Sehnenkanal am Os trapezium.", "humerus", "mc2 mc3"],
+  ["Flexor carpi ulnaris", "Medialer Epicondylus, Olecranon und hinterer Ulnarand.", "Erbsenbein, über Bandzüge weiter zu Hakenbein und fünftem Mittelhandknochen.", "Das Erbsenbein liegt in der Ansatzsehne.", "humerus ulna", "pisiform hamate mc5"],
+  ["Flexor pollicis longus", "Vorderseite des Radius und Membrana interossea.", "Basis des Daumenendglieds.", "Die lange Beugesehne verläuft durch den Karpaltunnel.", "radius", "hd1"],
+  ["Extensor carpi radialis longus", "Laterale suprakondyläre Leiste des Humerus.", "Dorsale Basis des zweiten Mittelhandknochens.", "Sehne im zweiten dorsalen Strecksehnenfach.", "humerus", "mc2"],
+  ["Extensor carpi radialis brevis", "Lateraler Epicondylus des Humerus.", "Dorsale Basis des dritten Mittelhandknochens.", "Sehne im zweiten dorsalen Strecksehnenfach.", "humerus", "mc3"],
+  ["Extensor carpi ulnaris", "Lateraler Epicondylus und hinterer Ulnarand.", "Basis des fünften Mittelhandknochens.", "Sehne im sechsten dorsalen Strecksehnenfach.", "humerus ulna", "mc5"],
+  ["Pronator teres", "Medialer Epicondylus und Processus coronoideus.", "Laterale Fläche des mittleren Radius.", "Flacher sehniger Ansatz am Radius.", "humerus ulna", "radius"],
+  ["Pronator quadratus", "Vorderfläche der distalen Ulna.", "Vorderfläche des distalen Radius.", "Kurzer, flächiger Verlauf quer zwischen den beiden Unterarmknochen.", "ulna", "radius"],
+  ["Supinator", "Lateraler Epicondylus, Seiten- und Ringband, Crista musculi supinatoris der Ulna.", "Proximales Drittel des Radius.", "Muskelfasern umgreifen den proximalen Radius.", "humerus ulna", "radius"],
+  ["Extensor pollicis longus", "Hintere Ulna und Membrana interossea.", "Basis des Daumenendglieds dorsal.", "Sehne im dritten Strecksehnenfach um das Tuberculum dorsale radii.", "ulna", "hd1"],
+  ["Extensor pollicis brevis", "Hinterer Radius und Membrana interossea.", "Basis des Daumengrundglieds dorsal.", "Sehne im ersten Strecksehnenfach.", "radius", "hp1"],
+  ["Abductor pollicis longus", "Rückflächen von Radius und Ulna sowie Membrana interossea.", "Basis des ersten Mittelhandknochens.", "Sehne im ersten Strecksehnenfach.", "radius ulna", "mc1"],
+  ["Extensor indicis", "Distale dorsale Ulna und Membrana interossea.", "Streckaponeurose des Zeigefingers.", "Sehne im vierten Strecksehnenfach.", "ulna", "hm2 hd2"],
+  ["Extensor digiti minimi", "Lateraler Epicondylus.", "Streckaponeurose des Kleinfingers.", "Sehne im fünften Strecksehnenfach.", "humerus", "hm5 hd5"],
+  ["Palmaris longus", "Medialer Epicondylus.", "Retinaculum flexorum und Palmaraponeurose.", "Lange, oberflächliche Sehne vor dem Handgelenk. Anatomisch variabel.", "humerus", ""]],
+ hand_muscles:[["Lumbricales manus", "Sehnen des Flexor digitorum profundus.", "Radialer Rand der Streckaponeurosen der Finger II–V.", "Direkter Übergang von einer Beugesehne zur Streckaponeurose.", "", ""],
+  ["Interossei dorsales manus", "Benachbarte Seiten der Mittelhandknochen.", "Grundglieder und Streckaponeurosen der Finger II–IV.", "Kurze Sehnen, über die die Zwischenknochenmuskeln auch in den Streckapparat einstrahlen.", "mc1 mc2 mc3 mc4 mc5", "hp2 hp3 hp4"],
+  ["Abductor pollicis brevis", "Kahnbein, großes Vieleckbein und Retinaculum flexorum.", "Radiale Basis des Daumengrundglieds.", "Kurze Ansatzsehne, teilweise zur Streckaponeurose.", "scaphoid trapezium", "hp1"],
+  ["Opponens pollicis", "Großes Vieleckbein und Retinaculum flexorum.", "Radiale Längsseite des ersten Mittelhandknochens.", "Breiter Ansatz entlang des Mittelhandknochens.", "trapezium", "mc1"],
+  ["Flexor pollicis brevis", "Retinaculum flexorum und Handwurzelknochen, je nach Kopf.", "Radiale Basis des Daumengrundglieds.", "Ansatz über das radiale Sesambein.", "trapezium trapezoid capitate", "hp1"],
+  ["Adductor pollicis", "Kopfbein und Basen benachbarter Mittelhandknochen sowie Schaft des dritten Mittelhandknochens.", "Ulnare Basis des Daumengrundglieds.", "Ansatz über das ulnare Sesambein.", "capitate mc2 mc3", "hp1"],
+  ["Abductor digiti minimi manus", "Erbsenbein und Sehne des Flexor carpi ulnaris.", "Ulnare Basis des fünften Fingergrundglieds.", "Kurze Sehne auf der Kleinfingerseite.", "pisiform", "hp5"],
+  ["Flexor digiti minimi brevis manus", "Haken des Hakenbeins und Retinaculum flexorum.", "Basis des fünften Fingergrundglieds.", "Kurze Ansatzsehne am Grundgelenk.", "hamate", "hp5"],
+  ["Opponens digiti minimi", "Haken des Hakenbeins und Retinaculum flexorum.", "Ulnarer Rand des fünften Mittelhandknochens.", "Länglicher Ansatz entlang der Mittelhand.", "hamate", "mc5"],
+  ["Interossei palmares", "Mittelhandknochen II, IV und V.", "Grundglieder und Streckaponeurosen derselben Finger auf der dem Mittelfinger zugewandten Seite.", "Die Ansatzsehnen strahlen in die Streckhauben ein.", "mc2 mc4 mc5", "hp2 hp4 hp5"],
+  ["Palmaris brevis", "Palmaraponeurose und Retinaculum flexorum.", "Haut am ulnaren Handrand.", "Kurzer Hautmuskel mit faszialem Ursprung.", "", ""]],
+ foot_muscles:[["Flexor digitorum brevis", "Medialer Fersenbeinhöcker und Plantaraponeurose.", "Mittelglieder der Zehen II–V.", "Vier gespaltene Endsehnen lassen die langen Zehenbeuger hindurchtreten.", "calcaneus", "fm2 fm3 fm4 fm5"],
+  ["Abductor hallucis", "Medialer Fersenbeinhöcker, Retinaculum flexorum und Plantaraponeurose.", "Mediale Basis des Großzehengrundglieds über das mediale Sesambein.", "Die Endsehne zieht am inneren Fußrand nach vorn.", "calcaneus", "ses_med fp1"],
+  ["Extensor digitorum brevis und Extensor hallucis brevis", "Obere Außenfläche des Calcaneus.", "Strecksehnen der Zehen II–IV bzw. Großzehengrundglied.", "Kurze dorsale Sehnen auf dem Fußrücken.", "calcaneus", "fp1"],
+  ["Abductor digiti minimi pedis", "Fersenbeinhöcker und Plantaraponeurose.", "Laterale Basis des fünften Zehengrundglieds.", "Verläuft entlang des äußeren Fußrands.", "calcaneus", "fp5"],
+  ["Quadratus plantae", "Plantare Fersenbeinfläche.", "Sehne des Flexor digitorum longus.", "Greift direkt an der langen Zehenbeugersehne an.", "calcaneus", ""],
+  ["Lumbricales pedis", "Sehnen des Flexor digitorum longus.", "Medial an den Streckaponeurosen der Zehen II–V.", "Verbinden Beugesehnen und Streckapparat.", "", ""],
+  ["Flexor hallucis brevis", "Würfelbein, laterales Keilbein und Sehnenanteile des Tibialis posterior.", "Beidseits plantar an der Basis des Großzehengrundglieds.", "Zwei Ansatzsehnen mit jeweils einem Sesambein.", "cuboid cuneiform3", "ses_med ses_lat fp1"],
+  ["Adductor hallucis", "Mittelfußbasen II–IV sowie plantare Strukturen der Zehengrundgelenke III–V, je nach Kopf.", "Laterale Basis des Großzehengrundglieds.", "Gemeinsamer Ansatz über das laterale Sesambein.", "mt2 mt3 mt4", "ses_lat fp1"],
+  ["Flexor digiti minimi brevis pedis", "Basis des fünften Mittelfußknochens.", "Basis des fünften Zehengrundglieds.", "Kurze Ansatzsehne auf der Kleinzehenseite.", "mt5", "fp5"],
+  ["Interossei dorsales pedis", "Benachbarte Seiten der Mittelfußknochen.", "Grundglieder II–IV, an Zehe II beidseits.", "Kurze Sehnen an Grundgliedern und Streckapparat.", "mt1 mt2 mt3 mt4 mt5", "fp2 fp3 fp4"],
+  ["Interossei plantares", "Mediale Flächen der Mittelfußknochen III–V.", "Mediale Basen der Grundglieder III–V.", "Kurze Sehnen strahlen teilweise in den Streckapparat ein.", "mt3 mt4 mt5", "fp3 fp4 fp5"]]
+};
+const individualMuscles={
+ pectoralis_major:["M. pectoralis major","Großer Brustmuskel","chest_muscles","pectoralis major"],
+ abductor_digiti_minimi_pedis:["M. abductor digiti minimi pedis","","foot_muscles","abductor digiti minimi pedis"],
+ lumbricalis_pedis_i:["M. lumbricalis pedis I","","foot_muscles","lumbricalis pedis I"],
+ interosseus_plantaris_pedis_i:["M. interosseus plantaris pedis I","","foot_muscles","interosseus plantaris pedis I"],
+ flexor_digiti_minimi_brevis_pedis:["M. flexor digiti minimi brevis pedis","","foot_muscles","flexor digiti minimi brevis pedis"],
+ lumbricalis_pedis_iv:["M. lumbricalis pedis IV","","foot_muscles","lumbricalis pedis IV"],
+ flexor_hallucis_brevis:["M. flexor hallucis brevis","","foot_muscles","flexor hallucis brevis"],
+ abductor_hallucis:["M. abductor hallucis","","foot_muscles","abductor hallucis"],
+ extensor_hallucis_brevis:["M. extensor hallucis brevis","","foot_muscles","extensor hallucis brevis"],
+ quadratus_plantae:["M. quadratus plantae","","foot_muscles","quadratus plantae"],
+ flexor_digitorum_brevis:["M. flexor digitorum brevis","","foot_muscles","flexor digitorum brevis"],
+ adductor_hallucis:["M. adductor hallucis","","foot_muscles","adductor hallucis"],
+ opponens_digiti_minimi_pedis:["M. opponens digiti minimi pedis","","foot_muscles","opponens digiti minimi pedis"],
+ lumbricalis_pedis_ii:["M. lumbricalis pedis II","","foot_muscles","lumbricalis pedis II"],
+ interosseus_plantaris_pedis_ii:["M. interosseus plantaris pedis II","","foot_muscles","interosseus plantaris pedis II"],
+ lumbricalis_pedis_iii:["M. lumbricalis pedis III","","foot_muscles","lumbricalis pedis III"],
+ interosseus_plantaris_pedis_iii:["M. interosseus plantaris pedis III","","foot_muscles","interosseus plantaris pedis III"],
+ abductor_digiti_minimi_manus:["M. abductor digiti minimi manus","","hand_muscles","abductor digiti minimi manus"],
+ flexor_digiti_minimi_brevis_manus:["M. flexor digiti minimi brevis manus","","hand_muscles","flexor digiti minimi brevis manus"],
+ abductor_pollicis_brevis:["M. abductor pollicis brevis","","hand_muscles","abductor pollicis brevis"],
+ extensor_pollicis_brevis:["M. extensor pollicis brevis","","hand_muscles","extensor pollicis brevis"],
+ opponens_pollicis:["M. opponens pollicis","","hand_muscles","opponens pollicis"],
+ adductor_pollicis:["M. adductor pollicis","","hand_muscles","adductor pollicis"],
+ opponens_digiti_minimi_manus:["M. opponens digiti minimi manus","","hand_muscles","opponens digiti minimi manus"],
+ flexor_pollicis_brevis:["M. flexor pollicis brevis","","hand_muscles","flexor pollicis brevis"],
+ interossei_dorsales_manus:["Interossei dorsales manus","","hand_muscles","interossei dorsales manus"],
+ lumbricales_manus:["Lumbricales manus","","hand_muscles","lumbricales manus"],
+ interossei_palmares_manus:["Interossei palmares manus","","hand_muscles","interossei palmares manus"],
+ rest_pelvic_floor:["Teilfläche ohne Einzelzuordnung","","pelvic_floor","anatomical entity"],
+ sphincter_ani_externus:["M. sphincter ani externus","","pelvic_floor","sphincter ani externus"],
+ coccygeus:["M. coccygeus","","pelvic_floor","coccygeus"],
+ iliococcygeus:["M. iliococcygeus","","pelvic_floor","iliococcygeus"],
+ pubococcygeus:["M. pubococcygeus","","pelvic_floor","pubococcygeus"],
+ puborectalis:["M. puborectalis","","pelvic_floor","puborectalis"],
+ arcus_tendineus_musculi_levatoris_ani:["Arcus tendineus musculi levatoris ani","","pelvic_floor","arcus tendineus musculi levatoris ani"],
+ rest_intercostals:["Teilfläche ohne Einzelzuordnung","","intercostals","anatomical entity"],
+ transversus_thoracis:["M. transversus thoracis","","intercostals","transversus thoracis"],
+ intercostales_externi:["Intercostales externi","","intercostals","intercostales externi"],
+ intercostales_intimi:["Intercostales intimi","","intercostals","intercostales intimi"],
+ intercostales_interni:["Intercostales interni","","intercostals","intercostales interni"],
+ flexor_carpi_ulnaris:["M. flexor carpi ulnaris","","forearm_muscles","flexor carpi ulnaris"],
+ pronator_teres:["M. pronator teres","","forearm_muscles","pronator teres"],
+ abductor_pollicis_longus:["M. abductor pollicis longus","","forearm_muscles","abductor pollicis longus"],
+ brachioradialis:["M. brachioradialis","Oberarmspeichenmuskel","forearm_muscles","brachioradialis"],
+ extensor_carpi_radialis_brevis:["M. extensor carpi radialis brevis","","forearm_muscles","extensor carpi radialis brevis"],
+ extensor_carpi_radialis_longus:["M. extensor carpi radialis longus","","forearm_muscles","extensor carpi radialis longus"],
+ extensor_carpi_ulnaris:["M. extensor carpi ulnaris","","forearm_muscles","extensor carpi ulnaris"],
+ extensor_digiti_minimi:["M. extensor digiti minimi","","forearm_muscles","extensor digiti minimi"],
+ extensor_digitorum:["M. extensor digitorum","","forearm_muscles","extensor digitorum"],
+ extensor_indicis:["M. extensor indicis","","forearm_muscles","extensor indicis"],
+ extensor_pollicis_longus:["M. extensor pollicis longus","","forearm_muscles","extensor pollicis longus"],
+ flexor_carpi_radialis:["M. flexor carpi radialis","","forearm_muscles","flexor carpi radialis"],
+ flexor_digitorum_profundus:["M. flexor digitorum profundus","","forearm_muscles","flexor digitorum profundus"],
+ flexor_digitorum_superficialis:["M. flexor digitorum superficialis","","forearm_muscles","flexor digitorum superficialis"],
+ flexor_pollicis_longus:["M. flexor pollicis longus","","forearm_muscles","flexor pollicis longus"],
+ palmaris_longus:["M. palmaris longus","","forearm_muscles","palmaris longus"],
+ pronator_quadratus:["M. pronator quadratus","","forearm_muscles","pronator quadratus"],
+ supinator:["M. supinator","","forearm_muscles","supinator"],
+ longus_colli:["M. longus colli","","neck_muscles","longus colli"],
+ digastricus:["M. digastricus","","neck_muscles","digastricus"],
+ longus_capitis:["M. longus capitis","","neck_muscles","longus capitis"],
+ mylohyoideus:["M. mylohyoideus","","neck_muscles","mylohyoideus"],
+ obliquus_capitis_inferior:["M. obliquus capitis inferior","","neck_muscles","obliquus capitis inferior"],
+ obliquus_capitis_superior:["M. obliquus capitis superior","","neck_muscles","obliquus capitis superior"],
+ omohyoideus:["M. omohyoideus","","neck_muscles","omohyoideus"],
+ platysma:["M. platysma","","neck_muscles","platysma"],
+ rectus_capitis_anterior:["M. rectus capitis anterior","","neck_muscles","rectus capitis anterior"],
+ rectus_capitis_lateralis:["M. rectus capitis lateralis","","neck_muscles","rectus capitis lateralis"],
+ rectus_capitis_posterior_major:["M. rectus capitis posterior major","","neck_muscles","rectus capitis posterior major"],
+ rectus_capitis_posterior_minor:["M. rectus capitis posterior minor","","neck_muscles","rectus capitis posterior minor"],
+ scalenus_anterior:["M. scalenus anterior","","neck_muscles","scalenus anterior"],
+ scalenus_medius:["M. scalenus medius","","neck_muscles","scalenus medius"],
+ scalenus_posterior:["M. scalenus posterior","","neck_muscles","scalenus posterior"],
+ sternocleidomastoideus:["M. sternocleidomastoideus","","neck_muscles","sternocleidomastoideus"],
+ sternohyoideus:["M. sternohyoideus","","neck_muscles","sternohyoideus"],
+ sternothyroideus:["M. sternothyroideus","","neck_muscles","sternothyroideus"],
+ stylohyoideus:["M. stylohyoideus","","neck_muscles","stylohyoideus"],
+ thyrohyoideus:["M. thyrohyoideus","","neck_muscles","thyrohyoideus"],
+ intertransversarii_anteriores_cervicis:["Intertransversarii anteriores cervicis","","neck_muscles","intertransversarii anteriores cervicis"],
+ interspinales_cervicis:["Interspinales cervicis","","neck_muscles","interspinales cervicis"],
+ intertransversarii_posteriores_cervicis:["Intertransversarii posteriores cervicis","","neck_muscles","intertransversarii posteriores cervicis"],
+ triceps_brachii:["M. triceps brachii","Dreiköpfiger Oberarmmuskel","upper_arm_muscles","triceps brachii"],
+ anconeus:["M. anconeus","Ellenbogenmuskel","upper_arm_muscles","anconeus"],
+ brachialis:["M. brachialis","Oberarmmuskel","upper_arm_muscles","brachialis"],
+ coracobrachialis:["M. coracobrachialis","Rabenschnabel-Oberarm-Muskel","upper_arm_muscles","coracobrachialis"],
+ biceps_brachii:["M. biceps brachii","Zweiköpfiger Oberarmmuskel","upper_arm_muscles","biceps brachii"],
+ rest_back_muscles:["Teilfläche ohne Einzelzuordnung","","back_muscles","anatomical entity"],
+ rotatores_cervicis:["Rotatores cervicis","","back_muscles","rotatores cervicis"],
+ iliocostalis_cervicis:["M. iliocostalis cervicis","","back_muscles","iliocostalis cervicis"],
+ iliocostalis_lumborum:["M. iliocostalis lumborum","","back_muscles","iliocostalis lumborum"],
+ iliocostalis_thoracis:["M. iliocostalis thoracis","","back_muscles","iliocostalis thoracis"],
+ interspinalis_thoracis:["M. interspinalis thoracis","","back_muscles","interspinalis thoracis"],
+ longissimus_capitis:["M. longissimus capitis","","back_muscles","longissimus capitis"],
+ longissimus_cervicis:["M. longissimus cervicis","","back_muscles","longissimus cervicis"],
+ longissimus_thoracis:["M. longissimus thoracis","","back_muscles","longissimus thoracis"],
+ rotatores_lumborum:["Rotatores lumborum","","back_muscles","rotatores lumborum"],
+ semispinalis_capitis:["M. semispinalis capitis","","back_muscles","semispinalis capitis"],
+ semispinalis_cervicis:["M. semispinalis cervicis","","back_muscles","semispinalis cervicis"],
+ semispinalis_thoracis:["M. semispinalis thoracis","","back_muscles","semispinalis thoracis"],
+ spinalis_thoracis:["M. spinalis thoracis","","back_muscles","spinalis thoracis"],
+ splenius_capitis:["M. splenius capitis","","back_muscles","splenius capitis"],
+ splenius_cervicis:["M. splenius cervicis","","back_muscles","splenius cervicis"],
+ levatores_costarum_breves:["Levatores costarum breves","","back_muscles","levatores costarum breves"],
+ levatores_costarum_longi:["Levatores costarum longi","","back_muscles","levatores costarum longi"],
+ intertransversarius_lateralis_lumborum:["M. intertransversarius lateralis lumborum","","back_muscles","intertransversarius lateralis lumborum"],
+ intertransversarius_medialis_lumborum:["M. intertransversarius medialis lumborum","","back_muscles","intertransversarius medialis lumborum"],
+ interspinales_lumborum:["Interspinales lumborum","","back_muscles","interspinales lumborum"],
+ spinalis:["M. spinalis","","back_muscles","spinalis"],
+ rotatores_thoracis:["Rotatores thoracis","","back_muscles","rotatores thoracis"],
+ adductor_brevis:["M. adductor brevis","Kurzer Adduktor","adductors","adductor brevis"],
+ adductor_longus:["M. adductor longus","Langer Adduktor","adductors","adductor longus"],
+ adductor_magnus:["M. adductor magnus","Großer Adduktor","adductors","adductor magnus"],
+ adductor_minimus:["M. adductor minimus","","adductors","adductor minimus"],
+ gracilis:["M. gracilis","Schlankmuskel","adductors","gracilis"],
+ pectineus:["M. pectineus","Kammmuskel","adductors","pectineus"],
+ extensor_digitorum_longus:["M. extensor digitorum longus","","shin_muscles","extensor digitorum longus"],
+ extensor_hallucis_longus:["M. extensor hallucis longus","","shin_muscles","extensor hallucis longus"],
+ fibularis_brevis:["M. fibularis brevis","Kurzer Wadenbeinmuskel","shin_muscles","fibularis brevis"],
+ fibularis_longus:["M. fibularis longus","Langer Wadenbeinmuskel","shin_muscles","fibularis longus"],
+ fibularis_tertius:["M. fibularis tertius","","shin_muscles","fibularis tertius"],
+ tibialis_anterior:["M. tibialis anterior","Vorderer Schienbeinmuskel","shin_muscles","tibialis anterior"],
+ obliquus_externus_abdominis:["M. obliquus externus abdominis","Äußerer schräger Bauchmuskel","abdominal_muscles","obliquus externus abdominis"],
+ linea_alba:["Linea alba","Weiße Linie","abdominal_muscles","linea alba"],
+ infraspinatus:["M. infraspinatus","Untergrätenmuskel","rotator_cuff","infraspinatus"],
+ subscapularis:["M. subscapularis","Unterschulterblattmuskel","rotator_cuff","subscapularis"],
+ supraspinatus:["M. supraspinatus","Obergrätenmuskel","rotator_cuff","supraspinatus"],
+ teres_minor:["M. teres minor","Kleiner Rundmuskel","rotator_cuff","teres minor"],
+ levator_scapulae:["M. levator scapulae","Schulterblattheber","shoulder_muscles","levator scapulae"],
+ pectoralis_minor:["M. pectoralis minor","Kleiner Brustmuskel","shoulder_muscles","pectoralis minor"],
+ rhomboideus_major:["M. rhomboideus major","Großer Rautenmuskel","shoulder_muscles","rhomboideus major"],
+ rhomboideus_minor:["M. rhomboideus minor","Kleiner Rautenmuskel","shoulder_muscles","rhomboideus minor"],
+ serratus_anterior:["M. serratus anterior","Vorderer Sägemuskel","shoulder_muscles","serratus anterior"],
+ serratus_posterior_inferior:["M. serratus posterior inferior","","shoulder_muscles","serratus posterior inferior"],
+ serratus_posterior_superior:["M. serratus posterior superior","","shoulder_muscles","serratus posterior superior"],
+ subclavius:["M. subclavius","Unterschlüsselbeinmuskel","shoulder_muscles","subclavius"],
+ teres_major:["M. teres major","Großer Rundmuskel","shoulder_muscles","teres major"],
+ semimembranosus:["M. semimembranosus","Halbmembranmuskel","hamstrings","semimembranosus"],
+ semitendinosus:["M. semitendinosus","Halbsehnenmuskel","hamstrings","semitendinosus"],
+ biceps_femoris:["M. biceps femoris","Zweiköpfiger Oberschenkelmuskel","hamstrings","biceps femoris"],
+ rest_neck_muscles:["Teilfläche ohne Einzelzuordnung","","neck_muscles","anatomical entity"]
+};
+const cuffColors={infraspinatus:0xbc5b62,teres_minor:0xa86f89,supraspinatus:0xcd897f,subscapularis:0xab626e};
+for(const [key,[latin,german,group,sourceName]] of Object.entries(individualMuscles)){
+ const base=anatomy[group];
+ anatomy[key]=[latin,german||base[1],cuffColors[key]??base[2]];
+ const matches=entry=>entry[0].toLowerCase()===sourceName.toLowerCase();
+ const row=attachments[group]?.find(matches)||Object.values(attachments).flat().find(matches);
+ if(row)attachments[key]=[['',...row.slice(1)]];
+}
+const groupMembers={};
+for(const group of ["chest_muscles_l","chest_muscles_r","foot_muscles_l","hand_muscles_l","foot_muscles_r","hand_muscles_r","pelvic_floor","intercostals_r","intercostals_l","forearm_muscles_l","forearm_muscles_r","neck_muscles_l","upper_arm_muscles_l","upper_arm_muscles_r","back_muscles_r","back_muscles_l","adductors_l","shin_muscles_l","abdominal_muscles","rotator_cuff_l","shoulder_muscles_l","hamstrings_l","hamstrings_r","adductors_r","neck_muscles_r","shin_muscles_r","rotator_cuff_r","shoulder_muscles_r"]){
+ const side=group.match(/_[lr]$/)?.[0]||'';
+ groupMembers[group]=Array.from(new Set(surfaceRuns[group][0].map(key=>key+side)));
+}
+const parentGroup=new Map();
+for(const [group,members] of Object.entries(groupMembers))for(const member of members)parentGroup.set(member,group);
+let attachmentHighlights=new Set(),attachmentColor=0;
+function showAttachments(name){
+ attachmentHighlights.clear();
+ const panel=el('attachmentPanel');panel.replaceChildren();
+ const key=structureKey(name),rows=attachments[key];
+ if(!rows)return;
+ const heading=document.createElement('strong');
+ heading.textContent=anatomy[key][0]+' · '+anatomy[key][1]+(name.endsWith('_l')?' · links':name.endsWith('_r')?' · rechts':'');
+ panel.append(heading);
+ const fields=document.createElement('div');
+ const render=row=>{
+  attachmentHighlights.clear();fields.replaceChildren();
+  const [,origin,insertion,tendon,from,to]=row;
+  const dl=document.createElement('dl'),actions=document.createElement('div');
+  actions.className='attachmentActions';
+  for(const [label,value] of [['Ursprung',origin],['Ansatz',insertion],['Sehnenverlauf',tendon]]){
+   const dt=document.createElement('dt'),dd=document.createElement('dd');
+   dt.textContent=label;dd.textContent=value;dl.append(dt,dd);
+  }
+  for(const [label,keys,color] of [['Ursprungsstrukturen',from,0x2aaeac],['Ansatzstrukturen',to,0xf1ad42]]){
+   const suffix=name.match(/_[lr]$/)?.[0];
+   const related=parts.filter(p=>keys.split(' ').includes(structureKey(p.name))&&(!suffix||!p.name.match(/_[lr]$/)||p.name.endsWith(suffix)));
+   if(!related.length)continue;
+   const button=document.createElement('button');button.textContent=label;button.setAttribute('aria-pressed','false');
+   button.onclick=()=>{
+    const enable=button.getAttribute('aria-pressed')!=='true';
+    for(const b of actions.children)b.setAttribute('aria-pressed','false');
+    attachmentHighlights=new Set(enable?related.map(p=>p.name):[]);
+    attachmentColor=color;button.setAttribute('aria-pressed',String(enable));
+    if(enable&&related.some(p=>p.layer==='skeleton'))el('bones').checked=true;
+    appearance(false);
+   };
+   actions.append(button);
+  }
+  fields.append(dl,actions);
+  if(actions.children.length){
+   const note=document.createElement('small');note.textContent='Die Markierung zeigt beteiligte Modellstrukturen als Ganzes. Die Befestigungsstelle steht im Text.';fields.append(note);
+  }
+ };
+ if(rows[0][0]){
+  const label=document.createElement('label'),select=document.createElement('select');
+  label.textContent='Einzelmuskel zur Gruppenfläche ';
+  for(const [i,row] of rows.entries())select.add(new Option(row[0],i));
+  label.append(select);panel.append(label);
+  select.onchange=()=>{render(rows[select.selectedIndex]);appearance(false)};
+ }
+ render(rows[0]);panel.append(fields);
+ const source=document.createElement('a');source.href='https://anatomy.ttuhscep.edu/anatomytables/muscles.html';source.target='_blank';source.rel='noopener';source.textContent='Anatomische Referenztabellen';panel.append(source);
+}
+function selectionCard(label,name){
+ const [latin,german]=anatomy[structureKey(name)]||[name,''];
+ const side=name.endsWith('_l')?'links':name.endsWith('_r')?'rechts':'';
+ const card=document.createElement('section'),title=document.createElement('b'),detail=document.createElement('small');
+ if(label==='Skelett')card.className='bone';
+ title.textContent=latin;detail.textContent=[label,german,side].filter(Boolean).join(' · ');
+ card.append(title,detail);return card;
+}
+const focus=el('muscleFocus');
+const focusSets={
+ tiefe_huefte:['Tiefe Hüftaußenrotatoren',['piriformis','gemellus_superior','obturator_internus','gemellus_inferior','quadratus_femoris','obturator_externus']],
+ gesaess:['Drei Glutealmuskeln',['gluteus_maximus','gluteus_medius','gluteus_minimus']],
+ flexors:['Hüftbeuger',['iliacus','psoas_major']],
+ wade:['Wade mit Achillessehne',['gastro_medial','gastro_lateral','soleus','achilles']],
+ quadrizeps:['Quadrizeps',['rectus_femoris','vastus_lateralis','vastus_medialis','vastus_intermedius']]
+};
+for(const group of Object.keys(groupMembers)){
+ const side=group.endsWith('_l')?' · links':group.endsWith('_r')?' · rechts':'';
+ focus.add(new Option(anatomy[structureKey(group)][1]+side,group));
+}
+for(const [id,[label,members]] of Object.entries(focusSets)){
+ const group=document.createElement('optgroup');group.label=label;
+ for(const side of ['l','r']){
+  if(members.every(key=>parts.some(p=>p.name===key+'_'+side)))
+   group.append(new Option(label+' · '+(side==='l'?'links':'rechts'),id+'_'+side));
+ }
+ focus.append(group);
+}
+const muscleList=parts.filter(p=>p.layer==='muscles').map(p=>{
+ const entry=anatomy[structureKey(p.name)];
+ const side=p.name.endsWith('_l')?' · links':p.name.endsWith('_r')?' · rechts':'';
+ return new Option((entry?entry[0]+' – '+entry[1]:p.name)+side,p.name);
+});
+for(const option of muscleList.sort((a,b)=>a.text.localeCompare(b.text,'de')))focus.add(option);
+const requestedFocus=new URLSearchParams(location.search).get('fokus');
+const initialFocus={tiefe_huefte:'tiefe_huefte_l',gesaess:'gesaess_l',hueftbeuger:'flexors_l',wade:'wade_l',quadrizeps:'quadrizeps_l'}[requestedFocus]||requestedFocus;
+if(initialFocus&&Array.from(focus.options).some(option=>option.value===initialFocus)){
+ focus.value=initialFocus;
+ if(requestedFocus==='wade'||initialFocus.startsWith('soleus_'))el('exercise').value='calf';
+ el('joints').checked=false;
+}
+// Separately modelled connective tissue stays with its muscle in isolated views.
+const companionSurface={
+ soleus:'achilles',gastro_medial:'achilles',gastro_lateral:'achilles',
+ tensor_fasciae_latae:'iliotibial_tract',gluteus_maximus:'iliotibial_tract'
+};
+function inFocus(name){
+ if(!focus.value||attachmentHighlights.has(name))return true;
+ if(groupMembers[focus.value])return groupMembers[focus.value].includes(name);
+ const members=focusSets[structureKey(focus.value)]?.[1];
+ if(members)return name.slice(-2)===focus.value.slice(-2)&&members.includes(structureKey(name));
+ const side=focus.value.match(/_[lr]$/)?.[0];
+ const companion=companionSurface[structureKey(focus.value)];
+ return name===focus.value||Boolean(side&&companion&&name===companion+side);
+}
+focus.onchange=()=>{
+ if(focus.value)el('muscles').checked=true;
+ appearance();frameMuscle();
+};
+const selectedParts=new Set();
+// Render one pixel with the same skinning and depth test as the displayed pose.
+const pickTarget=new THREE.WebGLRenderTarget(1,1),pickCamera=new THREE.PerspectiveCamera();
+const pixel=new Uint8Array(4),canvas=el('view');
+for(const [index,p] of parts.entries()){
+ p.surface=p.mesh.material;
+ p.pickMaterial=new THREE.MeshBasicMaterial({color:index+1,side:THREE.DoubleSide,toneMapped:false});
+}
+function identify(event){
+ const rect=canvas.getBoundingClientRect(),w=canvas.width,h=canvas.height;
+ const x=Math.floor((event.clientX-rect.left)*w/rect.width),y=Math.floor((event.clientY-rect.top)*h/rect.height);
+ if(x<0||x>=w||y<0||y>=h)return;
+ pickCamera.copy(camera);pickCamera.layers.set(0);pickCamera.setViewOffset(w,h,x,y,1,1);
+ selectedParts.clear();
+ let chosenMuscle=null;
+ const results=[],originalTarget=renderer.getRenderTarget(),background=renderer.getClearColor(new THREE.Color());
+ try{
+  renderer.setRenderTarget(pickTarget);renderer.setClearColor(0);
+  for(const marker of markers)marker.visible=false;
+  for(const [layer,toggle,label] of [['muscles','muscles','Muskel'],['skeleton','bones','Skelett']]){
+   if(!el(toggle).checked)continue;
+   for(const p of parts){p.mesh.visible=p.layer===layer&&(layer!=='muscles'||inFocus(p.name));p.mesh.material=p.pickMaterial}
+   renderer.render(scene,pickCamera);
+   renderer.readRenderTargetPixels(pickTarget,0,0,1,1,pixel);
+   const hit=parts[(pixel[0]*65536+pixel[1]*256+pixel[2])-1];
+   if(hit){if(layer==='muscles')chosenMuscle=hit.name;selectedParts.add(hit.name);results.push(selectionCard(hit.name.startsWith('achilles_')?'Sehne':hit.name.startsWith('iliotibial_tract_')?'Faszie':label,hit.name))}
+  }
+ }finally{
+  for(const p of parts){p.mesh.material=p.surface;p.mesh.visible=el(p.layer==='muscles'?'muscles':'bones').checked}
+  for(const m of markers)m.visible=el('joints').checked;
+  renderer.setRenderTarget(originalTarget);renderer.setClearColor(background,0);
+ }
+ showAttachments(chosenMuscle||(el('muscles').checked?focus.value:''));
+ appearance(false);
+ el('selection').replaceChildren(...(results.length?results:['Keine Struktur an dieser Stelle getroffen.']));
+}
+let tap=null;
+canvas.addEventListener('pointerdown',e=>{
+ tap=e.isPrimary&&e.button===0?{id:e.pointerId,x:e.clientX,y:e.clientY}:null;
+});
+canvas.addEventListener('pointermove',e=>{
+ if(tap&&e.pointerId===tap.id&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>6)tap=null;
+});
+canvas.addEventListener('pointercancel',()=>{tap=null});
+canvas.addEventListener('pointerup',e=>{
+ if(tap&&tap.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=6)identify(e);
+ tap=null;
+});
+
+function appearance(clearSelection=true){
+ if(clearSelection){selectedParts.clear();el('selection').textContent='';showAttachments(el('muscles').checked?focus.value:'')}
+ const [,label,active]=exercises[el('exercise').value];el('groups').textContent=focus.value&&el('muscles').checked?'Muskelfokus: '+focus.selectedOptions[0].text:'Hervorgehoben: '+label;
+ for(const {mesh,layer,name} of parts){
+  const muscle=layer==='muscles',focused=Boolean(focus.value)&&el('muscles').checked;
+  const overlay=muscle&&!focused&&el('bones').checked;
+  mesh.visible=el(muscle?'muscles':'bones').checked&&(!muscle||inFocus(name));
+  const mat=mesh.material,selected=selectedParts.has(name);
+  const group=parentGroup.get(name),working=active.test(name)||(group&&active.test(group)&&!(/upper_arm_muscles/.test(group)&&!/^biceps_brachii|^brachialis/.test(name)));
+  const baseColor=anatomy[structureKey(name)]?.[2]??(muscle?0xba9094:0xeadcc4);
+  mat.color.setHex(baseColor);
+  if(muscle&&working)mat.color.lerp(new THREE.Color(0x92182b),.82);
+  if(focused){
+   if(muscle)mat.color.setHex(groupMembers[focus.value]||focusSets[structureKey(focus.value)]||name.startsWith('achilles_')||name.startsWith('iliotibial_tract_')?baseColor:0xa53c49);
+   else mat.color.lerp(new THREE.Color(0xe4d9c9),.80);
+  }
+  if(selected)mat.color.setHex(muscle?0xe48149:0xffce55);
+  if(attachmentHighlights.has(name))mat.color.setHex(attachmentColor);
+  mat.transparent=overlay;mat.opacity=overlay?(selected?.71:working?.83:.42):1;mat.depthWrite=!overlay;mat.needsUpdate=true;
+ }
+ for(const m of markers)m.visible=el('joints').checked;
+}
+let phase=0,playing=false,time=0;
+const dynamics=new DynamicMotionController();
+el('liveIK').onchange=()=>{if(el('liveIK').checked)el('dynamicMotion').checked=true;else pose(phase)};
+el('dynamicMotion').onchange=()=>{if(!el('dynamicMotion').checked){el('liveIK').checked=false;pose(phase)}else pose(phase)};
+function targetAngles(target){
+ const out={trunk:target.trunk};
+ for(const [side,a] of Object.entries(target.sides))
+  for(const key of ['foot','shin','thigh','armX','armZ','forearm'])out[side+'.'+key]=a[key];
+ return out;
+}
+function applyAngles(angles,value){
+ phase=value;
+ for(const [side,L] of Object.entries(limbs)){
+  L.foot.rotation.x=rad(angles[side+'.foot']);
+  L.shin.rotation.x=rad(angles[side+'.shin']);
+  L.thigh.rotation.x=rad(angles[side+'.thigh']);
+  L.arm.rotation.order='ZXY';
+  L.arm.rotation.x=rad(angles[side+'.armX']);
+  L.arm.rotation.z=rad(angles[side+'.armZ']);
+  L.forearm.rotation.x=rad(angles[side+'.forearm']);
+ }
+ pelvis.position.copy(mid(limbs.l.hip.getWorldPosition(V()),limbs.r.hip.getWorldPosition(V())));
+ trunk.rotation.x=rad(angles.trunk);
+ el('phase').value=Math.round(phase*100);
+ el('percent').textContent=el('phase').value+' %';
+}
+function pose(value){
+ const target=exerciseTargets(el('exercise').value,exercises[el('exercise').value][3],value);
+ const angles=targetAngles(target);
+ applyAngles(angles,target.phase);
+ dynamics.reset(angles);
+}
+// Opt-in live hand target following. Each frame starts from the animated base
+// pose; IK corrections never accumulate and cannot affect the default animation.
+const liveIKStatus={l:null,r:null};
+function applyLiveHandIK(motionPhase){
+ scene.updateMatrixWorld(true);
+ for(const side of ['l','r']){
+  const L=limbs[side];
+  const base=L.hand.getWorldPosition(V());
+  // Small controlled world-space displacement for integration testing only.
+  const goal=base.clone().add(new THREE.Vector3(0,Math.sin(motionPhase*Math.PI)*height*.018,0));
+  const chain=[
+   {node:L.arm,axis:new THREE.Vector3(1,0,0),min:-rad(12),max:rad(12),angle:0},
+   {node:L.forearm,axis:new THREE.Vector3(1,0,0),min:-rad(12),max:rad(12),angle:0}
+  ];
+  const backup=snapshotChain(chain);
+  try{
+   const result=solveCCD({chain,endEffector:L.hand,target:goal,iterations:12,
+     tolerance:Math.max(.002,height*.0025),maxStepRadians:rad(4)});
+   if(!Number.isFinite(result.error))throw Error('IK Zielabweichung ungültig');
+   liveIKStatus[side]={error:result.error,converged:result.converged};
+  }catch(error){
+   restoreChain(chain,backup);
+   liveIKStatus[side]={error:null,converged:false,reason:error.message};
+  }
+ }
+}
+function dynamicPose(value,dt){
+ const target=exerciseTargets(el('exercise').value,exercises[el('exercise').value][3],value);
+ applyAngles(dynamics.step(targetAngles(target),dt),target.phase);
+ if(el('liveIK').checked)applyLiveHandIK(target.motionPhase);
+}
+// Contact and balance diagnostics use measured scene coordinates, not assumed joint axes.
+// Capture neutral foot-ground and pelvis references once; roots are anchored to the scene.
+pose(0);
+scene.updateMatrixWorld(true);
+const standingReference={
+ footY:Object.fromEntries(Object.entries(limbs).map(([side,L])=>[side,L.foot.getWorldPosition(V()).y])),
+ footX:Object.fromEntries(Object.entries(limbs).map(([side,L])=>[side,L.foot.getWorldPosition(V()).x])),
+ hipHeight:pelvis.getWorldPosition(V()).y
+};
+// Whole-body landmark inventory: every available pivot is measured in world space.
+// This is extensible to head/spine/scapula pivots once those exist in the rig.
+const bodyLandmarks={pelvis,trunk};
+for(const [side,L] of Object.entries(limbs))
+ for(const [segment,node] of Object.entries(L))bodyLandmarks[side+'.'+segment]=node;
+function measureLandmarks(){
+ scene.updateMatrixWorld(true);
+ return Object.fromEntries(Object.entries(bodyLandmarks).map(([id,node])=>{
+  const p=node.getWorldPosition(V()),q=node.getWorldQuaternion(new THREE.Quaternion());
+  return [id,{position:p.toArray(),quaternion:q.toArray()}];
+ }));
+}
+const neutralLandmarks=measureLandmarks();
+function assessWholeBody(){
+ const landmarks=measureLandmarks(),displacements={},issues=[];
+ for(const [id,current] of Object.entries(landmarks)){
+  const neutral=neutralLandmarks[id];
+  const distance=V().fromArray(current.position).distanceTo(V().fromArray(neutral.position));
+  displacements[id]={distance,position:current.position,orientation:current.quaternion};
+  if(!Number.isFinite(distance))issues.push({joint:id,code:'non_finite_landmark'});
+ }
+ const left=landmarks['l.hand']?.position,right=landmarks['r.hand']?.position;
+ const handSeparation=left&&right?V().fromArray(left).distanceTo(V().fromArray(right)):null;
+ return {reference:'neutral-standing-pivots',landmarkCount:Object.keys(landmarks).length,
+  landmarks:displacements,handSeparation,issues,
+  limitations:'Pivot-Positionen und Orientierungen; keine Fingerknochen, Schulterblatt-/Wirbelsäulen-Segmentierung, Kontakt-IK oder Kollisionslösung.'};
+}
+function assessPosture(){
+ scene.updateMatrixWorld(true);
+ const footPositions=Object.fromEntries(Object.entries(limbs).map(([side,L])=>[side,L.foot.getWorldPosition(V()).toArray()]));
+ const hip=pelvis.getWorldPosition(V()).toArray();
+ const span=Math.abs(standingReference.footX.l-standingReference.footX.r);
+ const halfWidth=Math.max(.02,span*.7);
+ const footCenterX=(footPositions.l[0]+footPositions.r[0])/2;
+ const lateralOffset=hip[0]-footCenterX;
+ return {reference:'standing-foot-roots',units:'model units',
+   feet:{l:{position:footPositions.l,verticalDrift:footPositions.l[1]-standingReference.footY.l},
+         r:{position:footPositions.r,verticalDrift:footPositions.r[1]-standingReference.footY.r}},
+   pelvis:{position:hip,heightChange:hip[1]-standingReference.hipHeight},
+   lateral:{pelvisOffset:lateralOffset,estimatedSupportHalfWidth:halfWidth,
+     withinApproximateSupport:Math.abs(lateralOffset)<=halfWidth},
+   limitations:'Fußwurzel-Pivots und Beckenmittelpunkt; keine Bodenkollision, kein Körperschwerpunkt und keine dynamische Gleichgewichtsberechnung.'};
+}
+function captureRigPose(){
+ scene.updateMatrixWorld(true);
+ const joints=[];
+ for(const [side,L] of Object.entries(limbs)){
+  for(const name of ['hip','thigh','shin','foot','arm','forearm','hand']){
+   const node=L[name];if(!node)continue;
+   const wp=new THREE.Vector3(),wq=new THREE.Quaternion();
+   node.getWorldPosition(wp);node.getWorldQuaternion(wq);
+   joints.push({id:side+'.'+name,objectName:node.name||null,
+     localRotationRad:[node.rotation.x,node.rotation.y,node.rotation.z],
+     localQuaternion:node.quaternion.toArray(),worldPosition:wp.toArray(),
+     worldQuaternion:wq.toArray()});
+  }
+ }
+ for(const [id,node] of [['pelvis',pelvis],['trunk',trunk]]){
+  const wp=node.getWorldPosition(V()),wq=node.getWorldQuaternion(new THREE.Quaternion());
+  joints.push({id,localRotationRad:[node.rotation.x,node.rotation.y,node.rotation.z],
+   localQuaternion:node.quaternion.toArray(),worldPosition:wp.toArray(),worldQuaternion:wq.toArray()});
+ }
+ return {schemaVersion:1,exercise:el('exercise').value,phase,
+   generatedAt:new Date().toISOString(),units:{rotation:'radians',position:'model units'},
+   validated:false,note:'Kinematische Debug-Pose; kein anatomischer Gelenkwinkel und keine Muskelaktivitätsmessung.',
+   joints};
+}
+function finiteArray(a){return Array.isArray(a)&&a.every(Number.isFinite)}
+function validateRigPose(snapshot){
+ const issues=[];
+ for(const joint of snapshot.joints){
+  if(!finiteArray(joint.localRotationRad)||!finiteArray(joint.localQuaternion)||
+    (joint.worldPosition&&!finiteArray(joint.worldPosition))||
+    (joint.worldQuaternion&&!finiteArray(joint.worldQuaternion))){
+   issues.push({joint:joint.id,code:'non_finite_transform'});
+  }
+  if(joint.localQuaternion&&Math.abs(Math.hypot(...joint.localQuaternion)-1)>.001)
+   issues.push({joint:joint.id,code:'non_unit_quaternion'});
+ }
+ return issues;
+}
+// Experimental IK probe on BOTH arm chains, diagnostics only.
+// Existing exercise animation is restored exactly; this cannot affect playback.
+function probeArmIK(side){
+ const L=limbs[side];
+ const chain=[
+  {node:L.arm,axis:new THREE.Vector3(1,0,0),min:-rad(18),max:rad(18),angle:0},
+  {node:L.forearm,axis:new THREE.Vector3(1,0,0),min:-rad(18),max:rad(18),angle:0}
+ ];
+ const saved=snapshotChain(chain);
+ scene.updateMatrixWorld(true);
+ const origin=L.hand.getWorldPosition(V());
+ const goal=origin.clone().add(new THREE.Vector3(0,Math.max(.005,height*.012),0));
+ try{
+  const result=solveCCD({chain,endEffector:L.hand,target:goal,iterations:20,tolerance:Math.max(.002,height*.002)});
+  return {side,initialDistance:origin.distanceTo(goal),target:goal.toArray(),
+    finalError:result.error,converged:result.converged,iterations:result.iterations,
+    limitHits:result.clamped,
+    note:'Diagnostischer 2-Achsen-IK-Versuch, kein anatomisch kalibrierter Schulter-/Ellenbogen-Solver.'};
+ }finally{
+  restoreChain(chain,saved);
+  scene.updateMatrixWorld(true);
+ }
+}
+// Diagnostic lower-limb probe: use the existing foot -> shin -> thigh -> hip
+// hierarchy. The hip pivot is the measured end effector; this is NOT foot-contact IK.
+function probeLegIK(side){
+ const L=limbs[side];
+ const chain=[
+  {node:L.shin,axis:new THREE.Vector3(1,0,0),min:-rad(12),max:rad(12),angle:0},
+  {node:L.thigh,axis:new THREE.Vector3(1,0,0),min:-rad(12),max:rad(12),angle:0}
+ ];
+ const saved=snapshotChain(chain);
+ scene.updateMatrixWorld(true);
+ const origin=L.hip.getWorldPosition(V());
+ const goal=origin.clone().add(new THREE.Vector3(0,0,Math.max(.005,height*.012)));
+ try{
+  const result=solveCCD({chain,endEffector:L.hip,target:goal,
+    iterations:20,tolerance:Math.max(.002,height*.002)});
+  return {side,initialDistance:origin.distanceTo(goal),target:goal.toArray(),
+    finalError:result.error,converged:result.converged,iterations:result.iterations,
+    limitHits:result.clamped,
+    note:'Technischer Hüft-Pivot-Zieltest über Beinsegmente; kein Fußkontakt-, Knieachsen- oder Gleichgewichts-Solver.'};
+ }finally{
+  restoreChain(chain,saved);
+  scene.updateMatrixWorld(true);
+ }
+}
+function captureAllExercises(){
+ const previous={exercise:el('exercise').value,phase,playing,time};
+ pause();
+ const samples=[0,.25,.5,.75,1],records=[],issues=[];
+ try{
+  for(const [id,[label]] of Object.entries(exercises)){
+   el('exercise').value=id;
+   for(const sample of samples){
+    pose(sample);
+    const snapshot=captureRigPose();
+    const posture=assessPosture();
+    const wholeBody=assessWholeBody();
+    const ikProbes={arms:{l:probeArmIK('l'),r:probeArmIK('r')},
+      legs:{l:probeLegIK('l'),r:probeLegIK('r')}};
+    const afterIK=captureRigPose();
+    const restoreDrift=snapshot.joints.reduce((max,j,i)=>{
+      const restored=afterIK.joints[i];
+      if(!restored||restored.id!==j.id)return Infinity;
+      return Math.max(max,...j.localQuaternion.map((v,k)=>Math.abs(v-restored.localQuaternion[k])));
+    },0);
+    const targets=exerciseTargets(id,exercises[id][3],sample);
+    const problems=validateRigPose(snapshot);
+    if(restoreDrift>1e-6)problems.push({joint:'whole-body',code:'ik_restore_drift',drift:restoreDrift});
+    problems.push(...wholeBody.issues);
+    for(const d of targets.diagnostics)problems.push({joint:d.side+'.'+d.segment,code:d.code,requestedDegrees:d.requested});
+    records.push({exercise:id,label,phase:sample,targets,posture,wholeBody,ikProbes,restoreDrift,joints:snapshot.joints});
+    for(const [side,foot] of Object.entries(posture.feet))if(Math.abs(foot.verticalDrift)>1e-4)
+      problems.push({joint:side+'.foot',code:'foot_root_vertical_drift',drift:foot.verticalDrift});
+    if(!posture.lateral.withinApproximateSupport)
+      problems.push({joint:'pelvis',code:'lateral_support_estimate',offset:posture.lateral.pelvisOffset});
+    for(const problem of problems)issues.push({exercise:id,phase:sample,...problem});
+   }
+  }
+ }finally{
+  el('exercise').value=previous.exercise;
+  pose(previous.phase);
+  time=previous.time;
+  playing=previous.playing;
+  el('play').textContent=playing?'Pause':'Abspielen';
+ }
+ return {schemaVersion:1,generatedAt:new Date().toISOString(),
+   validated:false,exerciseCount:Object.keys(exercises).length,samplesPerExercise:samples.length,
+   note:'Technische Ganzkörper- und IK-Diagnose; IK-Teststellungen werden zurückgesetzt. Keine anatomische Kalibrierung, Kollisions-, Kontakt- oder Muskelkraftvalidierung.',
+   issues,records};
+}
+function downloadDiagnostic(data,filename){
+ const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+ const link=document.createElement('a');link.href=url;link.download=filename;link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+el('exportAllRigPoses').disabled=false;
+el('exportAllRigPoses').onclick=()=>{
+ try{
+  const result=captureAllExercises();
+  downloadDiagnostic(result,'anatomie-motion-alle-uebungen-gelenkdiagnose.json');
+  el('rigPoseStatus').textContent=result.exerciseCount+' Übungen × '+result.samplesPerExercise+
+   ' Positionen = '+result.records.length+' Testposen · '+result.issues.length+
+   ' technische Auffälligkeiten. Anatomische Prüfung weiterhin erforderlich.';
+ }catch(error){el('rigPoseStatus').textContent='Gesamtdiagnose fehlgeschlagen: '+error.message}
+};
+el('exportRigPose').disabled=false;
+el('exportRigPose').onclick=()=>{
+ try{
+  const snapshot=captureRigPose(),url=URL.createObjectURL(new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'}));
+  const link=document.createElement('a');link.href=url;link.download='anatomie-motion-gelenkpose.json';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+  el('rigPoseStatus').textContent=snapshot.joints.length+' Gelenk-/Segmenttransformationen exportiert · Phase '+Math.round(phase*100)+' %.';
+ }catch(error){el('rigPoseStatus').textContent='Export fehlgeschlagen: '+error.message}
+};
+function pause(){playing=false;el('play').textContent='Abspielen'}
+el('exercise').onchange=()=>{pause();pose(0);appearance()};
+for(const k of ['bones','joints','muscles'])el(k).onchange=appearance;
+el('phase').oninput=()=>{pause();pose(Number(el('phase').value)/100)};
+el('play').onclick=()=>{if(playing)return pause();time=Math.acos(1-2*phase);playing=true;el('play').textContent='Pause'};
+const bounds=new THREE.Box3();
+for(const {mesh} of parts)bounds.expandByObject(mesh);
+const target=bounds.getCenter(V()),height=bounds.getSize(V()).y;
+// A soft contact shadow grounds the figure and stays outside anatomical picking.
+const shadowCanvas=document.createElement('canvas');
+shadowCanvas.width=shadowCanvas.height=128;
+const ctx=shadowCanvas.getContext('2d'),gradient=ctx.createRadialGradient(64,64,0,64,64,64);
+gradient.addColorStop(0,'rgba(2,12,21,.68)');gradient.addColorStop(.45,'rgba(2,12,21,.38)');gradient.addColorStop(1,'rgba(2,12,21,0)');
+ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128);
+const shadow=new THREE.Mesh(new THREE.PlaneGeometry(height*.62,height*.39),
+ new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(shadowCanvas),transparent:true,depthWrite:false}));
+shadow.rotation.x=-Math.PI/2;shadow.position.set(target.x,bounds.min.y-.006,target.z);
+shadow.layers.set(1);shadow.renderOrder=-1;scene.add(shadow);camera.layers.enable(1);
+orbit.target.copy(target);orbit.enablePan=false;
+function cameraAt(x,z){const distance=camera.position.distanceTo(orbit.target)||height*1.78;camera.position.copy(orbit.target).add(new THREE.Vector3(x,.095,z).normalize().multiplyScalar(distance));orbit.update()}
+el('side').onclick=()=>cameraAt(1,0);el('front').onclick=()=>cameraAt(0,1);
+new ResizeObserver(()=>{const c=el('view');renderer.setSize(c.clientWidth,c.clientHeight,false);camera.aspect=c.clientWidth/c.clientHeight;
+ // Leave room for both arms in portrait when the user selects lateral raises.
+ camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(rad(35)/2)*Math.max(1,.91/camera.aspect)));
+ camera.updateProjectionMatrix()}).observe(el('view'));
+function frameMuscle(){
+ const direction=camera.position.clone().sub(orbit.target).normalize();
+ let distance=height*1.78;
+ orbit.target.copy(target);
+ if(focus.value){
+  const box=new THREE.Box3(),point=V();
+  scene.updateMatrixWorld(true);
+  for(const {mesh,name,layer} of parts){
+   if(layer!=='muscles'||!inFocus(name))continue;
+   const geometry=mesh.geometry,positions=geometry.attributes.position;
+   const indices=geometry.index;
+   for(let i=0;i<(indices?indices.count:positions.count);i++){
+    const vertex=indices?indices.getX(i):i;
+    point.fromBufferAttribute(positions,vertex);
+    if(mesh.isSkinnedMesh)mesh.boneTransform(vertex,point);
+    box.expandByPoint(point.applyMatrix4(mesh.matrixWorld));
+   }
+  }
+  if(!box.isEmpty()){
+   box.getCenter(orbit.target);
+   distance=Math.max(height*.22,box.getSize(V()).length()*2.05);
+  }
+ }
+ camera.position.copy(orbit.target).addScaledVector(direction,distance);orbit.update();
+}
+camera.position.copy(target).add(new THREE.Vector3(.65,.095,((['wade','gesaess','tiefe_huefte'].includes(requestedFocus)||focus.value.startsWith('rotator_cuff_'))||focus.value.startsWith('soleus_'))?-1:1).normalize().multiplyScalar(height*1.78));
+pose(0);frameMuscle();appearance();el('play').disabled=el('phase').disabled=false;el('status').textContent='Für den Namen eine Struktur antippen oder anklicken · Drehen durch Ziehen · Zoomen mit zwei Fingern oder Mausrad';
+let last=0;renderer.setAnimationLoop(t=>{if(playing){time+=Math.min(.06,(t-last)/1000)*1.6;(el('dynamicMotion').checked?dynamicPose((1-Math.cos(time))/2,Math.min(.06,(t-last)/1000)):pose((1-Math.cos(time))/2))}last=t;renderer.render(scene,camera)});
+})().catch(e=>document.getElementById('status').textContent='3D-Ansicht konnte nicht geladen werden: '+e.message);
+</script></html>
