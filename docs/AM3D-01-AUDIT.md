@@ -50,3 +50,7 @@ Im Arbeitsbranch enthält `bewegungslabor.html` einen Button **Mesh-/Knocheninve
 Die neun Übungsprofile in `bewegungsanatomie.html` verwenden jetzt denselben reinen Berechnungsbaustein `src/exercise-motion-controller.js`. Er liefert pro Übung und Phase getrennte Zielrotationen für beide Körperseiten und begrenzt sie auf **vorläufige technische Schutzbereiche**. Die alternierende Armbeuge wird seitengetrennt berechnet. Ein Browser-Selbsttest liegt unter `tests/exercise-motion.html` und deckt neun Profile in je fünf Phasen ab.
 
 **Noch nicht erfüllt:** anatomisch kalibrierte Achsen, tatsächliche Gelenk-ROM, Fuß- und Handkontakte, Kollisionsprüfung, Schwerpunkt-/Gleichgewichtslösung, 53-Knochen-Rig-Skinning und automatisierte Browserausführung. Die derzeitigen Euler-Rotationen bleiben eine schematische Zwischenlösung; der separate Quaternion-Controller ist noch nicht ans echte Rig angeschlossen.
+
+## Standkontakt- und Haltungsdiagnose
+
+Der Gesamtexport aller Übungen enthält nun `posture` je Phase: Weltpositionen und vertikale Drift der linken/rechten Fuß-Pivots, Beckenhöhe sowie eine grobe seitliche Beckenprojektion relativ zur Fußstellung. Auffälligkeiten werden als `foot_root_vertical_drift` bzw. `lateral_support_estimate` markiert. Diese Diagnose basiert auf der tatsächlichen Szenenhierarchie; sie **löst noch keine inverse Kinematik**, prüft keine Kontaktflächen und berechnet **nicht** den Körperschwerpunkt. Das Modell hat derzeit keine allgemeine Geräte-/Greif-IK. Keine Behauptung anatomisch korrekter Bodenhaftung oder Gleichgewichtssimulation.
