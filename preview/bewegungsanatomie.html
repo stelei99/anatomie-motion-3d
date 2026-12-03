@@ -4,7 +4,7 @@
 body{background:linear-gradient(160deg,#0b3047,#061c2b 70%);min-height:100vh}main{padding:clamp(12px,3vw,28px)}h1{font-weight:650;letter-spacing:-.035em}.setup{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}.setup label{grid-column:1/-1;font-size:.8rem;color:#bdd1dc}.setup select{min-width:0;width:100%}button,select{min-height:42px;border-color:#41667c;border-radius:9px}fieldset{border:0;padding:0;gap:5px;margin:12px 0}legend{font-size:.8rem;color:#bdd1dc;margin-bottom:4px}fieldset label{display:inline-flex;align-items:center;gap:4px;padding:7px 8px;background:#12394e;border-radius:7px;font-size:.88rem}fieldset input{margin:0}canvas{border-radius:14px;background:radial-gradient(ellipse at 45% 34%,#365567,#1b3748 55%,#102a3c)}#selection:not(:empty){display:grid;gap:8px;padding:10px 12px;background:#103348;border-radius:10px;margin-top:6px}#selection section{padding-left:10px;border-left:3px solid #e98978}#selection section.bone{border-color:#edcc83}#selection b,#selection small{display:block}#selection b{font-weight:600}#status{font-size:.85rem;color:#bfd3de}@media(min-width:680px){.setup{grid-template-columns:auto minmax(170px,340px) auto auto;justify-content:start}.setup label{grid-column:auto}}
 .focusControl{display:flex;align-items:center;gap:8px;margin:10px 0}.focusControl select{min-width:0;max-width:100%;flex:1}@media(min-width:680px){.focusControl select{flex:0 1 420px}}#attachmentPanel:not(:empty){border-radius:10px;background:#103348;margin-top:8px;padding:12px}#attachmentPanel label{display:block;margin-top:8px;white-space:normal}#attachmentPanel select{max-width:100%}#attachmentPanel dl{margin:.65em 0;display:grid;grid-template-columns:auto 1fr;gap:.45em .8em}#attachmentPanel dt{color:#c6e4ed;font-weight:600}#attachmentPanel dd{margin:0}.attachmentActions{display:flex;flex-wrap:wrap;gap:6px}.attachmentActions button[aria-pressed=true]{outline:2px solid #ffcb05}#attachmentPanel small,#attachmentPanel a{display:block;margin-top:6px;font-size:.8rem}@media(max-width:480px){#attachmentPanel dl{display:block}#attachmentPanel dt:not(:first-child){margin-top:.45em}}</style><main><h1>Bewegungsanatomie</h1><div class="tools setup"><label for="exercise">Übung</label><select id="exercise"></select><button id="side">Seite</button><button id="front">Vorne</button></div>
 <fieldset><legend>Anatomische Ebenen</legend><label><input type="checkbox" id="muscles" checked> Muskeln</label><label><input type="checkbox" id="bones" checked> Knochen</label><label><input type="checkbox" id="joints" checked> Gelenkzentren</label></fieldset><label class="focusControl" for="muscleFocus">Muskelfokus <select id="muscleFocus"><option value="">Alle Muskeln</option></select></label>
-<div id="motionFeedback" role="status" aria-live="off" style="font-size:.9rem;color:#c9e8f4;margin:8px 0">Bewegungsstatus: bereit</div><canvas id="view" aria-label="Drehbares anatomisches Modell"></canvas><div id="selection" role="status"></div><section id="attachmentPanel" aria-label="Muskelbefestigungen"></section><p id="status" role="status">Anatomiemodell wird geladen …</p><div class="tools"><button id="play" disabled>Abspielen</button><label><input id="dynamicMotion" type="checkbox"> Dynamische Steuerung (Test)</label><label><input id="liveIK" type="checkbox"> Handziel-IK (Experiment)</label><label><input id="gripTarget" type="checkbox"> Gemeinsame Griffstange (Test)</label><label for="phase">Bewegung</label><input id="phase" disabled type="range" min="0" max="100" value="0"><output id="percent">0 %</output></div><details id="rigDiagnostics" style="margin:12px 0;padding:12px;background:#103348;border:1px solid #41667c;border-radius:10px"><summary style="cursor:pointer">Gelenkdiagnose · Entwicklungsmodus</summary><p style="font-size:.85rem;color:#c5e6f3">Exportiert die tatsächlichen lokalen Rotationen des aktuellen Modells, nicht anatomisch validierte Gelenkwinkel.</p><button id="exportRigPose" type="button" disabled>Aktuelle Gelenkpose als JSON exportieren</button> <button id="exportAllRigPoses" type="button" disabled>Alle Übungen prüfen und JSON exportieren</button><p id="rigPoseStatus" role="status" style="font-size:.85rem"></p></details><p id="groups"></p><small>Struktur antippen für Latein und Deutsch. Die Auswahl erscheint korallenrot (Muskel) oder goldgelb (Knochen). Dunkelrot markiert die hervorgehobenen Muskelgruppen. Gelbe Punkte markieren geschätzte Gelenkzentren. Faserverläufe und helle Sehnenübergänge sind schematisch dargestellt. Die Bewegungen sind kinematische Annäherungen. <a href="../index.html">Zum Anatomieatlas</a></small></main>
+<div id="motionFeedback" role="status" aria-live="off" style="font-size:.9rem;color:#c9e8f4;margin:8px 0">Bewegungsstatus: bereit</div><canvas id="view" aria-label="Drehbares anatomisches Modell"></canvas><div id="selection" role="status"></div><section id="attachmentPanel" aria-label="Muskelbefestigungen"></section><p id="status" role="status">Anatomiemodell wird geladen …</p><div class="tools"><label><input id="gestureMode" type="checkbox"> Gelenke durch Ziehen steuern</label><label>Gelenk <select id="gestureJoint"><option value="l.arm">Schulter links</option><option value="r.arm">Schulter rechts</option><option value="l.forearm">Ellenbogen links</option><option value="r.forearm">Ellenbogen rechts</option><option value="l.thigh">Knie links</option><option value="r.thigh">Knie rechts</option><option value="l.shin">Sprunggelenk links</option><option value="r.shin">Sprunggelenk rechts</option><option value="trunk">Rumpf</option></select></label><button id="gestureReset">Pose zurücksetzen</button><button id="play" disabled>Abspielen</button><label><input id="dynamicMotion" type="checkbox"> Dynamische Steuerung (Test)</label><label><input id="liveIK" type="checkbox"> Handziel-IK (Experiment)</label><label for="phase">Bewegung</label><input id="phase" disabled type="range" min="0" max="100" value="0"><output id="percent">0 %</output></div><details id="rigDiagnostics" style="margin:12px 0;padding:12px;background:#103348;border:1px solid #41667c;border-radius:10px"><summary style="cursor:pointer">Gelenkdiagnose · Entwicklungsmodus</summary><p style="font-size:.85rem;color:#c5e6f3">Exportiert die tatsächlichen lokalen Rotationen des aktuellen Modells, nicht anatomisch validierte Gelenkwinkel.</p><button id="exportRigPose" type="button" disabled>Aktuelle Gelenkpose als JSON exportieren</button> <button id="exportAllRigPoses" type="button" disabled>Alle Übungen prüfen und JSON exportieren</button><p id="rigPoseStatus" role="status" style="font-size:.85rem"></p></details><p id="groups"></p><small>Struktur antippen für Latein und Deutsch. Die Auswahl erscheint korallenrot (Muskel) oder goldgelb (Knochen). Dunkelrot markiert die hervorgehobenen Muskelgruppen. Gelbe Punkte markieren geschätzte Gelenkzentren. Faserverläufe und helle Sehnenübergänge sind schematisch dargestellt. Die Bewegungen sind kinematische Annäherungen. <a href="../index.html">Zum Anatomieatlas</a></small></main>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -853,7 +853,7 @@ canvas.addEventListener('pointermove',e=>{
 });
 canvas.addEventListener('pointercancel',()=>{tap=null});
 canvas.addEventListener('pointerup',e=>{
- if(tap&&tap.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=6)identify(e);
+ if(!el('gestureMode').checked&&tap&&tap.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=6)identify(e);
  tap=null;
 });
 
@@ -879,6 +879,74 @@ function appearance(clearSelection=true){
  }
  for(const m of markers)m.visible=el('joints').checked;
 }
+// Direct gesture manipulation uses existing rig pivots and conservative
+// technical limits. It is not a validated clinical range-of-motion model.
+const gestureLimits={arm:[-100,110],forearm:[-145,10],thigh:[-125,125],shin:[-80,80],trunk:[-65,65]};
+const gesturePointers=new Map();
+let gestureDrag=null;
+function gestureNode(){
+ const key=el('gestureJoint').value;
+ if(key==='trunk')return {node:trunk,type:'trunk'};
+ const [side,type]=key.split('.');
+ return {node:limbs[side][type],type};
+}
+function stopGesturePlayback(){playing=false;el('play').textContent='Abspielen'}
+function setGestureMode(enabled){
+ stopGesturePlayback();
+ orbit.enabled=!enabled;
+ gesturePointers.clear();gestureDrag=null;
+ el('play').disabled=enabled;
+ el('phase').disabled=enabled;
+ el('dynamicMotion').checked=false;el('liveIK').checked=false;
+ el('gripTarget').checked=false;gripOffsets=null;gripBar.visible=false;
+ for(const marker of Object.values(gripDots))marker.visible=false;
+ el('motionFeedback').textContent=enabled
+  ?'Gestenmodus: am gewählten Gelenk ziehen · Zwei Finger: Ansicht drehen'
+  :'Bewegungsstatus: bereit';
+}
+el('gestureMode').onchange=()=>setGestureMode(el('gestureMode').checked);
+el('gestureReset').onclick=()=>{stopGesturePlayback();pose(0);el('motionFeedback').textContent='Ausgangspose wiederhergestellt'};
+canvas.addEventListener('pointerdown',e=>{
+ if(!el('gestureMode').checked)return;
+ gesturePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(gesturePointers.size===1){
+  const {node,type}=gestureNode();
+  gestureDrag={id:e.pointerId,node,type,startY:e.clientY,startX:e.clientX,
+   startAngle:THREE.MathUtils.radToDeg(node.rotation.x)};
+ }else gestureDrag=null;
+ canvas.setPointerCapture(e.pointerId);
+ e.preventDefault();
+});
+canvas.addEventListener('pointermove',e=>{
+ if(!el('gestureMode').checked||!gesturePointers.has(e.pointerId))return;
+ const prev=gesturePointers.get(e.pointerId);
+ gesturePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(gesturePointers.size>=2){
+  // Two-finger horizontal/vertical translation rotates the camera view.
+  const dx=e.clientX-prev.x,dy=e.clientY-prev.y;
+  const offset=camera.position.clone().sub(orbit.target);
+  offset.applyAxisAngle(new THREE.Vector3(0,1,0),-dx*.006);
+  const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);
+  offset.applyAxisAngle(right,-dy*.004);
+  camera.position.copy(orbit.target).add(offset);
+  camera.lookAt(orbit.target);
+ }else if(gestureDrag&&gestureDrag.id===e.pointerId){
+  const {node,type,startAngle,startY}=gestureDrag;
+  const [min,max]=gestureLimits[type];
+  node.rotation.x=rad(THREE.MathUtils.clamp(startAngle+(startY-e.clientY)*.45,min,max));
+  scene.updateMatrixWorld(true);
+  el('motionFeedback').textContent=el('gestureJoint').selectedOptions[0].text+
+   ': '+Math.round(THREE.MathUtils.radToDeg(node.rotation.x))+'° (technische Grenze, nicht klinisch validiert)';
+ }
+ e.preventDefault();
+});
+function endGesturePointer(e){
+ if(!el('gestureMode').checked)return;
+ gesturePointers.delete(e.pointerId);gestureDrag=null;
+ if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
+}
+canvas.addEventListener('pointerup',endGesturePointer);
+canvas.addEventListener('pointercancel',endGesturePointer);
 let phase=0,playing=false,time=0;
 const dynamics=new DynamicMotionController();
 el('liveIK').onchange=()=>{if(el('liveIK').checked)el('dynamicMotion').checked=true;else pose(phase)};
@@ -933,7 +1001,7 @@ const liveIKStatus={l:null,r:null};
 let feedbackElapsed=0;
 function updateMotionFeedback(dt){
  feedbackElapsed+=Math.max(0,dt||0);
- if(feedbackElapsed<.2)return;
+ if(feedbackElapsed<.2||el('gestureMode').checked)return;
  feedbackElapsed=0;
  scene.updateMatrixWorld(true);
  const footDrift=Object.entries(limbs).map(([side,L])=>
