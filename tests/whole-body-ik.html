@@ -1,0 +1,16 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><title>Ganzkörper-IK Test</title><style>body{font:16px system-ui;background:#052640;color:white;padding:2rem}pre{white-space:pre-wrap}</style><h1>IK-Selbsttest</h1><pre id="result">Lädt…</pre><script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.module.js';
+import {solveCCD,snapshotChain,restoreChain} from '../src/whole-body-ik.js';
+const scene=new THREE.Scene(),shoulder=new THREE.Group(),elbow=new THREE.Group(),hand=new THREE.Group();
+scene.add(shoulder);shoulder.add(elbow);elbow.position.set(1,0,0);elbow.add(hand);hand.position.set(1,0,0);
+const chain=[{node:shoulder,axis:new THREE.Vector3(0,0,1),min:-Math.PI/2,max:Math.PI/2,angle:0},{node:elbow,axis:new THREE.Vector3(0,0,1),min:0,max:Math.PI,angle:0}];
+const before=snapshotChain(chain);
+const target=new THREE.Vector3(1,1,0);
+const result=solveCCD({chain,endEffector:hand,target,iterations:120,tolerance:0.01});
+const failures=[];
+if(!Number.isFinite(result.error)||result.error>0.04)failures.push('Target not reached: '+result.error);
+if(chain.some(j=>j.angle<j.min-1e-8||j.angle>j.max+1e-8))failures.push('Joint limit violated');
+restoreChain(chain,before);
+if(chain.some(j=>Math.abs(j.angle)>1e-8))failures.push('Rollback failed');
+document.getElementById('result').textContent=failures.length?'FEHLER: '+failures.join('; '):'OK · IK Zielabweichung '+result.error.toFixed(5)+' · '+result.iterations+' Iterationen';
+</script></html>
