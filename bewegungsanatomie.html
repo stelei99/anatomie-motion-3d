@@ -906,6 +906,33 @@ const standingReference={
  footX:Object.fromEntries(Object.entries(limbs).map(([side,L])=>[side,L.foot.getWorldPosition(V()).x])),
  hipHeight:pelvis.getWorldPosition(V()).y
 };
+// Whole-body landmark inventory: every available pivot is measured in world space.
+// This is extensible to head/spine/scapula pivots once those exist in the rig.
+const bodyLandmarks={pelvis,trunk};
+for(const [side,L] of Object.entries(limbs))
+ for(const [segment,node] of Object.entries(L))bodyLandmarks[side+'.'+segment]=node;
+function measureLandmarks(){
+ scene.updateMatrixWorld(true);
+ return Object.fromEntries(Object.entries(bodyLandmarks).map(([id,node])=>{
+  const p=node.getWorldPosition(V()),q=node.getWorldQuaternion(new THREE.Quaternion());
+  return [id,{position:p.toArray(),quaternion:q.toArray()}];
+ }));
+}
+const neutralLandmarks=measureLandmarks();
+function assessWholeBody(){
+ const landmarks=measureLandmarks(),displacements={},issues=[];
+ for(const [id,current] of Object.entries(landmarks)){
+  const neutral=neutralLandmarks[id];
+  const distance=V().fromArray(current.position).distanceTo(V().fromArray(neutral.position));
+  displacements[id]={distance,position:current.position,orientation:current.quaternion};
+  if(!Number.isFinite(distance))issues.push({joint:id,code:'non_finite_landmark'});
+ }
+ const left=landmarks['l.hand']?.position,right=landmarks['r.hand']?.position;
+ const handSeparation=left&&right?V().fromArray(left).distanceTo(V().fromArray(right)):null;
+ return {reference:'neutral-standing-pivots',landmarkCount:Object.keys(landmarks).length,
+  landmarks:displacements,handSeparation,issues,
+  limitations:'Pivot-Positionen und Orientierungen; keine Fingerknochen, Schulterblatt-/Wirbelsäulen-Segmentierung, Kontakt-IK oder Kollisionslösung.'};
+}
 function assessPosture(){
  scene.updateMatrixWorld(true);
  const footPositions=Object.fromEntries(Object.entries(limbs).map(([side,L])=>[side,L.foot.getWorldPosition(V()).toArray()]));
@@ -926,7 +953,7 @@ function captureRigPose(){
  scene.updateMatrixWorld(true);
  const joints=[];
  for(const [side,L] of Object.entries(limbs)){
-  for(const name of ['hip','thigh','shin','foot','arm','forearm']){
+  for(const name of ['hip','thigh','shin','foot','arm','forearm','hand']){
    const node=L[name];if(!node)continue;
    const wp=new THREE.Vector3(),wq=new THREE.Quaternion();
    node.getWorldPosition(wp);node.getWorldQuaternion(wq);
@@ -936,8 +963,11 @@ function captureRigPose(){
      worldQuaternion:wq.toArray()});
   }
  }
- joints.push({id:'trunk',localRotationRad:[trunk.rotation.x,trunk.rotation.y,trunk.rotation.z],
-   localQuaternion:trunk.quaternion.toArray()});
+ for(const [id,node] of [['pelvis',pelvis],['trunk',trunk]]){
+  const wp=node.getWorldPosition(V()),wq=node.getWorldQuaternion(new THREE.Quaternion());
+  joints.push({id,localRotationRad:[node.rotation.x,node.rotation.y,node.rotation.z],
+   localQuaternion:node.quaternion.toArray(),worldPosition:wp.toArray(),worldQuaternion:wq.toArray()});
+ }
  return {schemaVersion:1,exercise:el('exercise').value,phase,
    generatedAt:new Date().toISOString(),units:{rotation:'radians',position:'model units'},
    validated:false,note:'Kinematische Debug-Pose; kein anatomischer Gelenkwinkel und keine Muskelaktivitätsmessung.',
@@ -968,10 +998,12 @@ function captureAllExercises(){
     pose(sample);
     const snapshot=captureRigPose();
     const posture=assessPosture();
+    const wholeBody=assessWholeBody();
     const targets=exerciseTargets(id,exercises[id][3],sample);
     const problems=validateRigPose(snapshot);
+    problems.push(...wholeBody.issues);
     for(const d of targets.diagnostics)problems.push({joint:d.side+'.'+d.segment,code:d.code,requestedDegrees:d.requested});
-    records.push({exercise:id,label,phase:sample,targets,posture,joints:snapshot.joints});
+    records.push({exercise:id,label,phase:sample,targets,posture,wholeBody,joints:snapshot.joints});
     for(const [side,foot] of Object.entries(posture.feet))if(Math.abs(foot.verticalDrift)>1e-4)
       problems.push({joint:side+'.foot',code:'foot_root_vertical_drift',drift:foot.verticalDrift});
     if(!posture.lateral.withinApproximateSupport)
