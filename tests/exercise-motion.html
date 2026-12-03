@@ -1,0 +1,36 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Anatomie Motion – Bewegungstests</title><style>body{font:16px system-ui;background:#052640;color:#eaf7fd;padding:20px;max-width:800px;margin:auto}pre{white-space:pre-wrap}a{color:#08a9ef}</style><h1>Bewegungscontroller · Selbsttest</h1><p>Technische Grenzwertprüfung aller neun Profile, keine anatomische Validierung.</p><pre id="result">Tests laufen …</pre><p><a href="../bewegungsanatomie.html">Zur Bewegungsanatomie</a></p><script type="module">
+import {exerciseTargets,SEGMENT_LIMITS} from '../src/exercise-motion-controller.js';
+const profiles={
+ squat:{shin:28,thigh:-65,trunk:32,front:60},
+ quarter:{shin:14,thigh:-28,trunk:13,front:28},
+ hinge:{shin:2,thigh:-16,trunk:60},
+ calf:{heel:24},
+ curl:{curl:108},
+ alt:{alternate:105},
+ lateral:{side:73,curl:10},
+ raise:{front:78,curl:8},
+ row:{row:true}
+};
+let checks=0;const failures=[];
+function assert(ok,msg){checks++;if(!ok)failures.push(msg)}
+for(const [id,cfg] of Object.entries(profiles)){
+ for(const p of [0,.25,.5,.75,1]){
+  const t=exerciseTargets(id,cfg,p);
+  assert(t.phase===p,id+': phase');
+  assert(Number.isFinite(t.trunk),id+': trunk');
+  for(const side of ['l','r']){
+   for(const [key,value] of Object.entries(t.sides[side])){
+    const limit=SEGMENT_LIMITS[key];
+    assert(Number.isFinite(value)&&value>=limit[0]&&value<=limit[1],id+'/'+side+'/'+key+' @ '+p);
+   }
+  }
+ }
+}
+const alt0=exerciseTargets('alt',profiles.alt,0);
+const alt1=exerciseTargets('alt',profiles.alt,1);
+assert(alt0.sides.l.forearm===0&&alt0.sides.r.forearm===-105,'alternating start');
+assert(alt1.sides.l.forearm===-105&&alt1.sides.r.forearm===0,'alternating end');
+const out=document.getElementById('result');
+out.textContent=(failures.length?'FEHLER':'OK')+' · '+checks+' Prüfungen · '+failures.length+' Fehler'+(failures.length?'\n'+failures.join('\n'):'');
+out.style.color=failures.length?'#ffcb05':'#a9f1ca';
+</script></html>
