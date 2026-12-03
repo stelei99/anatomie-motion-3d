@@ -18,12 +18,22 @@ for(const [id,cfg] of Object.entries(profiles)){
   const t=exerciseTargets(id,cfg,p);
   assert(t.phase===p,id+': phase');
   assert(Number.isFinite(t.trunk),id+': trunk');
+  assert(t.motionPhase>=0&&t.motionPhase<=1,id+': eased phase');
+  assert(t.diagnostics.every(d=>d.code==='technical_limit'),id+': diagnostic format');
   for(const side of ['l','r']){
    for(const [key,value] of Object.entries(t.sides[side])){
     const limit=SEGMENT_LIMITS[key];
+    if(!limit)continue;
     assert(Number.isFinite(value)&&value>=limit[0]&&value<=limit[1],id+'/'+side+'/'+key+' @ '+p);
    }
   }
+ }
+}
+for(const [id,cfg] of Object.entries(profiles)){
+ const zero=exerciseTargets(id,cfg,0),one=exerciseTargets(id,cfg,1);
+ assert(zero.motionPhase===0&&one.motionPhase===1,id+': endpoints');
+ for(const side of ['l','r']){
+  assert(Object.values(zero.sides[side].relative).every(Number.isFinite),id+'/'+side+': relative joints');
  }
 }
 const alt0=exerciseTargets('alt',profiles.alt,0);
