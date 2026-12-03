@@ -13,6 +13,7 @@ body{background:linear-gradient(160deg,#0b3047,#061c2b 70%);min-height:100vh}mai
 (async()=>{
 const el=id=>document.getElementById(id), V=()=>new THREE.Vector3(), rad=THREE.MathUtils.degToRad;
 const {exerciseTargets}=await import('./src/exercise-motion-controller.js');
+const {solveCCD,snapshotChain,restoreChain}=await import('./src/whole-body-ik.js');
 const renderer=new THREE.WebGLRenderer({canvas:el('view'),antialias:true,alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor(0,0);
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(35,1,.01,100),orbit=new THREE.OrbitControls(camera,el('view'));
@@ -987,6 +988,29 @@ function validateRigPose(snapshot){
  }
  return issues;
 }
+// Experimental IK probe on BOTH arm chains, diagnostics only.
+// Existing exercise animation is restored exactly; this cannot affect playback.
+function probeArmIK(side){
+ const L=limbs[side];
+ const chain=[
+  {node:L.arm,axis:new THREE.Vector3(1,0,0),min:-rad(18),max:rad(18),angle:0},
+  {node:L.forearm,axis:new THREE.Vector3(1,0,0),min:-rad(18),max:rad(18),angle:0}
+ ];
+ const saved=snapshotChain(chain);
+ scene.updateMatrixWorld(true);
+ const origin=L.hand.getWorldPosition(V());
+ const goal=origin.clone().add(new THREE.Vector3(0,Math.max(.005,height*.012),0));
+ try{
+  const result=solveCCD({chain,endEffector:L.hand,target:goal,iterations:20,tolerance:Math.max(.002,height*.002)});
+  return {side,initialDistance:origin.distanceTo(goal),target:goal.toArray(),
+    finalError:result.error,converged:result.converged,iterations:result.iterations,
+    limitHits:result.clamped,
+    note:'Diagnostischer 2-Achsen-IK-Versuch, kein anatomisch kalibrierter Schulter-/Ellenbogen-Solver.'};
+ }finally{
+  restoreChain(chain,saved);
+  scene.updateMatrixWorld(true);
+ }
+}
 function captureAllExercises(){
  const previous={exercise:el('exercise').value,phase,playing,time};
  pause();
@@ -999,11 +1023,12 @@ function captureAllExercises(){
     const snapshot=captureRigPose();
     const posture=assessPosture();
     const wholeBody=assessWholeBody();
+    const ikProbes={l:probeArmIK('l'),r:probeArmIK('r')};
     const targets=exerciseTargets(id,exercises[id][3],sample);
     const problems=validateRigPose(snapshot);
     problems.push(...wholeBody.issues);
     for(const d of targets.diagnostics)problems.push({joint:d.side+'.'+d.segment,code:d.code,requestedDegrees:d.requested});
-    records.push({exercise:id,label,phase:sample,targets,posture,wholeBody,joints:snapshot.joints});
+    records.push({exercise:id,label,phase:sample,targets,posture,wholeBody,ikProbes,joints:snapshot.joints});
     for(const [side,foot] of Object.entries(posture.feet))if(Math.abs(foot.verticalDrift)>1e-4)
       problems.push({joint:side+'.foot',code:'foot_root_vertical_drift',drift:foot.verticalDrift});
     if(!posture.lateral.withinApproximateSupport)
@@ -1020,7 +1045,7 @@ function captureAllExercises(){
  }
  return {schemaVersion:1,generatedAt:new Date().toISOString(),
    validated:false,exerciseCount:Object.keys(exercises).length,samplesPerExercise:samples.length,
-   note:'Automatischer technischer Transformationscheck. Er prüft keine anatomischen Winkelgrenzen, Kollisionen, Fußkontakte oder Muskelkräfte.',
+   note:'Technische Ganzkörper- und IK-Diagnose; IK-Teststellungen werden zurückgesetzt. Keine anatomische Kalibrierung, Kollisions-, Kontakt- oder Muskelkraftvalidierung.',
    issues,records};
 }
 function downloadDiagnostic(data,filename){
