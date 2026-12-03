@@ -38,3 +38,9 @@ Quellen: Space-Page „Gelenksteuerung – Fehleranalyse und Korrekturen“ und 
 ## Implementierungsstand
 
 Im Arbeitsbranch enthält `bewegungslabor.html` einen Button **Mesh-/Knocheninventar JSON** nach dem lokalen GLB-Import. Er exportiert Mesh-/Bone-IDs, Hierarchie, Skinning, Material, Transformationsdaten, vorhandene anatomische Metadaten und Animationsnamen. Fehlende anatomische Zuordnungen bleiben `null`. Die Daten werden lokal im Browser verarbeitet. Ohne vorhandene GLB-Datei ist noch kein tatsächlicher Rig-Abgleich möglich.
+
+## Übungsübergreifende Diagnose (Implementierung im Arbeitsbranch)
+
+`bewegungsanatomie.html` bietet jetzt unter „Gelenkdiagnose · Entwicklungsmodus“ einen JSON-Export **aller neun vorhandenen Übungsprofile** mit jeweils fünf Phasen (0, 25, 50, 75 und 100 %). Der Export enthält die Transformationen der getrennten linken/rechten Segmente und prüft auf nicht-endliche Werte und nicht normierte Quaternionen. Der zuvor gewählte Übungstyp und Bewegungsstand werden anschließend wiederhergestellt.
+
+**Grenze:** Dieser technische Test überprüft weder anatomische Bewegungsgrenzen noch Selbstkollisionen, Fuß-/Handkontakte, Gleichgewicht oder Muskelbelastungen. Browser- und Mobiltests stehen noch aus. Die automatische Diagnose ist kein Beweis für biomechanisch korrekte Animationen.
