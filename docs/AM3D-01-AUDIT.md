@@ -24,7 +24,7 @@ Stand: 2026-12-03. Arbeitsbranch: `feature/anatomie-audit-20261203`. Dies ist ei
 - [x] Kern-Dateien `index.html`, `kniebeuge.html` und `README.md` eingesehen.
 - [x] Architekturbruch zwischen Atlas und schematischer Kniebeuge dokumentiert.
 - [x] Versionsinkonsistenz im Quelltext dokumentiert.
-- [ ] GLB-/Bone-/Mesh-Inventar als JSON exportiert und geprüft.
+- [x] JSON-Export für GLB-/Bone-/Mesh-Inventar im Bewegungslabor implementiert (noch nicht im Browser getestet).\n- [ ] Export mit echtem GLB durchgeführt und anatomisch geprüft.
 - [ ] Tatsächliche Browser-Auslieferung inklusive Commit-SHA geprüft.
 - [ ] 30 relevante Strukturen eindeutig im Mesh-Katalog zugeordnet.
 - [ ] Windows-/Android-Regressionstests mit Nachweisen bestanden.
@@ -34,3 +34,7 @@ Stand: 2026-12-03. Arbeitsbranch: `feature/anatomie-audit-20261203`. Dies ist ei
 **Anatomiedaten ≠ Geometrie ≠ Rig ≠ Übungslogik ≠ UI.** Jede Ebene erhält eine klar definierte Schnittstelle. Neue Muskeln und Sehnen werden erst nach dem Rig-Audit modelliert; alte funktionierende Interaktionen dürfen nicht stillschweigend entfernt werden.
 
 Quellen: Space-Page „Gelenksteuerung – Fehleranalyse und Korrekturen“ und „3D-Muskelatlas – priorisierter Entwicklungsplan“.
+
+## Implementierungsstand
+
+Im Arbeitsbranch enthält `bewegungslabor.html` einen Button **Mesh-/Knocheninventar JSON** nach dem lokalen GLB-Import. Er exportiert Mesh-/Bone-IDs, Hierarchie, Skinning, Material, Transformationsdaten, vorhandene anatomische Metadaten und Animationsnamen. Fehlende anatomische Zuordnungen bleiben `null`. Die Daten werden lokal im Browser verarbeitet. Ohne vorhandene GLB-Datei ist noch kein tatsächlicher Rig-Abgleich möglich.
