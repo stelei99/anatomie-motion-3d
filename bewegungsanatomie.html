@@ -1011,6 +1011,30 @@ function probeArmIK(side){
   scene.updateMatrixWorld(true);
  }
 }
+// Diagnostic lower-limb probe: use the existing foot -> shin -> thigh -> hip
+// hierarchy. The hip pivot is the measured end effector; this is NOT foot-contact IK.
+function probeLegIK(side){
+ const L=limbs[side];
+ const chain=[
+  {node:L.shin,axis:new THREE.Vector3(1,0,0),min:-rad(12),max:rad(12),angle:0},
+  {node:L.thigh,axis:new THREE.Vector3(1,0,0),min:-rad(12),max:rad(12),angle:0}
+ ];
+ const saved=snapshotChain(chain);
+ scene.updateMatrixWorld(true);
+ const origin=L.hip.getWorldPosition(V());
+ const goal=origin.clone().add(new THREE.Vector3(0,0,Math.max(.005,height*.012)));
+ try{
+  const result=solveCCD({chain,endEffector:L.hip,target:goal,
+    iterations:20,tolerance:Math.max(.002,height*.002)});
+  return {side,initialDistance:origin.distanceTo(goal),target:goal.toArray(),
+    finalError:result.error,converged:result.converged,iterations:result.iterations,
+    limitHits:result.clamped,
+    note:'Technischer Hüft-Pivot-Zieltest über Beinsegmente; kein Fußkontakt-, Knieachsen- oder Gleichgewichts-Solver.'};
+ }finally{
+  restoreChain(chain,saved);
+  scene.updateMatrixWorld(true);
+ }
+}
 function captureAllExercises(){
  const previous={exercise:el('exercise').value,phase,playing,time};
  pause();
@@ -1023,7 +1047,8 @@ function captureAllExercises(){
     const snapshot=captureRigPose();
     const posture=assessPosture();
     const wholeBody=assessWholeBody();
-    const ikProbes={l:probeArmIK('l'),r:probeArmIK('r')};
+    const ikProbes={arms:{l:probeArmIK('l'),r:probeArmIK('r')},
+      legs:{l:probeLegIK('l'),r:probeLegIK('r')}};
     const targets=exerciseTargets(id,exercises[id][3],sample);
     const problems=validateRigPose(snapshot);
     problems.push(...wholeBody.issues);
