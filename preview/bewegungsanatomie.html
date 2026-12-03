@@ -881,7 +881,7 @@ function appearance(clearSelection=true){
 }
 // Direct gesture manipulation uses existing rig pivots and conservative
 // technical limits. It is not a validated clinical range-of-motion model.
-const gestureLimits={arm:[-100,110],forearm:[-145,10],thigh:[-125,125],shin:[-80,80],trunk:[-65,65]};
+const gestureLimits={arm:[-100,110],forearm:[-145,10],thigh:[-125,125],shin:[-80,80],trunk:[-15,35]};
 const gesturePointers=new Map();
 let gestureDrag=null;
 function gestureNode(){
@@ -901,11 +901,12 @@ function setGestureMode(enabled){
  el('gripTarget').checked=false;gripOffsets=null;gripBar.visible=false;
  for(const marker of Object.values(gripDots))marker.visible=false;
  el('motionFeedback').textContent=enabled
-  ?'Gestenmodus: am gewählten Gelenk ziehen · Zwei Finger: Ansicht drehen'
+  ?'Gestenmodus: nach oben/unten ziehen · Zwei Finger: Ansicht drehen · Rumpf begrenzt'
   :'Bewegungsstatus: bereit';
 }
 el('gestureMode').onchange=()=>setGestureMode(el('gestureMode').checked);
 el('gestureReset').onclick=()=>{stopGesturePlayback();pose(0);el('motionFeedback').textContent='Ausgangspose wiederhergestellt'};
+el('gestureJoint').onchange=()=>{gestureDrag=null;el('motionFeedback').textContent='Ausgewählt: '+el('gestureJoint').selectedOptions[0].text};
 canvas.addEventListener('pointerdown',e=>{
  if(!el('gestureMode').checked)return;
  gesturePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -933,7 +934,7 @@ canvas.addEventListener('pointermove',e=>{
  }else if(gestureDrag&&gestureDrag.id===e.pointerId){
   const {node,type,startAngle,startY}=gestureDrag;
   const [min,max]=gestureLimits[type];
-  node.rotation.x=rad(THREE.MathUtils.clamp(startAngle+(startY-e.clientY)*.45,min,max));
+  node.rotation.x=rad(THREE.MathUtils.clamp(startAngle+(startY-e.clientY)*.18,min,max));
   scene.updateMatrixWorld(true);
   el('motionFeedback').textContent=el('gestureJoint').selectedOptions[0].text+
    ': '+Math.round(THREE.MathUtils.radToDeg(node.rotation.x))+'° (technische Grenze, nicht klinisch validiert)';
