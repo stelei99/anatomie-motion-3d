@@ -44,3 +44,9 @@ Im Arbeitsbranch enthält `bewegungslabor.html` einen Button **Mesh-/Knocheninve
 `bewegungsanatomie.html` bietet jetzt unter „Gelenkdiagnose · Entwicklungsmodus“ einen JSON-Export **aller neun vorhandenen Übungsprofile** mit jeweils fünf Phasen (0, 25, 50, 75 und 100 %). Der Export enthält die Transformationen der getrennten linken/rechten Segmente und prüft auf nicht-endliche Werte und nicht normierte Quaternionen. Der zuvor gewählte Übungstyp und Bewegungsstand werden anschließend wiederhergestellt.
 
 **Grenze:** Dieser technische Test überprüft weder anatomische Bewegungsgrenzen noch Selbstkollisionen, Fuß-/Handkontakte, Gleichgewicht oder Muskelbelastungen. Browser- und Mobiltests stehen noch aus. Die automatische Diagnose ist kein Beweis für biomechanisch korrekte Animationen.
+
+## Gemeinsame Bewegungssteuerung – Implementierungsstand
+
+Die neun Übungsprofile in `bewegungsanatomie.html` verwenden jetzt denselben reinen Berechnungsbaustein `src/exercise-motion-controller.js`. Er liefert pro Übung und Phase getrennte Zielrotationen für beide Körperseiten und begrenzt sie auf **vorläufige technische Schutzbereiche**. Die alternierende Armbeuge wird seitengetrennt berechnet. Ein Browser-Selbsttest liegt unter `tests/exercise-motion.html` und deckt neun Profile in je fünf Phasen ab.
+
+**Noch nicht erfüllt:** anatomisch kalibrierte Achsen, tatsächliche Gelenk-ROM, Fuß- und Handkontakte, Kollisionsprüfung, Schwerpunkt-/Gleichgewichtslösung, 53-Knochen-Rig-Skinning und automatisierte Browserausführung. Die derzeitigen Euler-Rotationen bleiben eine schematische Zwischenlösung; der separate Quaternion-Controller ist noch nicht ans echte Rig angeschlossen.
