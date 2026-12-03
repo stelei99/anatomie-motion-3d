@@ -1049,11 +1049,18 @@ function captureAllExercises(){
     const wholeBody=assessWholeBody();
     const ikProbes={arms:{l:probeArmIK('l'),r:probeArmIK('r')},
       legs:{l:probeLegIK('l'),r:probeLegIK('r')}};
+    const afterIK=captureRigPose();
+    const restoreDrift=snapshot.joints.reduce((max,j,i)=>{
+      const restored=afterIK.joints[i];
+      if(!restored||restored.id!==j.id)return Infinity;
+      return Math.max(max,...j.localQuaternion.map((v,k)=>Math.abs(v-restored.localQuaternion[k])));
+    },0);
     const targets=exerciseTargets(id,exercises[id][3],sample);
     const problems=validateRigPose(snapshot);
+    if(restoreDrift>1e-6)problems.push({joint:'whole-body',code:'ik_restore_drift',drift:restoreDrift});
     problems.push(...wholeBody.issues);
     for(const d of targets.diagnostics)problems.push({joint:d.side+'.'+d.segment,code:d.code,requestedDegrees:d.requested});
-    records.push({exercise:id,label,phase:sample,targets,posture,wholeBody,ikProbes,joints:snapshot.joints});
+    records.push({exercise:id,label,phase:sample,targets,posture,wholeBody,ikProbes,restoreDrift,joints:snapshot.joints});
     for(const [side,foot] of Object.entries(posture.feet))if(Math.abs(foot.verticalDrift)>1e-4)
       problems.push({joint:side+'.foot',code:'foot_root_vertical_drift',drift:foot.verticalDrift});
     if(!posture.lateral.withinApproximateSupport)
