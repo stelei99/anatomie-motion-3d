@@ -1,0 +1,36 @@
+# AM3D-01 – Bestandsaufnahme und technische Grundlage
+
+Stand: 2026-12-03. Arbeitsbranch: `feature/anatomie-audit-20261203`. Dies ist ein Code-Audit, **keine anatomische Validierung**.
+
+## Verifizierte Befunde aus dem Repository
+
+| Datei | Ist-Zustand | Konsequenz |
+| --- | --- | --- |
+| `index.html` | Atlas mit Suchfeld, Strukturliste, Picking-/Isolierfunktionen, Ebenenschaltern, experimenteller rechter Arm, QA- und Rig-Kalibrierungsoberfläche | Bestehende Funktionen erhalten und vor Umbau automatisiert testen |
+| `kniebeuge.html` | Schematische Three.js-Segmentgeometrie, Winkelkurven und quasistatische Schwerpunkt-Näherung; kein importiertes anatomisches Rig | Keine Behauptung, dass Kniebeuge bereits das Atlasmodell animiert |
+| `README.md` | Beschreibt ältere v2.7.1 und behauptet noch fehlende Web-App-Dateien | Dokumentation und tatsächliche Releases abgleichen |
+| `index.html` | Titel nennt Atlas v1.8, Header Version 2.6, mehrere Unterkomponenten mit eigenen Versionsbezeichnungen | Eine zentrale Build-ID erforderlich |
+
+## Sofortige nächste Implementierung
+
+1. **Inventar im Browser erzeugen:** Alle `Object3D`-Knoten, Meshes, SkinnedMeshes, Bones, Materialien und auswählbaren Strukturen als JSON erfassen; GLB-Quelle und SHA vermerken.
+2. **Anatomische IDs:** Für jedes separat anklickbare Objekt stabile `anatomyId`, `type`, `side`, `nameLa`, `nameDe`, `origin`, `insertion` hinterlegen. Nicht vorhandene Daten explizit als `null` behandeln.
+3. **Bewegungsadapter:** `JointDefinition` mit Neutral-Quaternion, lokaler Achse, Vorzeichen und Grenzen; `setJointAngle` über Quaternion statt Euler-Werte. Erst isolierte Ellbogentests.
+4. **Übungsdefinition:** `ExerciseDefinition` mit Phasen, Joint-Targets, Kontaktpunkten und Ausrüstungs-IDs. Erst danach die schematische Kniebeuge auf das reale Rig übertragen.
+5. **Testprotokoll:** Windows/Android, Front/Seite/Rücken, 0/15/45/90/145° links/rechts, Reset, Picking, Ebenenwechsel, 10 Kniebeugen, Griffkontakt.
+
+## Abnahmekriterien für AM3D-01
+
+- [x] Kern-Dateien `index.html`, `kniebeuge.html` und `README.md` eingesehen.
+- [x] Architekturbruch zwischen Atlas und schematischer Kniebeuge dokumentiert.
+- [x] Versionsinkonsistenz im Quelltext dokumentiert.
+- [ ] GLB-/Bone-/Mesh-Inventar als JSON exportiert und geprüft.
+- [ ] Tatsächliche Browser-Auslieferung inklusive Commit-SHA geprüft.
+- [ ] 30 relevante Strukturen eindeutig im Mesh-Katalog zugeordnet.
+- [ ] Windows-/Android-Regressionstests mit Nachweisen bestanden.
+
+## Architekturregel
+
+**Anatomiedaten ≠ Geometrie ≠ Rig ≠ Übungslogik ≠ UI.** Jede Ebene erhält eine klar definierte Schnittstelle. Neue Muskeln und Sehnen werden erst nach dem Rig-Audit modelliert; alte funktionierende Interaktionen dürfen nicht stillschweigend entfernt werden.
+
+Quellen: Space-Page „Gelenksteuerung – Fehleranalyse und Korrekturen“ und „3D-Muskelatlas – priorisierter Entwicklungsplan“.
