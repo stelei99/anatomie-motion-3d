@@ -240,10 +240,64 @@ for(const part of parts.slice()){
  original.removeFromParent();
  parts.splice(parts.indexOf(part),1,...segments);
 }
+// Round the low-resolution atlas triangles once, retaining the muscle's skin binding.
+function refineGlutealSurface(source){
+ const points=[],normals=[],joints=[],weights=[],faces=[];
+ const originals=new Map(),edges=new Map();
+ function addPoint(p,n,influences){
+  const id=points.length;
+  points.push(p);normals.push(n);
+  const ranked=Array.from(influences).filter(([,w])=>w>0).sort((a,b)=>b[1]-a[1]).slice(0,4);
+  const sum=ranked.reduce((total,[,w])=>total+w,0);
+  for(let k=0;k<4;k++){
+   joints.push(ranked[k]?.[0]??0);weights.push(ranked[k]?ranked[k][1]/sum:0);
+  }
+  return id;
+ }
+ function original(i){
+  if(originals.has(i))return originals.get(i);
+  const a=source.attributes,inf=new Map();
+  for(let k=0;k<4;k++){
+   const j=a.skinIndex.array[i*4+k],w=a.skinWeight.array[i*4+k];
+   inf.set(j,(inf.get(j)||0)+w);
+  }
+  const id=addPoint(V().fromBufferAttribute(a.position,i),V().fromBufferAttribute(a.normal,i),inf);
+  originals.set(i,id);return id;
+ }
+ function midpoint(a,b){
+  const key=Math.min(a,b)+','+Math.max(a,b);
+  if(edges.has(key))return edges.get(key);
+  const p=points[a].clone().lerp(points[b],.5);
+  const edge=points[b].clone().sub(points[a]);
+  // Use the endpoint tangent planes to gently curve the shared edge.
+  p.addScaledVector(normals[a],-edge.dot(normals[a])/8);
+  p.addScaledVector(normals[b], edge.dot(normals[b])/8);
+  const inf=new Map();
+  for(const id of [a,b])for(let k=4*id;k<4*id+4;k++)
+   inf.set(joints[k],(inf.get(joints[k])||0)+weights[k]*.5);
+  const id=addPoint(p,normals[a].clone().add(normals[b]).normalize(),inf);
+  edges.set(key,id);return id;
+ }
+ const index=source.index.array;
+ for(let i=0;i<index.length;i+=3){
+  const a=original(index[i]),b=original(index[i+1]),c=original(index[i+2]);
+  const ab=midpoint(a,b),bc=midpoint(b,c),ca=midpoint(c,a);
+  faces.push(a,ab,ca,ab,b,bc,ca,bc,c,ab,bc,ca);
+ }
+ const g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.Float32BufferAttribute(points.flatMap(p=>p.toArray()),3));
+ g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(joints,4));
+ g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));
+ g.setIndex(faces);smoothMuscleNormals(g);
+ return g;
+}
 // Derive a stable fibre coordinate system for each connected surface in the rest pose.
 // This also handles atlas meshes containing several muscles and split UV seams.
 function finishMuscleSurface(part){
- const mesh=part.mesh,geometry=mesh.geometry,positions=geometry.attributes.position;
+ const mesh=part.mesh;
+ const glute=part.name.match(/^gluteus_(maximus|medius|minimus)_[lr]$/)?.[1];
+ if(glute&&mesh.isSkinnedMesh)mesh.geometry=refineGlutealSurface(mesh.geometry);
+ const geometry=mesh.geometry,positions=geometry.attributes.position;
  const indices=geometry.index?.array||Uint32Array.from({length:positions.count},(_,i)=>i);
  const parent=new Int32Array(positions.count).fill(-1),seams=new Map(),vertices=[];
  const root=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i]}return i};
@@ -288,23 +342,39 @@ function finishMuscleSurface(part){
    const taper=cuff?THREE.MathUtils.smoothstep(t,.70,.97):
     Math.max(1-THREE.MathUtils.smoothstep(t,.025,.14),THREE.MathUtils.smoothstep(t,.82,.98));
    const fibre=(acrossM+.36*depthM)/(.78+.36*Math.sin(Math.PI*t));
-   coords.set([t,fibre,connective?1:taper,tint],ids[n]*4);
+   if(glute){
+    // Downward and lateral on both sides, with the smaller muscles fanning
+    // towards their narrower distal end. Coordinates follow the rest mesh.
+    const lateral=p.x*Math.sign(center.x),down=-p.y;
+    const run=glute==='maximus'?.82:glute==='medius'?.30:.20;
+    const along=(down+run*lateral)/length;
+    const cross=lateral-run*down+.30*p.z;
+    const fan=1-THREE.MathUtils.clamp(along,-.65,.65)*(glute==='maximus'?.32:.76);
+    const track=cross/fan+.035*length*along*along;
+    coords.set([along+.5,track,Math.min(.85,taper),tint],ids[n]*4);
+   }else coords.set([t,fibre,connective?1:taper,tint],ids[n]*4);
   });
  }
  geometry.setAttribute('tissue',new THREE.BufferAttribute(coords,4));
  const material=mesh.material;
  material.roughness=connective?.43:.54;
+ material.customProgramCacheKey=()=>glute?'glute-fascicles-v1':'atlas-fibres';
  material.onBeforeCompile=shader=>{
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 tissue; varying vec4 vTissue;')
    .replace('#include <begin_vertex>','#include <begin_vertex>\nvTissue=tissue;');
   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vTissue;')
    .replace('#include <color_fragment>',`#include <color_fragment>
-    float phase=vTissue.y*1850.0 + 1.15*sin(vTissue.x*7.0+vTissue.y*32.0);
+    ${glute?`float path=vTissue.y;
+    float phase=path*3200.0+1.5*sin(path*162.0+vTissue.x*5.0)+.55*sin(path*370.0-vTissue.x*9.0);`:
+    `float phase=vTissue.y*1850.0 + 1.15*sin(vTissue.x*7.0+vTissue.y*32.0);`}
     float detail=1.0-smoothstep(.4,3.0,fwidth(phase));
     float ridge=sin(phase)*.65+sin(phase*1.65+.7)*.35;
     // Broader bundles retain surface relief when individual fibres are subpixel.
     float bundlePhase=phase*.18+.45*sin(vTissue.x*5.0);
     float bundle=sin(bundlePhase)*(1.0-smoothstep(.55,3.0,fwidth(bundlePhase)));
+    ${glute?`float groove=.5+.5*sin(bundlePhase+.55*sin(bundlePhase*.63));
+    float relief=pow(groove,5.0)*(1.0-smoothstep(.45,2.4,fwidth(bundlePhase)));
+    diffuseColor.rgb*=1.04-.19*relief+.075*ridge*detail;`:''}
     float tendon=smoothstep(.04,.97,vTissue.z+.055*ridge*detail);
     vec3 belly=diffuseColor.rgb*mix(vec3(1.05,.94,.93),vec3(.92,.94,1.08),vTissue.w);
     diffuseColor.rgb=mix(belly,vec3(.89,.84,.78),tendon)*(1.0+ridge*.10*detail+bundle*.075*(1.0-tendon*.65));
