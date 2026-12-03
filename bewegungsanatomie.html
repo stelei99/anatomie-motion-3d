@@ -41,10 +41,10 @@ for(const layer of ['skeleton','muscles']){
  });
 }
 // Average the vertices near each bone end in world space.
-function end(name,top){
+function end(name,top,axis='y'){
  const mesh=lookup[name],attr=mesh.geometry.attributes.position,box=new THREE.Box3().setFromObject(mesh),sum=V(),v=V();
- const span=box.max.y-box.min.y,limit=top?box.max.y-span*.12:box.min.y+span*.12;let count=0;
- for(let i=0;i<attr.count;i++){v.fromBufferAttribute(attr,i).applyMatrix4(mesh.matrixWorld);if(top?v.y>=limit:v.y<=limit){sum.add(v);count++}}
+ const span=box.max[axis]-box.min[axis],limit=top?box.max[axis]-span*.12:box.min[axis]+span*.12;let count=0;
+ for(let i=0;i<attr.count;i++){v.fromBufferAttribute(attr,i).applyMatrix4(mesh.matrixWorld);if(top?v[axis]>=limit:v[axis]<=limit){sum.add(v);count++}}
  return count?sum.divideScalar(count):box.getCenter(sum);
 }
 function joint(parent,point,show=true){
@@ -60,8 +60,11 @@ for(const s of ['l','r']){
  const toe=footBox.getCenter(V());toe.z=footBox.max.z;toe.y=footBox.min.y;
  const foot=joint(scene,toe,false),shin=joint(foot,at('lower_leg',false));
  const thigh=joint(shin,mid(at('lower_leg',true),at('femur',false))),hip=joint(thigh,at('femur',true));
- const arm=joint(trunk,at('humerus',true)),forearm=joint(arm,mid(at('humerus',false),at('forearm',true))),hand=joint(forearm,mid(at('forearm',false),at('hand',true)));
- limbs[s]={foot,shin,thigh,hip,arm,forearm,hand};
+ const left=s==='l',clavicleName='clavicle_'+s;
+ const clavicle=joint(trunk,end(clavicleName,!left,'x'),false);
+ const scapula=joint(clavicle,end(clavicleName,left,'x'),false);
+ const arm=joint(scapula,at('humerus',true)),forearm=joint(arm,mid(at('humerus',false),at('forearm',true))),hand=joint(forearm,mid(at('forearm',false),at('hand',true)));
+ limbs[s]={foot,shin,thigh,hip,clavicle,scapula,arm,forearm,hand};
 }
 // Atlas muscle groups include tendons crossing one or more joints. Blend
 // each vertex between the adjacent segments in the original standing pose.
@@ -135,6 +138,8 @@ for(const p of parts){
  const n=p.name,L=limbs[n.slice(-1)];let parent=trunk;
  if(/^pelvis|^pelvic_floor|^gluteal|^iliopsoas/.test(n))parent=pelvis;
  else if(L){
+  if(/^clavicle_/.test(n))parent=L.clavicle;
+  if(/^(scapula|rotator_cuff)_/.test(n))parent=L.scapula;
   if(/^(foot)/.test(n))parent=L.foot;
   if(/^(calf|lower_leg|shin_muscles|patella)/.test(n))parent=L.shin;
   if(/^(femur|hamstrings|adductors|quadriceps)/.test(n))parent=L.thigh;
@@ -859,6 +864,9 @@ function selectionCard(label,name){
 }
 const focus=el('muscleFocus');
 const pelvicBones=new Set(['ilium','ischium','pubis','sacrum','coccyx']);
+const shoulderBones=new Set(['scapula','clavicle','humerus']);
+function boneFocus(){return ['becken','schulter_l','schulter_r'].includes(focus.value)}
+for(const [id,title] of [['schulter_l','Schulter · links'],['schulter_r','Schulter · rechts']])focus.add(new Option(title,id));
 focus.add(new Option('Becken · Knochen','becken'));
 const focusSets={
  tiefe_huefte:['Tiefe Hüftaußenrotatoren',['piriformis','gemellus_superior','obturator_internus','gemellus_inferior','quadratus_femoris','obturator_externus']],
@@ -889,7 +897,8 @@ const requestedFocus=new URLSearchParams(location.search).get('fokus');
 const initialFocus={tiefe_huefte:'tiefe_huefte_l',gesaess:'gesaess_l',hueftbeuger:'flexors_l',wade:'wade_l',quadrizeps:'quadrizeps_l'}[requestedFocus]||requestedFocus;
 if(initialFocus&&Array.from(focus.options).some(option=>option.value===initialFocus)){
  focus.value=initialFocus;
- if(initialFocus==='becken')el('bones').checked=true;
+ if(initialFocus.startsWith('schulter_'))el('exercise').value='lateral';
+ if(boneFocus())el('bones').checked=true;
  if(requestedFocus==='wade'||initialFocus.startsWith('soleus_'))el('exercise').value='calf';
  el('joints').checked=false;
 }
@@ -899,6 +908,7 @@ const companionSurface={
  tensor_fasciae_latae:'iliotibial_tract',gluteus_maximus:'iliotibial_tract'
 };
 function inFocus(name){
+ if(focus.value.startsWith('schulter_'))return shoulderBones.has(structureKey(name))&&name.slice(-2)===focus.value.slice(-2);
  if(focus.value==='becken')return pelvicBones.has(structureKey(name));
  if(!focus.value||attachmentHighlights.has(name))return true;
  if(groupMembers[focus.value])return groupMembers[focus.value].includes(name);
@@ -909,7 +919,7 @@ function inFocus(name){
  return name===focus.value||Boolean(side&&companion&&name===companion+side);
 }
 focus.onchange=()=>{
- if(focus.value==='becken')el('bones').checked=true;
+ if(boneFocus())el('bones').checked=true;
  else if(focus.value)el('muscles').checked=true;
  appearance();frameMuscle();
 };
@@ -934,7 +944,7 @@ function identify(event){
   for(const marker of markers)marker.visible=false;
   for(const [layer,toggle,label] of [['muscles','muscles','Muskel'],['skeleton','bones','Skelett']]){
    if(!el(toggle).checked)continue;
-   for(const p of parts){p.mesh.visible=p.layer===layer&&((layer!=='muscles'&&focus.value!=='becken')||inFocus(p.name));p.mesh.material=p.pickMaterial}
+   for(const p of parts){p.mesh.visible=p.layer===layer&&((layer!=='muscles'&&!boneFocus())||inFocus(p.name));p.mesh.material=p.pickMaterial}
    renderer.render(scene,pickCamera);
    renderer.readRenderTargetPixels(pickTarget,0,0,1,1,pixel);
    const hit=parts[(pixel[0]*65536+pixel[1]*256+pixel[2])-1];
@@ -942,7 +952,7 @@ function identify(event){
   }
  }finally{
   for(const p of parts){p.mesh.material=p.surface;p.mesh.visible=el(p.layer==='muscles'?'muscles':'bones').checked}
-  for(const m of markers)m.visible=el('joints').checked&&focus.value!=='becken';
+  for(const m of markers)m.visible=el('joints').checked&&!boneFocus();
   renderer.setRenderTarget(originalTarget);renderer.setClearColor(background,0);
  }
  showAttachments(chosenMuscle||(el('muscles').checked?focus.value:''));
@@ -965,17 +975,17 @@ canvas.addEventListener('pointerup',e=>{
 function appearance(clearSelection=true){
  if(clearSelection){selectedParts.clear();el('selection').textContent='';showAttachments(el('muscles').checked?focus.value:'')}
  el('transparentMuscles').disabled=!el('muscles').checked||!el('bones').checked;
- const [,label,active]=exercises[el('exercise').value];el('groups').textContent=focus.value==='becken'?'Becken · Regionengrenzen im Modell angenähert':focus.value&&el('muscles').checked?'Muskelfokus: '+focus.selectedOptions[0].text:'Hervorgehoben: '+label;
+ const [,label,active]=exercises[el('exercise').value];el('groups').textContent=focus.value.startsWith('schulter_')?'Schulter · vereinfachte Bewegungskopplung':focus.value==='becken'?'Becken · Regionengrenzen im Modell angenähert':focus.value&&el('muscles').checked?'Muskelfokus: '+focus.selectedOptions[0].text:'Hervorgehoben: '+label;
  for(const {mesh,layer,name} of parts){
   const muscle=layer==='muscles',focused=Boolean(focus.value)&&el('muscles').checked;
   const overlay=muscle&&el('bones').checked&&el('transparentMuscles').checked;
-  mesh.visible=el(muscle?'muscles':'bones').checked&&((!muscle&&focus.value!=='becken')||inFocus(name));
+  mesh.visible=el(muscle?'muscles':'bones').checked&&((!muscle&&!boneFocus())||inFocus(name));
   const mat=mesh.material,selected=selectedParts.has(name);
   const group=parentGroup.get(name),working=active.test(name)||(group&&active.test(group)&&!(/upper_arm_muscles/.test(group)&&!/^biceps_brachii|^brachialis/.test(name)));
   const baseColor=anatomy[structureKey(name)]?.[2]??(muscle?0xba9094:0xeadcc4);
   mat.color.setHex(baseColor);
   if(muscle&&working)mat.color.lerp(new THREE.Color(0x92182b),.82);
-  if(focused&&focus.value!=='becken'){
+  if(focused&&!boneFocus()){
    if(muscle)mat.color.setHex(groupMembers[focus.value]||focusSets[structureKey(focus.value)]||name.startsWith('achilles_')||name.startsWith('iliotibial_tract_')?baseColor:0xa53c49);
    else mat.color.lerp(new THREE.Color(0xe4d9c9),.80);
   }
@@ -983,16 +993,26 @@ function appearance(clearSelection=true){
   if(attachmentHighlights.has(name))mat.color.setHex(attachmentColor);
   mat.transparent=overlay;mat.opacity=overlay?(selected?.71:working?.83:.42):1;mat.depthWrite=!overlay;mat.needsUpdate=true;
  }
- for(const m of markers)m.visible=el('joints').checked&&focus.value!=='becken';
+ for(const m of markers)m.visible=el('joints').checked&&!boneFocus();
 }
 let phase=0,playing=false,time=0;
+const shoulderRotation=new THREE.Quaternion();
 function pose(value){
  phase=value;const cfg=exercises[el('exercise').value][3],angle=k=>rad(cfg[k]||0)*value;
  const lean=cfg.row?rad(48):angle('trunk'),shin=cfg.row?rad(3):angle('shin'),thigh=cfg.row?rad(-15):angle('thigh');
  for(const [s,L] of Object.entries(limbs)){
   L.foot.rotation.x=angle('heel');L.shin.rotation.x=shin-L.foot.rotation.x;L.thigh.rotation.x=thigh-shin;
   const raise=cfg.row?lean-rad(68)*value:angle('front');
-  L.arm.rotation.order='ZXY';L.arm.rotation.x=-raise;L.arm.rotation.z=(s==='l'?1:-1)*angle('side');
+  L.arm.rotation.set(-raise,0,(s==='l'?1:-1)*angle('side'),'ZXY');
+  // Smooth illustrative shoulder-girdle contribution in the two arm raises.
+  // Counter-rotate the humerus in its new parent frame to preserve the exercise angle.
+  const elevation=['lateral','raise'].includes(el('exercise').value)?Math.max(raise,angle('side')):0;
+  const contribution=elevation*THREE.MathUtils.smoothstep(elevation,0,rad(35));
+  const sign=s==='l'?1:-1;
+  L.clavicle.rotation.z=sign*.10*contribution;
+  L.scapula.rotation.set(-.05*contribution,0,sign*.18*contribution);
+  shoulderRotation.copy(L.clavicle.quaternion).multiply(L.scapula.quaternion).invert();
+  L.arm.quaternion.premultiply(shoulderRotation);
   const fraction=cfg.alternate?(s==='l'?value:1-value):0;
   L.forearm.rotation.x=-(angle('curl')+rad(cfg.alternate||0)*fraction+(cfg.row?rad(84)*value:0));
  }
@@ -1032,7 +1052,7 @@ function frameMuscle(){
   const box=new THREE.Box3(),point=V();
   scene.updateMatrixWorld(true);
   for(const {mesh,name,layer} of parts){
-   if((focus.value==='becken'?layer!=='skeleton':layer!=='muscles')||!inFocus(name))continue;
+   if((boneFocus()?layer!=='skeleton':layer!=='muscles')||!inFocus(name))continue;
    const geometry=mesh.geometry,positions=geometry.attributes.position;
    const indices=geometry.index;
    for(let i=0;i<(indices?indices.count:positions.count);i++){
