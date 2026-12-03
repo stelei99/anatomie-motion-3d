@@ -942,8 +942,10 @@ function captureAllExercises(){
    for(const sample of samples){
     pose(sample);
     const snapshot=captureRigPose();
+    const targets=exerciseTargets(id,exercises[id][3],sample);
     const problems=validateRigPose(snapshot);
-    records.push({exercise:id,label,phase:sample,joints:snapshot.joints});
+    for(const d of targets.diagnostics)problems.push({joint:d.side+'.'+d.segment,code:d.code,requestedDegrees:d.requested});
+    records.push({exercise:id,label,phase:sample,targets, joints:snapshot.joints});
     for(const problem of problems)issues.push({exercise:id,phase:sample,...problem});
    }
   }
