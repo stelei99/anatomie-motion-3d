@@ -54,3 +54,9 @@ Die neun Übungsprofile in `bewegungsanatomie.html` verwenden jetzt denselben re
 ## Standkontakt- und Haltungsdiagnose
 
 Der Gesamtexport aller Übungen enthält nun `posture` je Phase: Weltpositionen und vertikale Drift der linken/rechten Fuß-Pivots, Beckenhöhe sowie eine grobe seitliche Beckenprojektion relativ zur Fußstellung. Auffälligkeiten werden als `foot_root_vertical_drift` bzw. `lateral_support_estimate` markiert. Diese Diagnose basiert auf der tatsächlichen Szenenhierarchie; sie **löst noch keine inverse Kinematik**, prüft keine Kontaktflächen und berechnet **nicht** den Körperschwerpunkt. Das Modell hat derzeit keine allgemeine Geräte-/Greif-IK. Keine Behauptung anatomisch korrekter Bodenhaftung oder Gleichgewichtssimulation.
+
+## Ganzkörper-Prinzip (03.12.2026)
+
+Die Bewegungsdiagnose erfasst jetzt alle im Vorschau-Rig verfügbaren Pivot-Knoten (Becken, Rumpf, beide Beine und beide Arme einschließlich der Hände) und exportiert pro Übungsphase Weltpositionen, Orientierungen, neutrale Referenzabstände und den Abstand zwischen den Händen. Das ist eine allgemeine **Mess- und Diagnoseschicht**, keine vollständige Ganzkörper-IK. Kopf, segmentierte Wirbelsäule, Schulterblätter, Finger und einzelne Fußgelenke fehlen in diesem Vorschau-Rig noch und dürfen nicht als geprüft gelten.
+
+**Nächste Architektur-Schritte:** 1. anatomische Hierarchie mit individuellen Gelenkachsen und Limits; 2. Ganzkörper-IK mit Kontaktzielen für beide Füße und Hände; 3. Schwerpunkt-/Balance- und Kollisionsmodell; 4. Greifpunkte an Geräte koppeln; 5. rigübergreifende Übungsdefinitionen und Browser-/Android-Regressionstests. Priorität hat das echte Rig und dessen belastbare Knochenzuordnung statt weiterer rein schematischer Rotationswerte.
