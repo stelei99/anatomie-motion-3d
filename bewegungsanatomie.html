@@ -291,6 +291,44 @@ for(const part of parts.slice()){
  original.removeFromParent();
  parts.splice(parts.indexOf(part),1,...segments);
 }
+// The atlas contains osseous ribs only. Construct illustrative anterior costal
+// cartilages in the same rest-world coordinates as the original bone surfaces.
+function indexedPoints(mesh){
+ mesh.updateWorldMatrix(true,false);
+ const g=mesh.geometry;
+ return Array.from(new Set(g.index.array),i=>V().fromBufferAttribute(g.attributes.position,i).applyMatrix4(mesh.matrixWorld));
+}
+const sternumPoints=indexedPoints(lookup.sternum);
+const sternumBox=new THREE.Box3().setFromPoints(sternumPoints);
+const sternumHeight=sternumBox.max.y-sternumBox.min.y;
+const sternalLevels=[.89,.71,.56,.42,.30,.21,.15];
+for(const side of ['l','r']){
+ const sign=side==='l'?1:-1;
+ let previous;
+ for(let number=1;number<=10;number++){
+  const rib=parts.find(p=>p.name==='rib_'+number+'_'+side);
+  if(!rib)break;
+  const points=indexedPoints(rib.mesh);
+  const front=Math.max(...points.map(p=>p.z));
+  const cap=points.filter(p=>p.z>front-.018);
+  const tip=cap.reduce((best,p)=>p.x*sign<best.x*sign?p:best);
+  const rim=cap.filter(p=>p.distanceToSquared(tip)<.00009);
+  const start=rim.reduce((sum,p)=>sum.add(p),V()).divideScalar(rim.length);
+  let end;
+  if(number<=7){
+   const y=sternumBox.min.y+sternalLevels[number-1]*sternumHeight;
+   const near=sternumPoints.filter(p=>Math.abs(p.y-y)<.009);
+   end=near.reduce((best,p)=>sign*p.x>sign*best.x?p:best).clone();
+  }else end=previous.getPoint(.37);
+  const middle=start.clone().lerp(end,.48);
+  middle.z+=start.distanceTo(end)*.13;
+  previous=new THREE.CatmullRomCurve3([start,middle,end]);
+  const mesh=new THREE.Mesh(new THREE.TubeGeometry(previous,18,.0038,10,false),new THREE.MeshStandardMaterial({roughness:.72}));
+  mesh.name='costal_cartilage_'+number+'_'+side;
+  scene.add(mesh);trunk.attach(mesh);
+  parts.push({mesh,layer:'skeleton',name:mesh.name});
+ }
+}
 // Round the low-resolution atlas triangles once, retaining the muscle's skin binding.
 function refineGlutealSurface(source){
  const points=[],normals=[],joints=[],weights=[],faces=[];
@@ -490,6 +528,7 @@ const anatomy={
  ulna:['Ulna','Elle',0xc3d2c8],
  tibia:['Tibia','Schienbein',0xefd8b0],
  fibula:['Fibula','Wadenbein',0xc7d3cc],
+ ...Object.fromEntries(['I','II','III','IV','V','VI','VII','VIII','IX','X'].map((roman,i)=>['costal_cartilage_'+(i+1),['Cartilago costalis '+roman,(i+1)+'. Rippenknorpel · Verlauf angenähert',0x94b9b8]])),
  ...Object.fromEntries(['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'].map((roman,i)=>['rib_'+(i+1),['Costa '+roman,(i+1)+'. Rippe',0xf4e7ce]])),
  spine_cervical:['Vertebrae cervicales','Halswirbelsäule',0xc2afb1],
  spine_thoracic:['Vertebrae thoracicae','Brustwirbelsäule',0xe3c4a3],
@@ -926,13 +965,18 @@ if(initialFocus&&Array.from(focus.options).some(option=>option.value===initialFo
  if(requestedFocus==='wade'||initialFocus.startsWith('soleus_'))el('exercise').value='calf';
  el('joints').checked=false;
 }
+const viewParams=new URLSearchParams(location.search);
+if(Object.hasOwn(exercises,viewParams.get('uebung')))el('exercise').value=viewParams.get('uebung');
+if(viewParams.get('ebenen')==='knochen'){
+ el('muscles').checked=false;el('bones').checked=true;el('joints').checked=false;
+}
 // Separately modelled connective tissue stays with its muscle in isolated views.
 const companionSurface={
  soleus:'achilles',gastro_medial:'achilles',gastro_lateral:'achilles',
  tensor_fasciae_latae:'iliotibial_tract',gluteus_maximus:'iliotibial_tract'
 };
 function inFocus(name){
- if(focus.value==='brustkorb')return /^rib_\d+_[lr]$|^sternum$|^T\d+$/.test(name);
+ if(focus.value==='brustkorb')return /^(rib|costal_cartilage)_\d+_[lr]$|^sternum$|^T\d+$/.test(name);
  if(focus.value.startsWith('schulter_'))return shoulderStructures.has(structureKey(name))&&name.slice(-2)===focus.value.slice(-2);
  if(focus.value==='becken')return pelvicBones.has(structureKey(name));
  if(!focus.value||attachmentHighlights.has(name))return true;
@@ -973,7 +1017,7 @@ function identify(event){
    renderer.render(scene,pickCamera);
    renderer.readRenderTargetPixels(pickTarget,0,0,1,1,pixel);
    const hit=parts[(pixel[0]*65536+pixel[1]*256+pixel[2])-1];
-   if(hit){if(layer==='muscles')chosenMuscle=hit.name;selectedParts.add(hit.name);results.push(selectionCard(hit.name.startsWith('achilles_')?'Sehne':hit.name.startsWith('iliotibial_tract_')?'Faszie':label,hit.name))}
+   if(hit){if(layer==='muscles')chosenMuscle=hit.name;selectedParts.add(hit.name);results.push(selectionCard(hit.name.startsWith('costal_cartilage_')?'Knorpel':hit.name.startsWith('achilles_')?'Sehne':hit.name.startsWith('iliotibial_tract_')?'Faszie':label,hit.name))}
   }
  }finally{
   for(const p of parts){p.mesh.material=p.surface;p.mesh.visible=el(p.layer==='muscles'?'muscles':'bones').checked}
@@ -1042,7 +1086,9 @@ function pose(value){
   L.forearm.rotation.x=-(angle('curl')+rad(cfg.alternate||0)*fraction+(cfg.row?rad(84)*value:0));
  }
  pelvis.position.copy(mid(limbs.l.hip.getWorldPosition(V()),limbs.r.hip.getWorldPosition(V())));
- trunk.rotation.x=lean;el('phase').value=Math.round(value*100);el('percent').textContent=el('phase').value+' %';
+ // A hip hinge rotates the pelvis and trunk together around the femoral heads.
+ pelvis.rotation.x=(cfg.row||el('exercise').value==='hinge')?lean:0;
+ trunk.rotation.x=lean-pelvis.rotation.x;el('phase').value=Math.round(value*100);el('percent').textContent=el('phase').value+' %';
 }
 function pause(){playing=false;el('play').textContent='Abspielen'}
 el('exercise').onchange=()=>{
