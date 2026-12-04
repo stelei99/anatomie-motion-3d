@@ -149,6 +149,20 @@ for(const p of parts){
   if(/^hand/.test(n))parent=L.hand;
  }
  if(p.layer==='muscles'&&L&&/^(gluteal|iliopsoas|quadriceps|adductors|hamstrings|calf|shin_muscles)_/.test(n))bindLegMuscle(p,L);
+ else if(L&&/^chest_muscles_/.test(n)){
+  // This atlas group contains pectoralis major. Use proximity in the bind pose
+  // so its narrow humeral insertion follows the bone and its medial belly stays on the thorax.
+  const humerus=lookup['humerus_'+n.slice(-1)];
+  humerus.updateWorldMatrix(true,false);
+  const position=humerus.geometry.attributes.position;
+  const surface=Array.from({length:position.count},(_,i)=>V().fromBufferAttribute(position,i).applyMatrix4(humerus.matrixWorld));
+  const armLength=L.forearm.position.length();
+  bindAcrossJoints(p,[L.arm,trunk],[[armLength*.16,armLength*.12]],vertex=>{
+   let nearest=Infinity;
+   for(const point of surface)nearest=Math.min(nearest,vertex.distanceToSquared(point));
+   return Math.sqrt(nearest);
+  });
+ }
  else if(L&&/^rotator_cuff_/.test(n)){
   // Blend near the humeral head in bind pose; each side uses its own shoulder width.
   const head=Math.abs(L.arm.getWorldPosition(V()).x);
@@ -905,7 +919,7 @@ const requestedFocus=new URLSearchParams(location.search).get('fokus');
 const initialFocus={tiefe_huefte:'tiefe_huefte_l',gesaess:'gesaess_l',hueftbeuger:'flexors_l',wade:'wade_l',quadrizeps:'quadrizeps_l'}[requestedFocus]||requestedFocus;
 if(initialFocus&&Array.from(focus.options).some(option=>option.value===initialFocus)){
  focus.value=initialFocus;
- if(initialFocus.startsWith('schulter_'))el('exercise').value='lateral';
+ if(/^(schulter|chest_muscles)_/.test(initialFocus))el('exercise').value='lateral';
  if(boneFocus())el('bones').checked=true;
  if(requestedFocus==='wade'||initialFocus.startsWith('soleus_'))el('exercise').value='calf';
  el('joints').checked=false;
