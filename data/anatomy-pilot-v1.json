@@ -1,0 +1,237 @@
+{
+  "schemaVersion": "1.0.0",
+  "status": "pilot-review-required",
+  "coordinateConvention": "Landmarks refer to named bones; exact mesh-local coordinates must be calibrated against current 3D geometry.",
+  "structures": [
+    {
+      "id": "bone.calcaneus.left",
+      "kind": "bone",
+      "latin": "Calcaneus",
+      "de": "Fersenbein",
+      "side": "left",
+      "meshAliases": [
+        "calcaneus"
+      ],
+      "reviewStatus": "mesh-mapping-unverified"
+    },
+    {
+      "id": "bone.calcaneus.right",
+      "kind": "bone",
+      "latin": "Calcaneus",
+      "de": "Fersenbein",
+      "side": "right",
+      "meshAliases": [
+        "calcaneus"
+      ],
+      "reviewStatus": "mesh-mapping-unverified"
+    },
+    {
+      "id": "bone.tibia.left",
+      "kind": "bone",
+      "latin": "Tibia",
+      "de": "Schienbein",
+      "side": "left",
+      "meshAliases": [
+        "tibia"
+      ],
+      "reviewStatus": "mesh-mapping-unverified"
+    },
+    {
+      "id": "bone.tibia.right",
+      "kind": "bone",
+      "latin": "Tibia",
+      "de": "Schienbein",
+      "side": "right",
+      "meshAliases": [
+        "tibia"
+      ],
+      "reviewStatus": "mesh-mapping-unverified"
+    },
+    {
+      "id": "bone.fibula.left",
+      "kind": "bone",
+      "latin": "Fibula",
+      "de": "Wadenbein",
+      "side": "left",
+      "meshAliases": [
+        "fibula"
+      ],
+      "reviewStatus": "mesh-mapping-unverified"
+    },
+    {
+      "id": "bone.fibula.right",
+      "kind": "bone",
+      "latin": "Fibula",
+      "de": "Wadenbein",
+      "side": "right",
+      "meshAliases": [
+        "fibula"
+      ],
+      "reviewStatus": "mesh-mapping-unverified"
+    },
+    {
+      "id": "bone.femur.left",
+      "kind": "bone",
+      "latin": "Femur",
+      "de": "Oberschenkelknochen",
+      "side": "left",
+      "meshAliases": [
+        "femur"
+      ],
+      "reviewStatus": "mesh-mapping-unverified"
+    },
+    {
+      "id": "bone.femur.right",
+      "kind": "bone",
+      "latin": "Femur",
+      "de": "Oberschenkelknochen",
+      "side": "right",
+      "meshAliases": [
+        "femur"
+      ],
+      "reviewStatus": "mesh-mapping-unverified"
+    },
+    {
+      "id": "muscle.soleus.left",
+      "kind": "muscle",
+      "latin": "Musculus soleus",
+      "de": "Schollenmuskel",
+      "side": "left",
+      "originBoneIds": [
+        "bone.tibia.left",
+        "bone.fibula.left"
+      ],
+      "insertionBoneIds": [
+        "bone.calcaneus.left"
+      ],
+      "tendonIds": [
+        "tendon.calcaneal.left"
+      ],
+      "originDescription": "Posterior proximal tibia, fibula and tendinous arch of soleus",
+      "insertionDescription": "Posterior calcaneal tuberosity via calcaneal tendon",
+      "reviewStatus": "anatomical-description-only"
+    },
+    {
+      "id": "muscle.gastrocnemius.medial.left",
+      "kind": "muscle",
+      "latin": "Musculus gastrocnemius, caput mediale",
+      "de": "Zwillingswadenmuskel, medialer Kopf",
+      "side": "left",
+      "originBoneIds": [
+        "bone.femur.left"
+      ],
+      "insertionBoneIds": [
+        "bone.calcaneus.left"
+      ],
+      "tendonIds": [
+        "tendon.calcaneal.left"
+      ],
+      "reviewStatus": "anatomical-description-only"
+    },
+    {
+      "id": "muscle.gastrocnemius.lateral.left",
+      "kind": "muscle",
+      "latin": "Musculus gastrocnemius, caput laterale",
+      "de": "Zwillingswadenmuskel, lateraler Kopf",
+      "side": "left",
+      "originBoneIds": [
+        "bone.femur.left"
+      ],
+      "insertionBoneIds": [
+        "bone.calcaneus.left"
+      ],
+      "tendonIds": [
+        "tendon.calcaneal.left"
+      ],
+      "reviewStatus": "anatomical-description-only"
+    },
+    {
+      "id": "tendon.calcaneal.left",
+      "kind": "tendon",
+      "latin": "Tendo calcaneus",
+      "de": "Achillessehne",
+      "side": "left",
+      "originMuscleIds": [
+        "muscle.soleus.left",
+        "muscle.gastrocnemius.medial.left",
+        "muscle.gastrocnemius.lateral.left"
+      ],
+      "insertionBoneIds": [
+        "bone.calcaneus.left"
+      ],
+      "transition": "myotendinous junction and aponeurosis geometry to be verified",
+      "reviewStatus": "geometry-unverified"
+    },
+    {
+      "id": "muscle.soleus.right",
+      "kind": "muscle",
+      "latin": "Musculus soleus",
+      "de": "Schollenmuskel",
+      "side": "right",
+      "originBoneIds": [
+        "bone.tibia.right",
+        "bone.fibula.right"
+      ],
+      "insertionBoneIds": [
+        "bone.calcaneus.right"
+      ],
+      "tendonIds": [
+        "tendon.calcaneal.right"
+      ],
+      "originDescription": "Posterior proximal tibia, fibula and tendinous arch of soleus",
+      "insertionDescription": "Posterior calcaneal tuberosity via calcaneal tendon",
+      "reviewStatus": "anatomical-description-only"
+    },
+    {
+      "id": "muscle.gastrocnemius.medial.right",
+      "kind": "muscle",
+      "latin": "Musculus gastrocnemius, caput mediale",
+      "de": "Zwillingswadenmuskel, medialer Kopf",
+      "side": "right",
+      "originBoneIds": [
+        "bone.femur.right"
+      ],
+      "insertionBoneIds": [
+        "bone.calcaneus.right"
+      ],
+      "tendonIds": [
+        "tendon.calcaneal.right"
+      ],
+      "reviewStatus": "anatomical-description-only"
+    },
+    {
+      "id": "muscle.gastrocnemius.lateral.right",
+      "kind": "muscle",
+      "latin": "Musculus gastrocnemius, caput laterale",
+      "de": "Zwillingswadenmuskel, lateraler Kopf",
+      "side": "right",
+      "originBoneIds": [
+        "bone.femur.right"
+      ],
+      "insertionBoneIds": [
+        "bone.calcaneus.right"
+      ],
+      "tendonIds": [
+        "tendon.calcaneal.right"
+      ],
+      "reviewStatus": "anatomical-description-only"
+    },
+    {
+      "id": "tendon.calcaneal.right",
+      "kind": "tendon",
+      "latin": "Tendo calcaneus",
+      "de": "Achillessehne",
+      "side": "right",
+      "originMuscleIds": [
+        "muscle.soleus.right",
+        "muscle.gastrocnemius.medial.right",
+        "muscle.gastrocnemius.lateral.right"
+      ],
+      "insertionBoneIds": [
+        "bone.calcaneus.right"
+      ],
+      "transition": "myotendinous junction and aponeurosis geometry to be verified",
+      "reviewStatus": "geometry-unverified"
+    }
+  ]
+}
