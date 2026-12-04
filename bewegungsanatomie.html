@@ -79,7 +79,9 @@ function bindArmMuscle(part,limb){
  const wrist=limb.hand.getWorldPosition(V()).y,elbow=limb.forearm.getWorldPosition(V()).y;
  const forearmLength=limb.hand.position.length(),upperLength=limb.forearm.position.length();
  bindAcrossJoints(part,[limb.hand,limb.forearm,limb.arm],[
-  [wrist,forearmLength*.13],[elbow,upperLength*.22]
+  // Spread the forearm twist along the muscle bellies while the hand follows the wrist.
+  /^forearm_muscles_/.test(part.name)?[wrist+forearmLength*.46,forearmLength*.44]:[wrist,forearmLength*.13],
+  [elbow,upperLength*.22]
  ]);
 }
 function bindAcrossJoints(part,segments,limits,coordinate=p=>p.y){
@@ -1119,6 +1121,25 @@ const shadow=new THREE.Mesh(new THREE.PlaneGeometry(height*.62,height*.39),
  new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(shadowCanvas),transparent:true,depthWrite:false}));
 shadow.rotation.x=-Math.PI/2;shadow.position.set(target.x,bounds.min.y-.006,target.z);
 shadow.layers.set(1);shadow.renderOrder=-1;scene.add(shadow);camera.layers.enable(1);
+// Calibrate neutral rotation from the atlas landmarks for each side in the rest pose.
+function surfaceCenter(points){
+ return points.reduce((sum,p)=>sum.add(p),V()).divideScalar(points.length);
+}
+for(const [side,L] of Object.entries(limbs)){
+ const bone=name=>parts.find(p=>p.name===name+'_'+side).mesh;
+ const radius=bone('radius'),radialPoints=indexedPoints(radius),ulnarPoints=indexedPoints(bone('ulna'));
+ const forearmLength=L.hand.position.length();
+ const proximal=Math.max(...radialPoints.map(p=>p.y)),distal=Math.min(...ulnarPoints.map(p=>p.y));
+ const head=surfaceCenter(radialPoints.filter(p=>p.y>proximal-forearmLength*.05));
+ const wrist=surfaceCenter(ulnarPoints.filter(p=>p.y<distal+forearmLength*.05));
+ const axis=wrist.sub(head).normalize();
+ const across=surfaceCenter(indexedPoints(bone('mc2'))).sub(surfaceCenter(indexedPoints(bone('mc5')))).projectOnPlane(axis).normalize();
+ const forward=new THREE.Vector3(0,0,1).projectOnPlane(axis).normalize();
+ const neutralAngle=Math.atan2(axis.dot(V().crossVectors(across,forward)),across.dot(forward));
+ const rotation=joint(L.forearm,head,false);
+ rotation.attach(radius);rotation.attach(L.hand);
+ rotation.quaternion.setFromAxisAngle(axis,neutralAngle);
+}
 orbit.target.copy(target);orbit.enablePan=false;
 function cameraAt(x,z){const distance=camera.position.distanceTo(orbit.target)||height*1.78;camera.position.copy(orbit.target).add(new THREE.Vector3(x,.095,z).normalize().multiplyScalar(distance));orbit.update()}
 el('side').onclick=()=>cameraAt(1,0);el('front').onclick=()=>cameraAt(0,1);
