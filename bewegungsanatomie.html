@@ -887,8 +887,9 @@ function selectionCard(label,name){
 const focus=el('muscleFocus');
 const pelvicBones=new Set(['ilium','ischium','pubis','sacrum','coccyx']);
 const shoulderStructures=new Set(['scapula','clavicle','humerus',...Object.keys(cuffColors)]);
-function boneFocus(){return ['becken','schulter_l','schulter_r'].includes(focus.value)}
+function boneFocus(){return ['becken','brustkorb','schulter_l','schulter_r'].includes(focus.value)}
 for(const [id,title] of [['schulter_l','Schulter · links'],['schulter_r','Schulter · rechts']])focus.add(new Option(title,id));
+focus.add(new Option('Brustkorb · Rippen','brustkorb'));
 focus.add(new Option('Becken · Knochen','becken'));
 const focusSets={
  tiefe_huefte:['Tiefe Hüftaußenrotatoren',['piriformis','gemellus_superior','obturator_internus','gemellus_inferior','quadratus_femoris','obturator_externus']],
@@ -919,6 +920,7 @@ const requestedFocus=new URLSearchParams(location.search).get('fokus');
 const initialFocus={tiefe_huefte:'tiefe_huefte_l',gesaess:'gesaess_l',hueftbeuger:'flexors_l',wade:'wade_l',quadrizeps:'quadrizeps_l'}[requestedFocus]||requestedFocus;
 if(initialFocus&&Array.from(focus.options).some(option=>option.value===initialFocus)){
  focus.value=initialFocus;
+ if(initialFocus==='brustkorb')el('exercise').value='row';
  if(/^(schulter|chest_muscles)_/.test(initialFocus))el('exercise').value='lateral';
  if(boneFocus())el('bones').checked=true;
  if(requestedFocus==='wade'||initialFocus.startsWith('soleus_'))el('exercise').value='calf';
@@ -930,6 +932,7 @@ const companionSurface={
  tensor_fasciae_latae:'iliotibial_tract',gluteus_maximus:'iliotibial_tract'
 };
 function inFocus(name){
+ if(focus.value==='brustkorb')return /^rib_\d+_[lr]$|^sternum$|^T\d+$/.test(name);
  if(focus.value.startsWith('schulter_'))return shoulderStructures.has(structureKey(name))&&name.slice(-2)===focus.value.slice(-2);
  if(focus.value==='becken')return pelvicBones.has(structureKey(name));
  if(!focus.value||attachmentHighlights.has(name))return true;
@@ -997,7 +1000,7 @@ canvas.addEventListener('pointerup',e=>{
 function appearance(clearSelection=true){
  if(clearSelection){selectedParts.clear();el('selection').textContent='';showAttachments(el('muscles').checked?focus.value:'')}
  el('transparentMuscles').disabled=!el('muscles').checked||!el('bones').checked;
- const [,label,active]=exercises[el('exercise').value];el('groups').textContent=focus.value.startsWith('schulter_')?'Schulter · Rotatorenmanschette und Knochen · Bewegung angenähert':focus.value==='becken'?'Becken · Regionengrenzen im Modell angenähert':focus.value&&el('muscles').checked?'Muskelfokus: '+focus.selectedOptions[0].text:'Hervorgehoben: '+label;
+ const [,label,active]=exercises[el('exercise').value];el('groups').textContent=focus.value==='brustkorb'?'Brustkorb · 12 Rippenpaare':focus.value.startsWith('schulter_')?'Schulter · Rotatorenmanschette und Knochen · Bewegung angenähert':focus.value==='becken'?'Becken · Regionengrenzen im Modell angenähert':focus.value&&el('muscles').checked?'Muskelfokus: '+focus.selectedOptions[0].text:'Hervorgehoben: '+label;
  for(const {mesh,layer,name} of parts){
   const muscle=layer==='muscles',focused=Boolean(focus.value)&&el('muscles').checked;
   const overlay=muscle&&el('bones').checked&&el('transparentMuscles').checked;
@@ -1042,7 +1045,18 @@ function pose(value){
  trunk.rotation.x=lean;el('phase').value=Math.round(value*100);el('percent').textContent=el('phase').value+' %';
 }
 function pause(){playing=false;el('play').textContent='Abspielen'}
-el('exercise').onchange=()=>{pause();pose(0);appearance()};
+el('exercise').onchange=()=>{
+ pause();
+ const closeUp=Boolean(focus.value),previousCenter=orbit.target.clone();
+ pose(0);
+ if(closeUp){
+  // Keep the user's distance and viewing direction when a new exercise tilts the trunk.
+  const offset=camera.position.clone().sub(previousCenter);
+  frameMuscle();
+  camera.position.copy(orbit.target).add(offset);orbit.update();
+ }
+ appearance();
+};
 for(const k of ['bones','joints','muscles','transparentMuscles'])el(k).onchange=appearance;
 el('phase').oninput=()=>{pause();pose(Number(el('phase').value)/100)};
 el('play').onclick=()=>{if(playing)return pause();time=Math.acos(1-2*phase);playing=true;el('play').textContent='Pause'};
