@@ -2,9 +2,24 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#052640;color:#eaf7fd;font:16px system-ui}main{max-width:1000px;margin:auto;padding:16px}h1{font-size:1.5rem;margin:0 0 12px}.tools,fieldset{display:flex;flex-wrap:wrap;gap:12px;align-items:center}fieldset{border:1px solid #48738b;border-radius:10px;margin:12px 0}button,select{font:inherit;background:#07345b;color:white;border:1px solid #6997ad;padding:8px;border-radius:6px}canvas{width:100%;height:clamp(350px,61vh,700px);background:radial-gradient(ellipse at 50% 43%,#29485a 0%,#183549 43%,#0c273b 80%,#092236 100%);box-shadow:inset 0 0 0 1px #37566b;min-height:260px;display:block;border-radius:10px;touch-action:none}input{accent-color:#08a9ef}#phase{flex:1;min-width:90px}small,a{color:#c5e6f3}#status{min-height:1.4em}label{white-space:nowrap}
 body{background:linear-gradient(160deg,#0b3047,#061c2b 70%);min-height:100vh}main{padding:clamp(12px,3vw,28px)}h1{font-weight:650;letter-spacing:-.035em}.setup{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}.setup label{grid-column:1/-1;font-size:.8rem;color:#bdd1dc}.setup select{min-width:0;width:100%}button,select{min-height:42px;border-color:#41667c;border-radius:9px}fieldset{border:0;padding:0;gap:5px;margin:12px 0}legend{font-size:.8rem;color:#bdd1dc;margin-bottom:4px}fieldset label{display:inline-flex;align-items:center;gap:4px;padding:7px 8px;background:#12394e;border-radius:7px;font-size:.88rem}fieldset input{margin:0}canvas{border-radius:14px;background:radial-gradient(ellipse at 45% 34%,#365567,#1b3748 55%,#102a3c)}#selection:not(:empty){display:grid;gap:8px;padding:10px 12px;background:#103348;border-radius:10px;margin-top:6px}#selection section{padding-left:10px;border-left:3px solid #e98978}#selection section.bone{border-color:#edcc83}#selection b,#selection small{display:block}#selection b{font-weight:600}#status{font-size:.85rem;color:#bfd3de}@media(min-width:680px){.setup{grid-template-columns:auto minmax(170px,340px) auto auto;justify-content:start}.setup label{grid-column:auto}}
-.focusControl{display:flex;align-items:center;gap:8px;margin:10px 0}.focusControl select{min-width:0;max-width:100%;flex:1}@media(min-width:680px){.focusControl select{flex:0 1 420px}}#attachmentPanel:not(:empty){border-radius:10px;background:#103348;margin-top:8px;padding:12px}#attachmentPanel label{display:block;margin-top:8px;white-space:normal}#attachmentPanel select{max-width:100%}#attachmentPanel dl{margin:.65em 0;display:grid;grid-template-columns:auto 1fr;gap:.45em .8em}#attachmentPanel dt{color:#c6e4ed;font-weight:600}#attachmentPanel dd{margin:0}.attachmentActions{display:flex;flex-wrap:wrap;gap:6px}.attachmentActions button[aria-pressed=true]{outline:2px solid #ffcb05}#attachmentPanel small,#attachmentPanel a{display:block;margin-top:6px;font-size:.8rem}@media(max-width:480px){#attachmentPanel dl{display:block}#attachmentPanel dt:not(:first-child){margin-top:.45em}}</style><main><h1>Bewegungsanatomie</h1><div class="tools setup"><label for="exercise">Übung</label><select id="exercise"></select><button id="side">Seite</button><button id="front">Vorne</button></div>
+.focusControl{display:flex;align-items:center;gap:8px;margin:10px 0}.focusControl select{min-width:0;max-width:100%;flex:1}@media(min-width:680px){.focusControl select{flex:0 1 420px}}#attachmentPanel:not(:empty){border-radius:10px;background:#103348;margin-top:8px;padding:12px}#attachmentPanel label{display:block;margin-top:8px;white-space:normal}#attachmentPanel select{max-width:100%}#attachmentPanel dl{margin:.65em 0;display:grid;grid-template-columns:auto 1fr;gap:.45em .8em}#attachmentPanel dt{color:#c6e4ed;font-weight:600}#attachmentPanel dd{margin:0}.attachmentActions{display:flex;flex-wrap:wrap;gap:6px}.attachmentActions button[aria-pressed=true]{outline:2px solid #ffcb05}#attachmentPanel small,#attachmentPanel a{display:block;margin-top:6px;font-size:.8rem}@media(max-width:480px){#attachmentPanel dl{display:block}#attachmentPanel dt:not(:first-child){margin-top:.45em}}#muscleSidebar{display:none}
+@media(min-width:1050px){
+ main{max-width:1536px;display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,390px);gap:22px;align-items:start}
+ .modelColumn{min-width:0}#muscleSidebar{display:block;position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto;background:#103348;border:1px solid #37566b;border-radius:14px;padding:16px;scrollbar-color:#41667c #103348}
+ #muscleSidebar h2{font-size:1.04rem;margin:0 0 8px}#muscleSidebar section+section{border-top:1px solid #37566b;margin-top:14px;padding-top:14px}
+ #muscleSidebar input[type=search]{width:100%;padding:8px;color:#eaf7fd;background:#092839;border:1px solid #527084;border-radius:7px}
+ #muscleSidebar summary{cursor:pointer;padding:7px 0}#muscleSidebar details{border-bottom:1px solid #2a4b60}
+ .muscleRow{display:flex;align-items:center;gap:6px;padding:3px 0}.muscleRow[hidden]{display:none}.muscleRow button,#activeList button{min-height:28px;padding:3px 6px;text-align:left;font-size:.86rem}
+ .muscleRow button{background:transparent;border:0}.muscleRow button:hover,.muscleRow button:focus-visible{text-decoration:underline}
+ #activeList{display:flex;flex-wrap:wrap;gap:4px}#muscleSidebar #attachmentPanel{padding:0}#muscleSidebar dl{display:block}#muscleSidebar dd{margin-bottom:6px}
+ #filterTools{display:flex;gap:6px;margin:6px 0}#filterTools button{font-size:.82rem;min-height:32px;white-space:nowrap}#infoHint{font-size:.88rem;color:#c5e6f3}
+}</style><main><div class="modelColumn"><h1>Bewegungsanatomie</h1><div class="tools setup"><label for="exercise">Übung</label><select id="exercise"></select><button id="side">Seite</button><button id="front">Vorne</button></div>
 <fieldset><legend>Anatomische Ebenen</legend><label><input type="checkbox" id="muscles" checked> Muskeln</label><label><input type="checkbox" id="bones" checked> Knochen</label><label><input type="checkbox" id="joints" checked> Gelenkzentren</label><label><input type="checkbox" id="transparentMuscles"> Muskeln durchsichtig</label></fieldset><label class="focusControl" for="muscleFocus">Anatomischer Fokus <select id="muscleFocus"><option value="">Ganzkörper</option></select></label>
-<canvas id="view" aria-label="Drehbares anatomisches Modell"></canvas><div id="selection" role="status"></div><section id="attachmentPanel" aria-label="Muskelbefestigungen"></section><p id="status" role="status">Anatomiemodell wird geladen …</p><div class="tools"><button id="play" disabled>Abspielen</button><label for="phase">Bewegung</label><input id="phase" disabled type="range" min="0" max="100" value="0"><output id="percent">0 %</output></div><p id="groups"></p><small>Struktur antippen für Latein und Deutsch. Die Auswahl erscheint korallenrot (Muskel) oder goldgelb (Knochen). Dunkelrot markiert die hervorgehobenen Muskelgruppen. Gelbe Punkte markieren geschätzte Gelenkzentren. Faserverläufe und helle Sehnenübergänge sind schematisch dargestellt. Die Bewegungen sind kinematische Annäherungen. <a href="index.html">Zum Anatomieatlas</a></small></main>
+<canvas id="view" aria-label="Drehbares anatomisches Modell"></canvas><div id="selection" role="status"></div><section id="attachmentPanel" aria-label="Muskelbefestigungen"></section><p id="status" role="status">Anatomiemodell wird geladen …</p><div class="tools"><button id="play" disabled>Abspielen</button><label for="phase">Bewegung</label><input id="phase" disabled type="range" min="0" max="100" value="0"><output id="percent">0 %</output></div><p id="groups"></p><small>Struktur antippen für Latein und Deutsch. Die Auswahl erscheint korallenrot (Muskel) oder goldgelb (Knochen). Dunkelrot markiert die hervorgehobenen Muskelgruppen. Gelbe Punkte markieren geschätzte Gelenkzentren. Faserverläufe und helle Sehnenübergänge sind schematisch dargestellt. Die Bewegungen sind kinematische Annäherungen. <a href="index.html">Zum Anatomieatlas</a></small></div><aside id="muscleSidebar" aria-label="Muskelübersicht">
+<section><h2>Aktive Muskeln</h2><div id="activeList"></div><small>Zuordnung zur gewählten Übung</small></section>
+<section id="infoSlot"><h2>Muskeldetails</h2><p id="infoHint">Muskel am Modell oder in der Liste auswählen.</p></section>
+<section><h2>Muskeln ein- und ausblenden</h2><div id="filterTools"><input id="muscleSearch" type="search" aria-label="Muskel oder Gruppe suchen" placeholder="Muskel oder Gruppe suchen"><button id="resetVisibility">Alle einblenden</button></div><div id="visibilityList"></div></section>
+</aside></main>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -865,17 +880,38 @@ for(const group of ["chest_muscles_l","chest_muscles_r","foot_muscles_l","hand_m
  const side=group.match(/_[lr]$/)?.[0]||'';
  groupMembers[group]=Array.from(new Set(surfaceRuns[group][0].map(key=>key+side)));
 }
-const parentGroup=new Map();
-for(const [group,members] of Object.entries(groupMembers))for(const member of members)parentGroup.set(member,group);
 let attachmentHighlights=new Set(),attachmentColor=0;
+const muscleFunctions={
+ rectus_femoris:'Streckt das Knie und beugt die Hüfte.',vastus_medialis:'Streckt das Knie.',vastus_lateralis:'Streckt das Knie.',vastus_intermedius:'Streckt das Knie.',
+ gluteus_maximus:'Streckt die Hüfte und dreht den Oberschenkel nach außen.',gluteus_medius:'Spreizt das Bein ab und stabilisiert das Becken im Einbeinstand.',gluteus_minimus:'Spreizt das Bein ab und unterstützt die Innenrotation der Hüfte.',
+ gastro_medial:'Senkt den Vorfuß und unterstützt die Kniebeugung.',gastro_lateral:'Senkt den Vorfuß und unterstützt die Kniebeugung.',soleus:'Hebt bei aufgesetztem Vorfuß die Ferse.',
+ biceps_brachii:'Beugt den Ellenbogen und supiniert den Unterarm.',brachialis:'Beugt den Ellenbogen.',brachioradialis:'Beugt den Ellenbogen, besonders bei neutraler Unterarmstellung.',
+ deltoid:'Hebt den Arm seitlich. Die vorderen Fasern führen ihn nach vorn, die hinteren nach hinten.',
+ rhomboideus_major:'Zieht das Schulterblatt zur Wirbelsäule.',rhomboideus_minor:'Zieht das Schulterblatt zur Wirbelsäule.',
+ teres_major:'Führt den Oberarm heran, zieht ihn nach hinten und dreht ihn nach innen.',
+ semimembranosus:'Streckt die Hüfte und beugt das Knie.',semitendinosus:'Streckt die Hüfte und beugt das Knie.',biceps_femoris:'Beugt das Knie. Der lange Kopf streckt zusätzlich die Hüfte.',
+ pectoralis_major:'Führt den Oberarm heran und dreht ihn nach innen.',supraspinatus:'Unterstützt die Abduktion und stabilisiert den Oberarmkopf.',infraspinatus:'Dreht den Oberarm nach außen.',teres_minor:'Dreht den Oberarm nach außen.',subscapularis:'Dreht den Oberarm nach innen.',
+ longissimus_thoracis:'Streckt die Wirbelsäule und neigt sie zur gleichen Seite.',iliocostalis_lumborum:'Streckt die Wirbelsäule und neigt sie zur gleichen Seite.',trapezius:'Bewegt und stabilisiert das Schulterblatt. Die mittleren Fasern ziehen es zur Wirbelsäule.'
+};
+const primaryMuscles={
+ squat:'gluteus_maximus rectus_femoris vastus_medialis vastus_intermedius vastus_lateralis',
+ hinge:'gluteus_maximus semitendinosus semimembranosus biceps_femoris longissimus_thoracis iliocostalis_lumborum',
+ calf:'gastro_medial gastro_lateral soleus',curl:'brachialis biceps_brachii brachioradialis',lateral:'deltoid',raise:'deltoid',
+ row:'rhomboideus_major rhomboideus_minor trapezius deltoid teres_major brachialis biceps_brachii brachioradialis'
+};
+primaryMuscles.quarter=primaryMuscles.squat;primaryMuscles.alt=primaryMuscles.curl;
 function showAttachments(name){
  attachmentHighlights.clear();
  const panel=el('attachmentPanel');panel.replaceChildren();
  const key=structureKey(name),rows=attachments[key];
- if(!rows)return;
+ const muscle=parts.some(p=>p.name===name&&p.layer==='muscles');
+ el('infoHint').hidden=Boolean(rows||muscle);
+ if(!rows&&!muscle)return;
  const heading=document.createElement('strong');
- heading.textContent=anatomy[key][0]+' · '+anatomy[key][1]+(name.endsWith('_l')?' · links':name.endsWith('_r')?' · rechts':'');
+ heading.textContent=(anatomy[key]||[key,'']).slice(0,2).filter(Boolean).join(' · ')+(name.endsWith('_l')?' · links':name.endsWith('_r')?' · rechts':'');
  panel.append(heading);
+ const fn=document.createElement('p');fn.textContent='Funktion: '+(muscleFunctions[key]||'Für diese Struktur noch nicht hinterlegt.');panel.append(fn);
+ if(!rows){const note=document.createElement('small');note.textContent='Ursprung und Ansatz noch nicht einzeln hinterlegt.';panel.append(note);return}
  const fields=document.createElement('div');
  const render=row=>{
   attachmentHighlights.clear();fields.replaceChildren();
@@ -1002,6 +1038,83 @@ for(const [index,p] of parts.entries()){
  p.surface=p.mesh.material;
  p.pickMaterial=new THREE.MeshBasicMaterial({color:index+1,side:THREE.DoubleSide,toneMapped:false});
 }
+const desktop=matchMedia('(min-width:1050px)'),hiddenMuscles=new Set();
+const muscleParts=parts.filter(p=>p.layer==='muscles');
+const muscleLabel=name=>{const a=anatomy[structureKey(name)];return a?(a[1]&&a[1]!==a[0]?a[1]+' · '+a[0]:a[0]):name};
+function inspectMuscle(name){
+ selectedParts.clear();selectedParts.add(name);
+ el('selection').replaceChildren(selectionCard('Muskel',name));
+ showAttachments(name);appearance(false);
+}
+const categories=new Map();
+for(const p of muscleParts){
+ const key=structureKey(p.name);
+ const atlasGroup=Object.entries(surfaceRuns).find(([name,[members]])=>p.name===key+(name.match(/_[lr]$/)?.[0]||'')&&members.includes(key))?.[0];
+ const group=structureKey(atlasGroup||p.name);
+ if(!categories.has(group))categories.set(group,[]);
+ categories.get(group).push(p.name);
+}
+const activeFor=()=>primaryMuscles[el('exercise').value].split(' ');
+let lastExercise='';
+function refreshActive(){
+ if(lastExercise===el('exercise').value)return;
+ lastExercise=el('exercise').value;el('activeList').replaceChildren();
+ for(const key of activeFor()){
+  const members=muscleParts.filter(p=>structureKey(p.name)===key);
+  if(!members.length)continue;
+  const btn=document.createElement('button');btn.textContent=anatomy[key]?.[1]||key;
+  btn.onclick=()=>inspectMuscle((members.find(p=>p.mesh.visible)||members[0]).name);
+  el('activeList').append(btn);
+ }
+}
+const switches=[];
+function syncVisibility(){
+ for(const [input,names] of switches){
+  const count=names.filter(name=>!hiddenMuscles.has(name)).length;
+  input.checked=count===names.length;input.indeterminate=count>0&&count<names.length;
+ }
+}
+function checkbox(names,title){
+ const input=document.createElement('input');input.type='checkbox';input.checked=true;
+ input.setAttribute('aria-label',title);switches.push([input,names]);
+ input.onclick=e=>e.stopPropagation();
+ input.onchange=()=>{
+  for(const name of names){if(input.checked)hiddenMuscles.delete(name);else hiddenMuscles.add(name)}
+  syncVisibility();appearance();
+ };
+ return input;
+}
+const sections=[];
+for(const [group,names] of [...categories].sort(([a],[b])=>muscleLabel(a).localeCompare(muscleLabel(b),'de'))){
+ const box=document.createElement('details'),head=document.createElement('summary');
+ const title=anatomy[group]?.[1]||group;
+ head.append(checkbox(names,title),' '+title);box.append(head);
+ const rows=[];
+ for(const name of names.sort((a,b)=>muscleLabel(a).localeCompare(muscleLabel(b),'de'))){
+  const row=document.createElement('div'),button=document.createElement('button'),suffix=name.endsWith('_l')?' · links':name.endsWith('_r')?' · rechts':'';
+  row.className='muscleRow';const label=muscleLabel(name)+suffix;
+  button.textContent=label;button.onclick=()=>inspectMuscle(name);
+  row.append(checkbox([name],label),button);box.append(row);rows.push([row,label.toLocaleLowerCase('de')]);
+ }
+ sections.push([box,title.toLocaleLowerCase('de'),rows]);el('visibilityList').append(box);
+}
+el('muscleSearch').oninput=e=>{
+ const query=e.target.value.trim().toLocaleLowerCase('de');
+ for(const [box,title,rows] of sections){
+  let shown=false;
+  for(const [row,label] of rows){
+   row.hidden=!(title.includes(query)||label.includes(query));if(!row.hidden)shown=true;
+  }
+  box.hidden=!shown;box.open=Boolean(query)&&shown;
+ }
+};
+el('resetVisibility').onclick=()=>{hiddenMuscles.clear();syncVisibility();el('muscles').checked=true;appearance()};
+function dockInfo(){
+ if(desktop.matches)el('infoSlot').append(el('selection'),el('attachmentPanel'));
+ else el('view').after(el('selection'),el('attachmentPanel'));
+}
+dockInfo();desktop.addEventListener('change',()=>{dockInfo();appearance(false)});
+function sidebarAllows(name){return !desktop.matches||!hiddenMuscles.has(name)}
 function identify(event){
  const rect=canvas.getBoundingClientRect(),w=canvas.width,h=canvas.height;
  const x=Math.floor((event.clientX-rect.left)*w/rect.width),y=Math.floor((event.clientY-rect.top)*h/rect.height);
@@ -1015,7 +1128,7 @@ function identify(event){
   for(const marker of markers)marker.visible=false;
   for(const [layer,toggle,label] of [['muscles','muscles','Muskel'],['skeleton','bones','Skelett']]){
    if(!el(toggle).checked)continue;
-   for(const p of parts){p.mesh.visible=p.layer===layer&&((layer!=='muscles'&&!boneFocus())||inFocus(p.name));p.mesh.material=p.pickMaterial}
+   for(const p of parts){p.mesh.visible=p.layer===layer&&sidebarAllows(p.name)&&((layer!=='muscles'&&!boneFocus())||inFocus(p.name));p.mesh.material=p.pickMaterial}
    renderer.render(scene,pickCamera);
    renderer.readRenderTargetPixels(pickTarget,0,0,1,1,pixel);
    const hit=parts[(pixel[0]*65536+pixel[1]*256+pixel[2])-1];
@@ -1044,15 +1157,17 @@ canvas.addEventListener('pointerup',e=>{
 });
 
 function appearance(clearSelection=true){
+ refreshActive();
+ const activeKeys=activeFor();
  if(clearSelection){selectedParts.clear();el('selection').textContent='';showAttachments(el('muscles').checked?focus.value:'')}
  el('transparentMuscles').disabled=!el('muscles').checked||!el('bones').checked;
- const [,label,active]=exercises[el('exercise').value];el('groups').textContent=focus.value==='brustkorb'?'Brustkorb · 12 Rippenpaare':focus.value.startsWith('schulter_')?'Schulter · Rotatorenmanschette und Knochen · Bewegung angenähert':focus.value==='becken'?'Becken · Regionengrenzen im Modell angenähert':focus.value&&el('muscles').checked?'Muskelfokus: '+focus.selectedOptions[0].text:'Hervorgehoben: '+label;
+ const [,label]=exercises[el('exercise').value];el('groups').textContent=focus.value==='brustkorb'?'Brustkorb · 12 Rippenpaare':focus.value.startsWith('schulter_')?'Schulter · Rotatorenmanschette und Knochen · Bewegung angenähert':focus.value==='becken'?'Becken · Regionengrenzen im Modell angenähert':focus.value&&el('muscles').checked?'Muskelfokus: '+focus.selectedOptions[0].text:'Hervorgehoben: '+label;
  for(const {mesh,layer,name} of parts){
   const muscle=layer==='muscles',focused=Boolean(focus.value)&&el('muscles').checked;
   const overlay=muscle&&el('bones').checked&&el('transparentMuscles').checked;
-  mesh.visible=el(muscle?'muscles':'bones').checked&&((!muscle&&!boneFocus())||inFocus(name));
+  mesh.visible=sidebarAllows(name)&&el(muscle?'muscles':'bones').checked&&((!muscle&&!boneFocus())||inFocus(name));
   const mat=mesh.material,selected=selectedParts.has(name);
-  const group=parentGroup.get(name),working=active.test(name)||(group&&active.test(group)&&!(/upper_arm_muscles/.test(group)&&!/^biceps_brachii|^brachialis/.test(name)));
+  const working=activeKeys.includes(structureKey(name));
   const baseColor=anatomy[structureKey(name)]?.[2]??(muscle?0xba9094:0xeadcc4);
   mat.color.setHex(baseColor);
   if(muscle&&working)mat.color.lerp(new THREE.Color(0x92182b),.82);
