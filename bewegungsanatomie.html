@@ -13,9 +13,9 @@ body{background:linear-gradient(160deg,#0b3047,#061c2b 70%);min-height:100vh}mai
  .muscleRow button{background:transparent;border:0}.muscleRow button:hover,.muscleRow button:focus-visible{text-decoration:underline}
  #activeList{display:flex;flex-wrap:wrap;gap:4px}#muscleSidebar #attachmentPanel{padding:0}#muscleSidebar dl{display:block}#muscleSidebar dd{margin-bottom:6px}
  #filterTools{display:flex;gap:6px;margin:6px 0}#filterTools input{min-width:0}#filterTools button{font-size:.82rem;min-height:32px;white-space:nowrap}#infoHint{font-size:.88rem;color:#c5e6f3}
-}#exerciseGuide #activeList{display:grid;gap:8px}#activeList strong{display:block;font-size:.88rem;margin-bottom:3px}#activeList button{padding:4px 7px;min-height:30px;font-size:.85rem;margin:0 3px 3px 0}#trainingCue{color:#c6e4ed;font-size:.9rem;margin:.5em 0} .modelColumn #exerciseGuide{background:#103348;border-radius:10px;padding:12px;margin:10px 0}.modelColumn #exerciseGuide h2{font-size:1.04rem;margin:0 0 8px}</style><main><div class="modelColumn"><h1>Bewegungsanatomie</h1><div class="tools setup"><label for="exercise">Übung</label><select id="exercise"></select><button id="side">Seite</button><button id="front">Vorne</button></div>
+}#exerciseGuide #activeList{display:grid;gap:8px}#activeList strong{display:block;font-size:.88rem;margin-bottom:3px}#activeList button{padding:4px 7px;min-height:30px;font-size:.85rem;margin:0 3px 3px 0}#trainingCue{color:#c6e4ed;font-size:.9rem;margin:.5em 0} .modelColumn #exerciseGuide{background:#103348;border-radius:10px;padding:12px;margin:10px 0}.modelColumn #exerciseGuide h2{font-size:1.04rem;margin:0 0 8px}#layerActions[hidden]{display:none}#layerActions{margin:8px 0}#layerActions button{font-size:.87rem;min-height:36px}</style><main><div class="modelColumn"><h1>Bewegungsanatomie</h1><div class="tools setup"><label for="exercise">Übung</label><select id="exercise"></select><button id="side">Seite</button><button id="front">Vorne</button></div>
 <fieldset><legend>Anatomische Ebenen</legend><label><input type="checkbox" id="muscles" checked> Muskeln</label><label><input type="checkbox" id="bones" checked> Knochen</label><label><input type="checkbox" id="joints" checked> Gelenkzentren</label><label><input type="checkbox" id="transparentMuscles"> Muskeln durchsichtig</label></fieldset><label class="focusControl" for="muscleFocus">Anatomischer Fokus <select id="muscleFocus"><option value="">Ganzkörper</option></select></label>
-<canvas id="view" aria-label="Drehbares anatomisches Modell"></canvas><div id="selection" role="status"></div><section id="attachmentPanel" aria-label="Muskelbefestigungen"></section><p id="status" role="status">Anatomiemodell wird geladen …</p><div class="tools"><button id="play" disabled>Abspielen</button><label for="phase">Bewegung</label><input id="phase" disabled type="range" min="0" max="100" value="0"><output id="percent">0 %</output></div><p id="groups"></p><small>Struktur antippen für Latein und Deutsch. Die Auswahl erscheint korallenrot (Muskel) oder goldgelb (Knochen). Dunkelrot markiert die hervorgehobenen Muskelgruppen. Gelbe Punkte markieren geschätzte Gelenkzentren. Faserverläufe und helle Sehnenübergänge sind schematisch dargestellt. Die Bewegungen sind kinematische Annäherungen. <a href="index.html">Zum Anatomieatlas</a></small></div><aside id="muscleSidebar" aria-label="Muskelübersicht">
+<canvas id="view" aria-label="Drehbares anatomisches Modell"></canvas><div id="selection" role="status"></div><div id="layerActions" class="attachmentActions" hidden><button id="isolatePicked">Muskel isolieren</button><button id="hidePicked">Ausblenden</button><button id="undoLayer">Eine Ebene zurück</button></div><section id="attachmentPanel" aria-label="Muskelbefestigungen"></section><p id="status" role="status">Anatomiemodell wird geladen …</p><div class="tools"><button id="play" disabled>Abspielen</button><label for="phase">Bewegung</label><input id="phase" disabled type="range" min="0" max="100" value="0"><output id="percent">0 %</output></div><p id="groups"></p><small>Struktur antippen für Latein und Deutsch. Die Auswahl erscheint korallenrot (Muskel) oder goldgelb (Knochen). Dunkelrot markiert die hervorgehobenen Muskelgruppen. Gelbe Punkte markieren geschätzte Gelenkzentren. Faserverläufe und helle Sehnenübergänge sind schematisch dargestellt. Die Bewegungen sind kinematische Annäherungen. <a href="index.html">Zum Anatomieatlas</a></small></div><aside id="muscleSidebar" aria-label="Muskelübersicht">
 <section id="exerciseGuide"><h2>Was arbeitet bei dieser Übung?</h2><div id="activeList"></div><p id="trainingCue"></p></section>
 <section id="infoSlot"><h2>Muskeldetails</h2><p id="infoHint">Muskel am Modell oder in der Liste auswählen.</p></section>
 <section><h2>Muskeln ein- und ausblenden</h2><div id="filterTools"><input id="muscleSearch" type="search" aria-label="Muskel oder Gruppe suchen" placeholder="Muskel oder Gruppe suchen"><button id="resetVisibility">Alle einblenden</button></div><div id="visibilityList"></div></section>
@@ -1034,9 +1034,10 @@ function inFocus(name){
  if(members)return name.slice(-2)===focus.value.slice(-2)&&members.includes(structureKey(name));
  const side=focus.value.match(/_[lr]$/)?.[0];
  const companion=companionSurface[structureKey(focus.value)];
- return name===focus.value||Boolean(side&&companion&&name===companion+side);
+ return name===focus.value||Boolean(!strictIsolation&&side&&companion&&name===companion+side);
 }
 focus.onchange=()=>{
+ strictIsolation=false;
  if(boneFocus())el('bones').checked=true;
  else if(focus.value)el('muscles').checked=true;
  appearance();frameMuscle();
@@ -1052,6 +1053,51 @@ for(const [index,p] of parts.entries()){
 const desktop=matchMedia('(min-width:760px)'),hiddenMuscles=new Set();
 const muscleParts=parts.filter(p=>p.layer==='muscles');
 const muscleLabel=name=>{const a=anatomy[structureKey(name)];return a?(a[1]&&a[1]!==a[0]?a[1]+' · '+a[0]:a[0]):name};
+let strictIsolation=false;
+const layerHistory=[];
+const layerToggles=['muscles','bones','joints','transparentMuscles'];
+const pickedMuscle=()=>muscleParts.find(p=>selectedParts.has(p.name));
+function snapshotLayer(){
+ return {focus:focus.value,strictIsolation,hidden:[...hiddenMuscles],toggles:layerToggles.map(id=>el(id).checked),
+  selection:[...selectedParts],position:camera.position.clone(),target:orbit.target.clone()};
+}
+function restoreLayer(state){
+ focus.value=state.focus;strictIsolation=state.strictIsolation;hiddenMuscles.clear();
+ for(const name of state.hidden)hiddenMuscles.add(name);
+ layerToggles.forEach((id,i)=>el(id).checked=state.toggles[i]);
+ camera.position.copy(state.position);orbit.target.copy(state.target);orbit.update();
+ selectedParts.clear();el('selection').replaceChildren();
+ for(const name of state.selection){
+  selectedParts.add(name);
+  el('selection').append(selectionCard(muscleParts.some(p=>p.name===name)?'Muskel':'Skelett',name));
+ }
+ showAttachments(pickedMuscle()?.name||focus.value);syncVisibility();appearance(false);
+}
+function updateLayerActions(){
+ const picked=pickedMuscle();
+ el('layerActions').hidden=!picked&&!layerHistory.length;
+ el('isolatePicked').disabled=!picked||(strictIsolation&&focus.value===picked.name&&!el('bones').checked&&!el('joints').checked&&picked.mesh.visible);
+ el('hidePicked').disabled=!picked?.mesh.visible;
+ el('undoLayer').disabled=!layerHistory.length;
+}
+el('isolatePicked').onclick=()=>{
+ const name=pickedMuscle().name;
+ layerHistory.push(snapshotLayer());
+ focus.value=name;strictIsolation=true;hiddenMuscles.delete(name);
+ for(const id of layerToggles)el(id).checked=id==='muscles';
+ syncVisibility();inspectMuscle(name);frameMuscle();
+};
+el('hidePicked').onclick=()=>{
+ const name=pickedMuscle().name;
+ const previous=layerHistory[layerHistory.length-1];
+ layerHistory.push(snapshotLayer());
+ if(focus.value===name){
+  if(previous&&previous.focus!==name)restoreLayer(previous);
+  else {focus.value='';frameMuscle()}
+ }
+ hiddenMuscles.add(name);syncVisibility();appearance();
+};
+el('undoLayer').onclick=()=>{if(layerHistory.length)restoreLayer(layerHistory.pop())};
 function inspectMuscle(name){
  selectedParts.clear();selectedParts.add(name);
  el('selection').replaceChildren(selectionCard('Muskel',name));
@@ -1153,11 +1199,11 @@ el('muscleSearch').oninput=e=>{
 el('resetVisibility').onclick=()=>{hiddenMuscles.clear();syncVisibility();el('muscles').checked=true;appearance()};
 function dockInfo(){
  if(desktop.matches)el('muscleSidebar').prepend(el('exerciseGuide'));else el('groups').after(el('exerciseGuide'));
- if(desktop.matches)el('infoSlot').append(el('selection'),el('attachmentPanel'));
- else el('view').after(el('selection'),el('attachmentPanel'));
+ if(desktop.matches)el('infoSlot').append(el('selection'),el('layerActions'),el('attachmentPanel'));
+ else el('view').after(el('selection'),el('layerActions'),el('attachmentPanel'));
 }
 dockInfo();desktop.addEventListener('change',()=>{dockInfo();appearance(false)});
-function sidebarAllows(name){return !desktop.matches||!hiddenMuscles.has(name)}
+function sidebarAllows(name){return !hiddenMuscles.has(name)}
 function identify(event){
  const rect=canvas.getBoundingClientRect(),w=canvas.width,h=canvas.height;
  const x=Math.floor((event.clientX-rect.left)*w/rect.width),y=Math.floor((event.clientY-rect.top)*h/rect.height);
@@ -1223,6 +1269,7 @@ function appearance(clearSelection=true){
   mat.transparent=overlay;mat.opacity=overlay?(selected?.71:working?.83:.42):1;mat.depthWrite=!overlay;mat.needsUpdate=true;
  }
  for(const m of markers)m.visible=el('joints').checked&&!boneFocus();
+ updateLayerActions();
 }
 let phase=0,playing=false,time=0;
 const shoulderRotation=new THREE.Quaternion();
