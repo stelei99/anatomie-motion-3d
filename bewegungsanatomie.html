@@ -14,7 +14,7 @@ body{background:linear-gradient(160deg,#0b3047,#061c2b 70%);min-height:100vh}mai
  #activeList{display:flex;flex-wrap:wrap;gap:4px}#muscleSidebar #attachmentPanel{padding:0}#muscleSidebar dl{display:block}#muscleSidebar dd{margin-bottom:6px}
  #filterTools{display:flex;gap:6px;margin:6px 0}#filterTools input{min-width:0}#filterTools button{font-size:.82rem;min-height:32px;white-space:nowrap}#infoHint{font-size:.88rem;color:#c5e6f3}
 }#exerciseGuide #activeList{display:grid;gap:8px}#activeList strong{display:block;font-size:.88rem;margin-bottom:3px}#activeList button{padding:4px 7px;min-height:30px;font-size:.85rem;margin:0 3px 3px 0}#trainingCue{color:#c6e4ed;font-size:.9rem;margin:.5em 0} .modelColumn #exerciseGuide{background:#103348;border-radius:10px;padding:12px;margin:10px 0}.modelColumn #exerciseGuide h2{font-size:1.04rem;margin:0 0 8px}#layerActions[hidden]{display:none}#layerActions{margin:8px 0}#layerActions button{font-size:.87rem;min-height:36px}</style><main><div class="modelColumn"><h1>Bewegungsanatomie</h1><div class="tools setup"><label for="exercise">Übung</label><select id="exercise"></select><button id="side">Seite</button><button id="front">Vorne</button></div>
-<fieldset><legend>Anatomische Ebenen</legend><label><input type="checkbox" id="muscles" checked> Muskeln</label><label><input type="checkbox" id="bones" checked> Knochen</label><label><input type="checkbox" id="joints" checked> Gelenkzentren</label><label><input type="checkbox" id="transparentMuscles"> Muskeln durchsichtig</label></fieldset><label class="focusControl" for="muscleFocus">Anatomischer Fokus <select id="muscleFocus"><option value="">Ganzkörper</option></select></label>
+<fieldset><legend>Anatomische Ebenen</legend><label><input type="checkbox" id="muscles" checked> Muskeln</label><label><input type="checkbox" id="bones" checked> Knochen</label><label><input type="checkbox" id="ligaments"> Kniebänder</label><label><input type="checkbox" id="joints" checked> Gelenkzentren</label><label><input type="checkbox" id="transparentMuscles"> Muskeln durchsichtig</label></fieldset><label class="focusControl" for="muscleFocus">Anatomischer Fokus <select id="muscleFocus"><option value="">Ganzkörper</option></select></label>
 <canvas id="view" aria-label="Drehbares anatomisches Modell"></canvas><div id="selection" role="status"></div><div id="layerActions" class="attachmentActions" hidden><button id="isolatePicked">Muskel isolieren</button><button id="hidePicked">Ausblenden</button><button id="undoLayer">Eine Ebene zurück</button></div><section id="attachmentPanel" aria-label="Muskelbefestigungen"></section><p id="status" role="status">Anatomiemodell wird geladen …</p><div class="tools"><button id="play" disabled>Abspielen</button><label for="phase">Bewegung</label><input id="phase" disabled type="range" min="0" max="100" value="0"><output id="percent">0 %</output></div><p id="groups"></p><small>Struktur antippen für Latein und Deutsch. Die Auswahl erscheint korallenrot (Muskel) oder goldgelb (Knochen). Dunkelrot markiert die hervorgehobenen Muskelgruppen. Gelbe Punkte markieren geschätzte Gelenkzentren. Faserverläufe und helle Sehnenübergänge sind schematisch dargestellt. Die Bewegungen sind kinematische Annäherungen. Latissimus-Geometrie aus <a href="https://github.com/organui/muscles-3d">BodyParts3D via organui</a>, © DBCLS, <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 JP</a>, seitengetrennt und ans Modell angepasst. <a href="index.html">Zum Anatomieatlas</a></small></div><aside id="muscleSidebar" aria-label="Muskelübersicht">
 <section id="exerciseGuide"><h2>Was arbeitet bei dieser Übung?</h2><div id="activeList"></div><p id="trainingCue"></p></section>
 <section id="infoSlot"><h2>Muskeldetails</h2><p id="infoHint">Muskel am Modell oder in der Liste auswählen.</p></section>
@@ -320,6 +320,47 @@ function indexedPoints(mesh){
  const g=mesh.geometry;
  return Array.from(new Set(g.index.array),i=>V().fromBufferAttribute(g.attributes.position,i).applyMatrix4(mesh.matrixWorld));
 }
+// Approximate attachment sites from the articular ends of the atlas bones.
+const kneeBands={
+ acl:['Ligamentum cruciatum anterius','Vorderes Kreuzband','Bremst das Vorschieben des Schienbeins gegenüber dem Oberschenkel.',[.18,.19,-.25],[-.04,-.04,.23],'tibia',.055],
+ pcl:['Ligamentum cruciatum posterius','Hinteres Kreuzband','Bremst das Zurückgleiten des Schienbeins gegenüber dem Oberschenkel.',[-.17,.23,.06],[.01,-.11,-.39],'tibia',.068],
+ mcl:['Ligamentum collaterale tibiale','Innenband','Stabilisiert die Innenseite des Knies gegen seitliches Aufklappen.',[-.49,.22,.02],[-.35,-.65,.06],'tibia',.083],
+ lcl:['Ligamentum collaterale fibulare','Außenband','Stabilisiert die Außenseite des Knies gegen seitliches Aufklappen.',[.49,.21,-.06],[.51,-.22,-.16],'fibula',.039]
+};
+const movingBands=[];
+for(const side of ['l','r']){
+ const sign=side==='l'?1:-1,L=limbs[side];
+ const surfaces=Object.fromEntries(['femur','tibia','fibula'].map(key=>{
+  const part=parts.find(p=>p.name===key+'_'+side);
+  return [key,indexedPoints(part.mesh)];
+ }));
+ const bottom=Math.min(...surfaces.femur.map(v=>v.y));
+ const condyles=surfaces.femur.filter(v=>v.y<bottom+.045);
+ const box=new THREE.Box3().setFromPoints(condyles),width=box.max.x-box.min.x;
+ const center=box.getCenter(V());
+ center.y=(bottom+Math.max(...surfaces.tibia.map(v=>v.y)))/2;
+ function anchor(key,[x,y,z]){
+  const target=center.clone().addScaledVector(V().set(x*sign,y,z),width);
+  return surfaces[key].reduce((a,b)=>a.distanceToSquared(target)<b.distanceToSquared(target)?a:b).clone();
+ }
+ for(const [key,[,,,proximal,distal,bone,radius]] of Object.entries(kneeBands)){
+  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,12),new THREE.MeshStandardMaterial({roughness:.8}));
+  mesh.name=key+'_'+side;scene.add(mesh);
+  movingBands.push({mesh,L,from:L.thigh.worldToLocal(anchor('femur',proximal)),to:L.shin.worldToLocal(anchor(bone,distal)),radius:width*radius,key});
+  parts.push({mesh,layer:'ligaments',name:mesh.name});
+ }
+}
+const bandStart=V(),bandEnd=V(),bandAxis=V().set(0,1,0);
+function positionKneeBands(){
+ for(const {mesh,L,from,to,radius,key} of movingBands){
+  L.thigh.localToWorld(bandStart.copy(from));L.shin.localToWorld(bandEnd.copy(to));
+  mesh.position.copy(bandStart).lerp(bandEnd,.5);
+  bandEnd.sub(bandStart);
+  mesh.scale.set(key==='mcl'?radius*.45:radius,bandEnd.length(),radius);
+  mesh.quaternion.setFromUnitVectors(bandAxis,bandEnd.normalize());
+ }
+}
+positionKneeBands();
 const sternumPoints=indexedPoints(lookup.sternum);
 const sternumBox=new THREE.Box3().setFromPoints(sternumPoints);
 const sternumHeight=sternumBox.max.y-sternumBox.min.y;
@@ -514,6 +555,7 @@ function finishMuscleSurface(part){
 for(const part of parts)if(part.layer==='muscles')finishMuscleSurface(part);
 
 const anatomy={
+ ...Object.fromEntries(Object.entries(kneeBands).map(([key,[latin,german]])=>[key,[latin,german,0x71bfb7]])),
  gluteus_maximus:['Musculus gluteus maximus','Großer Gesäßmuskel',0xa94e56],
  gluteus_medius:['Musculus gluteus medius','Mittlerer Gesäßmuskel',0xc77a72],
  gluteus_minimus:['Musculus gluteus minimus','Kleiner Gesäßmuskel',0x945969],
@@ -997,12 +1039,16 @@ function selectionCard(label,name){
  const card=document.createElement('section'),title=document.createElement('b'),detail=document.createElement('small');
  if(label==='Skelett')card.className='bone';
  title.textContent=latin;detail.textContent=[label,german,side].filter(Boolean).join(' · ');
- card.append(title,detail);return card;
+ card.append(title,detail);
+ if(label==='Band'){const note=document.createElement('small');note.textContent=kneeBands[structureKey(name)][2];card.append(note)}
+ return card;
 }
 const focus=el('muscleFocus');
 const pelvicBones=new Set(['ilium','ischium','pubis','sacrum','coccyx']);
 const shoulderStructures=new Set(['scapula','clavicle','humerus',...Object.keys(cuffColors)]);
-function boneFocus(){return ['becken','brustkorb','schulter_l','schulter_r'].includes(focus.value)}
+const kneeFocus=()=>focus.value.startsWith('knie_');
+for(const [side,label] of [['l','links'],['r','rechts']])focus.add(new Option('Knie · Bänder · '+label,'knie_'+side));
+function boneFocus(){return kneeFocus()||['becken','brustkorb','schulter_l','schulter_r'].includes(focus.value)}
 for(const [id,title] of [['schulter_l','Schulter · links'],['schulter_r','Schulter · rechts']])focus.add(new Option(title,id));
 focus.add(new Option('Brustkorb · Rippen','brustkorb'));
 focus.add(new Option('Becken · Knochen','becken'));
@@ -1037,6 +1083,7 @@ if(initialFocus&&Array.from(focus.options).some(option=>option.value===initialFo
  focus.value=initialFocus;
  if(initialFocus==='brustkorb')el('exercise').value='row';
  if(/^(schulter|chest_muscles)_/.test(initialFocus))el('exercise').value='lateral';
+ if(kneeFocus())el('ligaments').checked=true;
  if(boneFocus())el('bones').checked=true;
  if(requestedFocus==='wade'||initialFocus.startsWith('soleus_'))el('exercise').value='calf';
  el('joints').checked=false;
@@ -1052,6 +1099,7 @@ const companionSurface={
  tensor_fasciae_latae:'iliotibial_tract',gluteus_maximus:'iliotibial_tract'
 };
 function inFocus(name){
+ if(kneeFocus())return name.slice(-2)===focus.value.slice(-2)&&(Object.hasOwn(kneeBands,structureKey(name))||['femur','tibia','fibula','patella'].includes(structureKey(name)));
  if(focus.value==='brustkorb')return /^(rib|costal_cartilage)_\d+_[lr]$|^sternum$|^T\d+$/.test(name);
  if(focus.value.startsWith('schulter_'))return shoulderStructures.has(structureKey(name))&&name.slice(-2)===focus.value.slice(-2);
  if(focus.value==='becken')return pelvicBones.has(structureKey(name));
@@ -1065,6 +1113,7 @@ function inFocus(name){
 }
 focus.onchange=()=>{
  strictIsolation=false;
+ if(kneeFocus())el('ligaments').checked=true;
  if(boneFocus())el('bones').checked=true;
  else if(focus.value)el('muscles').checked=true;
  appearance();frameMuscle();
@@ -1082,7 +1131,7 @@ const muscleParts=parts.filter(p=>p.layer==='muscles');
 const muscleLabel=name=>{const a=anatomy[structureKey(name)];return a?(a[1]&&a[1]!==a[0]?a[1]+' · '+a[0]:a[0]):name};
 let strictIsolation=false;
 const layerHistory=[];
-const layerToggles=['muscles','bones','joints','transparentMuscles'];
+const layerToggles=['muscles','bones','joints','transparentMuscles','ligaments'];
 const pickedMuscle=()=>muscleParts.find(p=>selectedParts.has(p.name));
 function snapshotLayer(){
  return {focus:focus.value,strictIsolation,hidden:[...hiddenMuscles],toggles:layerToggles.map(id=>el(id).checked),
@@ -1096,7 +1145,7 @@ function restoreLayer(state){
  selectedParts.clear();el('selection').replaceChildren();
  for(const name of state.selection){
   selectedParts.add(name);
-  el('selection').append(selectionCard(muscleParts.some(p=>p.name===name)?'Muskel':'Skelett',name));
+  el('selection').append(selectionCard(kneeBands[structureKey(name)]?'Band':muscleParts.some(p=>p.name===name)?'Muskel':'Skelett',name));
  }
  showAttachments(pickedMuscle()?.name||focus.value);syncVisibility();appearance(false);
 }
@@ -1254,7 +1303,7 @@ function identify(event){
  showAttachments(hit?.layer==='muscles'?hit.name:(el('muscles').checked?focus.value:''));
  appearance(false);
  if(hit){
-  const label=hit.name.startsWith('costal_cartilage_')?'Knorpel':hit.name.startsWith('achilles_')?'Sehne':hit.name.startsWith('iliotibial_tract_')?'Faszie':hit.layer==='muscles'?'Muskel':'Skelett';
+  const label=hit.layer==='ligaments'?'Band':hit.name.startsWith('costal_cartilage_')?'Knorpel':hit.name.startsWith('achilles_')?'Sehne':hit.name.startsWith('iliotibial_tract_')?'Faszie':hit.layer==='muscles'?'Muskel':'Skelett';
   el('selection').replaceChildren(selectionCard(label,hit.name));
  }else el('selection').textContent='Keine Struktur an dieser Stelle getroffen.';
 }
@@ -1276,11 +1325,11 @@ function appearance(clearSelection=true){
  const activeKeys=activeFor();
  if(clearSelection){selectedParts.clear();el('selection').textContent='';showAttachments(el('muscles').checked?focus.value:'')}
  el('transparentMuscles').disabled=!el('muscles').checked||!el('bones').checked;
- const [,label]=exercises[el('exercise').value];el('groups').textContent=focus.value==='brustkorb'?'Brustkorb · 12 Rippenpaare':focus.value.startsWith('schulter_')?'Schulter · Rotatorenmanschette und Knochen · Bewegung angenähert':focus.value==='becken'?'Becken · Regionengrenzen im Modell angenähert':focus.value&&el('muscles').checked?'Muskelfokus: '+focus.selectedOptions[0].text:'Hervorgehoben: '+label;
+ const [,label]=exercises[el('exercise').value];el('groups').textContent=kneeFocus()?'Kniebänder · Verlauf und Befestigungen schematisch. Knochen ausblenden, um die Kreuzbänder zu sehen.':focus.value==='brustkorb'?'Brustkorb · 12 Rippenpaare':focus.value.startsWith('schulter_')?'Schulter · Rotatorenmanschette und Knochen · Bewegung angenähert':focus.value==='becken'?'Becken · Regionengrenzen im Modell angenähert':focus.value&&el('muscles').checked?'Muskelfokus: '+focus.selectedOptions[0].text:'Hervorgehoben: '+label;
  for(const {mesh,layer,name} of parts){
   const muscle=layer==='muscles',focused=Boolean(focus.value)&&el('muscles').checked;
   const overlay=muscle&&el('bones').checked&&el('transparentMuscles').checked;
-  mesh.visible=sidebarAllows(name)&&el(muscle?'muscles':'bones').checked&&((!muscle&&!boneFocus())||inFocus(name));
+  mesh.visible=layer==='ligaments'?el('ligaments').checked&&(!focus.value||kneeFocus()&&inFocus(name)):sidebarAllows(name)&&el(muscle?'muscles':'bones').checked&&((!muscle&&!boneFocus())||inFocus(name));
   const mat=mesh.material,selected=selectedParts.has(name);
   const working=activeKeys.includes(structureKey(name));
   const baseColor=anatomy[structureKey(name)]?.[2]??(muscle?0xba9094:0xeadcc4);
@@ -1299,7 +1348,10 @@ function appearance(clearSelection=true){
 }
 let phase=0,playing=false,time=0;
 const shoulderRotation=new THREE.Quaternion();
+const previousKnee=V(),kneeShift=V();
 function pose(value){
+ const trackedKnee=kneeFocus()?limbs[focus.value.slice(-1)].thigh:null;
+ if(trackedKnee)trackedKnee.getWorldPosition(previousKnee);
  phase=value;const cfg=exercises[el('exercise').value][3],angle=k=>rad(cfg[k]||0)*value;
  const lean=cfg.row?rad(48):angle('trunk'),shin=cfg.row?rad(3):angle('shin'),thigh=cfg.row?rad(-15):angle('thigh');
  for(const [s,L] of Object.entries(limbs)){
@@ -1321,7 +1373,12 @@ function pose(value){
  pelvis.position.copy(mid(limbs.l.hip.getWorldPosition(V()),limbs.r.hip.getWorldPosition(V())));
  // A hip hinge rotates the pelvis and trunk together around the femoral heads.
  pelvis.rotation.x=(cfg.row||el('exercise').value==='hinge')?lean:0;
- trunk.rotation.x=lean-pelvis.rotation.x;el('phase').value=Math.round(value*100);el('percent').textContent=el('phase').value+' %';
+ trunk.rotation.x=lean-pelvis.rotation.x;positionKneeBands();
+ if(trackedKnee){
+  trackedKnee.getWorldPosition(kneeShift).sub(previousKnee);
+  orbit.target.add(kneeShift);camera.position.add(kneeShift);orbit.update();
+ }
+ el('phase').value=Math.round(value*100);el('percent').textContent=el('phase').value+' %';
 }
 function pause(){playing=false;el('play').textContent='Abspielen'}
 el('exercise').onchange=()=>{
@@ -1336,7 +1393,7 @@ el('exercise').onchange=()=>{
  }
  appearance();
 };
-for(const k of ['bones','joints','muscles','transparentMuscles'])el(k).onchange=appearance;
+for(const k of ['bones','joints','muscles','transparentMuscles','ligaments'])el(k).onchange=appearance;
 el('phase').oninput=()=>{pause();pose(Number(el('phase').value)/100)};
 el('play').onclick=()=>{if(playing)return pause();time=Math.acos(1-2*phase);playing=true;el('play').textContent='Pause'};
 const bounds=new THREE.Box3();
@@ -1382,7 +1439,10 @@ function frameMuscle(){
  const direction=camera.position.clone().sub(orbit.target).normalize();
  let distance=height*1.78;
  orbit.target.copy(target);
- if(focus.value){
+ if(kneeFocus()){
+  const L=limbs[focus.value.slice(-1)];
+  orbit.target.copy(L.thigh.getWorldPosition(V()));distance=height*.19;
+ }else if(focus.value){
   const box=new THREE.Box3(),point=V();
   scene.updateMatrixWorld(true);
   for(const {mesh,name,layer} of parts){
