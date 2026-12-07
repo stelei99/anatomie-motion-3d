@@ -1210,27 +1210,29 @@ function identify(event){
  if(x<0||x>=w||y<0||y>=h)return;
  pickCamera.copy(camera);pickCamera.layers.set(0);pickCamera.setViewOffset(w,h,x,y,1,1);
  selectedParts.clear();
- let chosenMuscle=null;
- const results=[],originalTarget=renderer.getRenderTarget(),background=renderer.getClearColor(new THREE.Color());
+ let hit;
+ const originalTarget=renderer.getRenderTarget(),background=renderer.getClearColor(new THREE.Color());
+ const clearAlpha=renderer.getClearAlpha(),visibleMarkers=markers.filter(marker=>marker.visible);
  try{
   renderer.setRenderTarget(pickTarget);renderer.setClearColor(0);
-  for(const marker of markers)marker.visible=false;
-  for(const [layer,toggle,label] of [['muscles','muscles','Muskel'],['skeleton','bones','Skelett']]){
-   if(!el(toggle).checked)continue;
-   for(const p of parts){p.mesh.visible=p.layer===layer&&sidebarAllows(p.name)&&((layer!=='muscles'&&!boneFocus())||inFocus(p.name));p.mesh.material=p.pickMaterial}
-   renderer.render(scene,pickCamera);
-   renderer.readRenderTargetPixels(pickTarget,0,0,1,1,pixel);
-   const hit=parts[(pixel[0]*65536+pixel[1]*256+pixel[2])-1];
-   if(hit){if(layer==='muscles')chosenMuscle=hit.name;selectedParts.add(hit.name);results.push(selectionCard(hit.name.startsWith('costal_cartilage_')?'Knorpel':hit.name.startsWith('achilles_')?'Sehne':hit.name.startsWith('iliotibial_tract_')?'Faszie':label,hit.name))}
-  }
+  for(const marker of visibleMarkers)marker.visible=false;
+  // Pick across all visible structures using a shared depth buffer.
+  for(const p of parts)p.mesh.material=p.pickMaterial;
+  renderer.render(scene,pickCamera);
+  renderer.readRenderTargetPixels(pickTarget,0,0,1,1,pixel);
+  hit=parts[(pixel[0]*65536+pixel[1]*256+pixel[2])-1];
  }finally{
-  for(const p of parts){p.mesh.material=p.surface;p.mesh.visible=el(p.layer==='muscles'?'muscles':'bones').checked}
-  for(const m of markers)m.visible=el('joints').checked&&!boneFocus();
-  renderer.setRenderTarget(originalTarget);renderer.setClearColor(background,0);
+  for(const p of parts)p.mesh.material=p.surface;
+  for(const marker of visibleMarkers)marker.visible=true;
+  renderer.setRenderTarget(originalTarget);renderer.setClearColor(background,clearAlpha);
  }
- showAttachments(chosenMuscle||(el('muscles').checked?focus.value:''));
+ if(hit)selectedParts.add(hit.name);
+ showAttachments(hit?.layer==='muscles'?hit.name:(el('muscles').checked?focus.value:''));
  appearance(false);
- el('selection').replaceChildren(...(results.length?results:['Keine Struktur an dieser Stelle getroffen.']));
+ if(hit){
+  const label=hit.name.startsWith('costal_cartilage_')?'Knorpel':hit.name.startsWith('achilles_')?'Sehne':hit.name.startsWith('iliotibial_tract_')?'Faszie':hit.layer==='muscles'?'Muskel':'Skelett';
+  el('selection').replaceChildren(selectionCard(label,hit.name));
+ }else el('selection').textContent='Keine Struktur an dieser Stelle getroffen.';
 }
 let tap=null;
 canvas.addEventListener('pointerdown',e=>{
