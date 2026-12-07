@@ -402,12 +402,31 @@ function refineGlutealSurface(source){
  g.setIndex(faces);smoothMuscleNormals(g);
  return g;
 }
+// The medial gluteus maximus wraps behind the ischium. Binding it by height
+// alone pulls that surface along with the thigh as the pelvis tips forward.
+function bindGluteusMaximus(mesh,limb){
+ const {position,skinIndex,skinWeight}=mesh.geometry.attributes;
+ const hip=limb.hip.getWorldPosition(V()),width=Math.abs(hip.x-pelvis.position.x);
+ const thighIndex=mesh.skeleton.bones.indexOf(limb.thigh),pelvisIndex=mesh.skeleton.bones.indexOf(pelvis);
+ const vertex=V(),smooth=THREE.MathUtils.smoothstep;
+ for(let i=0;i<position.count;i++){
+  vertex.fromBufferAttribute(position,i).applyMatrix4(mesh.bindMatrix);
+  const lateral=Math.abs(vertex.x-pelvis.position.x)/width;
+  const belowHip=(hip.y-vertex.y)/width;
+  const lateralInsertion=smooth(lateral,.85,1.48)*smooth(belowHip,-.28,.6);
+  const distalInsertion=smooth(belowHip,.85,1.55);
+  const thighWeight=1-(1-lateralInsertion)*(1-distalInsertion);
+  skinIndex.setXYZW(i,pelvisIndex,thighIndex,0,0);
+  skinWeight.setXYZW(i,1-thighWeight,thighWeight,0,0);
+ }
+}
 // Derive a stable fibre coordinate system for each connected surface in the rest pose.
 // This also handles atlas meshes containing several muscles and split UV seams.
 function finishMuscleSurface(part){
  const mesh=part.mesh;
  const glute=part.name.match(/^gluteus_(maximus|medius|minimus)_[lr]$/)?.[1];
  if(glute&&mesh.isSkinnedMesh)mesh.geometry=refineGlutealSurface(mesh.geometry);
+ if(glute==='maximus'&&mesh.isSkinnedMesh)bindGluteusMaximus(mesh,limbs[part.name.slice(-1)]);
  const geometry=mesh.geometry,positions=geometry.attributes.position;
  const indices=geometry.index?.array||Uint32Array.from({length:positions.count},(_,i)=>i);
  const parent=new Int32Array(positions.count).fill(-1),seams=new Map(),vertices=[];
