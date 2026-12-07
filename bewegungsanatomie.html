@@ -15,7 +15,7 @@ body{background:linear-gradient(160deg,#0b3047,#061c2b 70%);min-height:100vh}mai
  #filterTools{display:flex;gap:6px;margin:6px 0}#filterTools input{min-width:0}#filterTools button{font-size:.82rem;min-height:32px;white-space:nowrap}#infoHint{font-size:.88rem;color:#c5e6f3}
 }#exerciseGuide #activeList{display:grid;gap:8px}#activeList strong{display:block;font-size:.88rem;margin-bottom:3px}#activeList button{padding:4px 7px;min-height:30px;font-size:.85rem;margin:0 3px 3px 0}#trainingCue{color:#c6e4ed;font-size:.9rem;margin:.5em 0} .modelColumn #exerciseGuide{background:#103348;border-radius:10px;padding:12px;margin:10px 0}.modelColumn #exerciseGuide h2{font-size:1.04rem;margin:0 0 8px}#layerActions[hidden]{display:none}#layerActions{margin:8px 0}#layerActions button{font-size:.87rem;min-height:36px}</style><main><div class="modelColumn"><h1>Bewegungsanatomie</h1><div class="tools setup"><label for="exercise">Übung</label><select id="exercise"></select><button id="side">Seite</button><button id="front">Vorne</button></div>
 <fieldset><legend>Anatomische Ebenen</legend><label><input type="checkbox" id="muscles" checked> Muskeln</label><label><input type="checkbox" id="bones" checked> Knochen</label><label><input type="checkbox" id="joints" checked> Gelenkzentren</label><label><input type="checkbox" id="transparentMuscles"> Muskeln durchsichtig</label></fieldset><label class="focusControl" for="muscleFocus">Anatomischer Fokus <select id="muscleFocus"><option value="">Ganzkörper</option></select></label>
-<canvas id="view" aria-label="Drehbares anatomisches Modell"></canvas><div id="selection" role="status"></div><div id="layerActions" class="attachmentActions" hidden><button id="isolatePicked">Muskel isolieren</button><button id="hidePicked">Ausblenden</button><button id="undoLayer">Eine Ebene zurück</button></div><section id="attachmentPanel" aria-label="Muskelbefestigungen"></section><p id="status" role="status">Anatomiemodell wird geladen …</p><div class="tools"><button id="play" disabled>Abspielen</button><label for="phase">Bewegung</label><input id="phase" disabled type="range" min="0" max="100" value="0"><output id="percent">0 %</output></div><p id="groups"></p><small>Struktur antippen für Latein und Deutsch. Die Auswahl erscheint korallenrot (Muskel) oder goldgelb (Knochen). Dunkelrot markiert die hervorgehobenen Muskelgruppen. Gelbe Punkte markieren geschätzte Gelenkzentren. Faserverläufe und helle Sehnenübergänge sind schematisch dargestellt. Die Bewegungen sind kinematische Annäherungen. <a href="index.html">Zum Anatomieatlas</a></small></div><aside id="muscleSidebar" aria-label="Muskelübersicht">
+<canvas id="view" aria-label="Drehbares anatomisches Modell"></canvas><div id="selection" role="status"></div><div id="layerActions" class="attachmentActions" hidden><button id="isolatePicked">Muskel isolieren</button><button id="hidePicked">Ausblenden</button><button id="undoLayer">Eine Ebene zurück</button></div><section id="attachmentPanel" aria-label="Muskelbefestigungen"></section><p id="status" role="status">Anatomiemodell wird geladen …</p><div class="tools"><button id="play" disabled>Abspielen</button><label for="phase">Bewegung</label><input id="phase" disabled type="range" min="0" max="100" value="0"><output id="percent">0 %</output></div><p id="groups"></p><small>Struktur antippen für Latein und Deutsch. Die Auswahl erscheint korallenrot (Muskel) oder goldgelb (Knochen). Dunkelrot markiert die hervorgehobenen Muskelgruppen. Gelbe Punkte markieren geschätzte Gelenkzentren. Faserverläufe und helle Sehnenübergänge sind schematisch dargestellt. Die Bewegungen sind kinematische Annäherungen. Latissimus-Geometrie aus <a href="https://github.com/organui/muscles-3d">BodyParts3D via organui</a>, © DBCLS, <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 JP</a>, seitengetrennt und ans Modell angepasst. <a href="index.html">Zum Anatomieatlas</a></small></div><aside id="muscleSidebar" aria-label="Muskelübersicht">
 <section id="exerciseGuide"><h2>Was arbeitet bei dieser Übung?</h2><div id="activeList"></div><p id="trainingCue"></p></section>
 <section id="infoSlot"><h2>Muskeldetails</h2><p id="infoHint">Muskel am Modell oder in der Liste auswählen.</p></section>
 <section><h2>Muskeln ein- und ausblenden</h2><div id="filterTools"><input id="muscleSearch" type="search" aria-label="Muskel oder Gruppe suchen" placeholder="Muskel oder Gruppe suchen"><button id="resetVisibility">Alle einblenden</button></div><div id="visibilityList"></div></section>
@@ -42,11 +42,16 @@ const exercises={
  alt:['Armbeugen im Wechsel','Flexores brachii',/upper_arm_muscles/,{alternate:105}],
  lateral:['Seitheben','M. deltoideus',/deltoid/,{side:73,curl:10}],
  raise:['Frontheben','M. deltoideus (pars clavicularis)',/deltoid/,{front:78,curl:8}],
- row:['Vorgebeugtes Rudern','Mm. dorsi · M. deltoideus (pars spinalis) · Flexores brachii',/back_muscles|deltoid|upper_arm_muscles/,{row:true}]
+ row:['Vorgebeugtes Rudern','M. latissimus dorsi · M. deltoideus (pars spinalis) · Flexores brachii',/back_muscles|deltoid|upper_arm_muscles/,{row:true}]
 };
 for(const [key,[label]] of Object.entries(exercises))el('exercise').add(new Option(label,key));
 const loader=new THREE.GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const {scene:source}=await loader.loadAsync('https://cdn.jsdelivr.net/npm/open-anatomy-3d@0.1.0/models/anatomy-male.glb');
+const [atlas,latissimus]=await Promise.all([
+ loader.loadAsync('https://cdn.jsdelivr.net/npm/open-anatomy-3d@0.1.0/models/anatomy-male.glb'),
+ loader.loadAsync('models/latissimus.gltf')
+]);
+const source=atlas.scene;
+source.getObjectByName('muscles').add(...latissimus.scene.children.slice());
 source.updateMatrixWorld(true);
 const parts=[],lookup={},markers=[];
 for(const layer of ['skeleton','muscles']){
@@ -166,8 +171,8 @@ for(const p of parts){
   if(/^hand/.test(n))parent=L.hand;
  }
  if(p.layer==='muscles'&&L&&/^(gluteal|iliopsoas|quadriceps|adductors|hamstrings|calf|shin_muscles)_/.test(n))bindLegMuscle(p,L);
- else if(L&&/^chest_muscles_/.test(n)){
-  // This atlas group contains pectoralis major. Use proximity in the bind pose
+ else if(L&&/^(chest_muscles|latissimus_dorsi)_/.test(n)){
+  // For pectoralis major and latissimus dorsi, use proximity in the bind pose
   // so its narrow humeral insertion follows the bone and its medial belly stays on the thorax.
   const humerus=lookup['humerus_'+n.slice(-1)];
   humerus.updateWorldMatrix(true,false);
@@ -726,6 +731,7 @@ const attachments={
   ["Interossei plantares", "Mediale Flächen der Mittelfußknochen III–V.", "Mediale Basen der Grundglieder III–V.", "Kurze Sehnen strahlen teilweise in den Streckapparat ein.", "mt3 mt4 mt5", "fp3 fp4 fp5"]]
 };
 const individualMuscles={
+ latissimus_dorsi:["M. latissimus dorsi","Breiter Rückenmuskel (Latissimus)","back_muscles","Latissimus dorsi"],
  pectoralis_major:["M. pectoralis major","Großer Brustmuskel","chest_muscles","pectoralis major"],
  abductor_digiti_minimi_pedis:["M. abductor digiti minimi pedis","","foot_muscles","abductor digiti minimi pedis"],
  lumbricalis_pedis_i:["M. lumbricalis pedis I","","foot_muscles","lumbricalis pedis I"],
@@ -881,7 +887,9 @@ for(const group of ["chest_muscles_l","chest_muscles_r","foot_muscles_l","hand_m
  groupMembers[group]=Array.from(new Set(surfaceRuns[group][0].map(key=>key+side)));
 }
 let attachmentHighlights=new Set(),attachmentColor=0;
+for(const side of ["l","r"])groupMembers["back_muscles_"+side].push("latissimus_dorsi_"+side);
 const muscleFunctions={
+ latissimus_dorsi:"Zieht den Oberarm nach hinten und zum Körper und dreht ihn nach innen.",
  serratus_anterior:'Führt das Schulterblatt am Brustkorb nach vorn und dreht es beim Armheben aufwärts.',
  rectus_femoris:'Streckt das Knie und beugt die Hüfte.',vastus_medialis:'Streckt das Knie.',vastus_lateralis:'Streckt das Knie.',vastus_intermedius:'Streckt das Knie.',
  gluteus_maximus:'Streckt die Hüfte und dreht den Oberschenkel nach außen.',gluteus_medius:'Spreizt das Bein ab und stabilisiert das Becken im Einbeinstand.',gluteus_minimus:'Spreizt das Bein ab und unterstützt die Innenrotation der Hüfte.',
@@ -907,7 +915,7 @@ const trainingGuide={
  curl:{roles:[['Ellenbogen beugen',elbowFlexors]],cue:'Der Unterarm bewegt sich zum Oberarm. Die Hand bleibt wie beim Hammergriff ausgerichtet.'},
  lateral:{roles:[['Arm seitlich heben','deltoid supraspinatus'],['Schulterblatt aufwärts drehen',scapularRotation],['Oberarmkopf stabilisieren',cuffSupport]],cue:'Beim Seitheben arbeitet vor allem der mittlere Deltamuskel. Beobachte, wie sich das Schulterblatt beim Heben mitdreht.'},
  raise:{roles:[['Arm nach vorn heben','deltoid pectoralis_major'],['Schulterblatt aufwärts drehen',scapularRotation],['Oberarmkopf stabilisieren',cuffSupport]],cue:'Beim Frontheben führt der vordere Deltamuskel den Arm. Der obere Anteil des großen Brustmuskels hilft mit.'},
- row:{roles:[['Oberarm nach hinten ziehen','latissimus_dorsi teres_major deltoid'],['Schulterblätter zurückführen','rhomboideus_major rhomboideus_minor trapezius'],['Ellenbogen beugen',elbowFlexors],['Rumpf stabilisieren',backSupport]],cue:'Ziehe die Ellenbogen zum Rumpf. Der hintere Deltamuskel hilft beim Zurückführen des Oberarms.'}
+ row:{roles:[['Oberarm nach hinten ziehen','latissimus_dorsi teres_major deltoid'],['Schulterblätter zurückführen','rhomboideus_major rhomboideus_minor trapezius'],['Ellenbogen beugen',elbowFlexors],['Rumpf stabilisieren',backSupport]],cue:'Beim Zug zum Rumpf führt der Latissimus den Oberarm nach hinten.'}
 };
 trainingGuide.quarter={...trainingGuide.squat,cue:'Die Bewegung ist kürzer als bei der Kniebeuge. Auch hier strecken sich Knie und Hüfte beim Aufstehen.'};
 trainingGuide.alt={...trainingGuide.curl,cue:'Beobachte einen Arm: Die Ellenbogenbeuger heben den Unterarm und bremsen ihn beim Absenken.'};
@@ -1142,10 +1150,7 @@ function refreshActive(){
   heading.textContent=role;block.append(heading);
   for(const key of keys.split(' ')){
    const members=muscleParts.filter(p=>structureKey(p.name)===key);
-   if(!members.length){
-    if(key==='latissimus_dorsi')block.append(document.createTextNode('Breiter Rückenmuskel · '));
-    continue;
-   }
+   if(!members.length)continue;
    const btn=document.createElement('button');btn.textContent=anatomy[key]?.[1]||key;
    btn.onclick=()=>inspectMuscle((members.find(p=>p.mesh.visible)||members[0]).name);
    block.append(btn);
