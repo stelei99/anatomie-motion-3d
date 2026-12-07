@@ -303,7 +303,7 @@ for(const part of parts.slice()){
   mesh.material=original.material.clone();
   mesh.name=key+side;
   original.parent.add(mesh);
-  return {mesh,layer:part.layer,name:mesh.name};
+  return {mesh,layer:part.layer,name:mesh.name,atlasGroup:part.name};
  });
  original.removeFromParent();
  parts.splice(parts.indexOf(part),1,...segments);
@@ -1046,13 +1046,32 @@ function inspectMuscle(name){
  el('selection').replaceChildren(selectionCard('Muskel',name));
  showAttachments(name);appearance(false);
 }
-const categories=new Map();
+const bodyRegions=[
+ ['Hals und Nacken',['neck_muscles']],
+ ['Schulter und Schultergürtel',['deltoid','shoulder_muscles','rotator_cuff']],
+ ['Brust und Atmung',['chest_muscles','intercostals','diaphragm']],
+ ['Rücken',['back_muscles','trapezius']],
+ ['Oberarm',['upper_arm_muscles']],
+ ['Unterarm',['forearm_muscles']],
+ ['Hand',['hand_muscles']],
+ ['Bauchwand',['abdominal_muscles']],
+ ['Beckenboden',['pelvic_floor']],
+ ['Hüfte und Gesäß',['iliopsoas','gluteal']],
+ ['Oberschenkel vorn',['quadriceps']],
+ ['Oberschenkel innen',['adductors']],
+ ['Oberschenkel hinten',['hamstrings']],
+ ['Unterschenkel vorn und seitlich',['shin_muscles']],
+ ['Wade und tiefer Unterschenkel',['calf']],
+ ['Fuß',['foot_muscles']]
+];
+const regionByAtlas=new Map(bodyRegions.flatMap(([title,groups])=>groups.map(group=>[group,title])));
+const categories=new Map(bodyRegions.map(([title])=>[title,[]]));
 for(const p of muscleParts){
  const key=structureKey(p.name);
- const atlasGroup=Object.entries(surfaceRuns).find(([name,[members]])=>p.name===key+(name.match(/_[lr]$/)?.[0]||'')&&members.includes(key))?.[0];
- const group=structureKey(atlasGroup||p.name);
- if(!categories.has(group))categories.set(group,[]);
- categories.get(group).push(p.name);
+ const group=individualMuscles[key]?.[2]||structureKey(p.atlasGroup||p.name);
+ const title=regionByAtlas.get(group)||anatomy[group]?.[1]||group;
+ if(!categories.has(title))categories.set(title,[]);
+ categories.get(title).push(p.name);
 }
 const activeFor=()=>primaryMuscles[el('exercise').value].split(' ');
 let lastExercise='';
@@ -1085,16 +1104,18 @@ function checkbox(names,title){
  return input;
 }
 const sections=[];
-for(const [group,names] of [...categories].sort(([a],[b])=>muscleLabel(a).localeCompare(muscleLabel(b),'de'))){
+for(const [title,names] of categories){
+ if(!names.length)continue;
  const box=document.createElement('details'),head=document.createElement('summary');
- const title=anatomy[group]?.[1]||group;
  head.append(checkbox(names,title),' '+title);box.append(head);
  const rows=[];
  for(const name of names.sort((a,b)=>muscleLabel(a).localeCompare(muscleLabel(b),'de'))){
   const row=document.createElement('div'),button=document.createElement('button'),suffix=name.endsWith('_l')?' · links':name.endsWith('_r')?' · rechts':'';
-  row.className='muscleRow';const label=muscleLabel(name)+suffix;
+  row.className='muscleRow';
+  const entry=individualMuscles[structureKey(name)];
+  const label=(entry&&!entry[1]?entry[0]:muscleLabel(name))+suffix;
   button.textContent=label;button.onclick=()=>inspectMuscle(name);
-  row.append(checkbox([name],label),button);box.append(row);rows.push([row,label.toLocaleLowerCase('de')]);
+  row.append(checkbox([name],label),button);box.append(row);rows.push([row,(label+' '+muscleLabel(name)).toLocaleLowerCase('de')]);
  }
  sections.push([box,title.toLocaleLowerCase('de'),rows]);el('visibilityList').append(box);
 }
