@@ -13,10 +13,10 @@ body{background:linear-gradient(160deg,#0b3047,#061c2b 70%);min-height:100vh}mai
  .muscleRow button{background:transparent;border:0}.muscleRow button:hover,.muscleRow button:focus-visible{text-decoration:underline}
  #activeList{display:flex;flex-wrap:wrap;gap:4px}#muscleSidebar #attachmentPanel{padding:0}#muscleSidebar dl{display:block}#muscleSidebar dd{margin-bottom:6px}
  #filterTools{display:flex;gap:6px;margin:6px 0}#filterTools input{min-width:0}#filterTools button{font-size:.82rem;min-height:32px;white-space:nowrap}#infoHint{font-size:.88rem;color:#c5e6f3}
-}</style><main><div class="modelColumn"><h1>Bewegungsanatomie</h1><div class="tools setup"><label for="exercise">Übung</label><select id="exercise"></select><button id="side">Seite</button><button id="front">Vorne</button></div>
+}#exerciseGuide #activeList{display:grid;gap:8px}#activeList strong{display:block;font-size:.88rem;margin-bottom:3px}#activeList button{padding:4px 7px;min-height:30px;font-size:.85rem;margin:0 3px 3px 0}#trainingCue{color:#c6e4ed;font-size:.9rem;margin:.5em 0} .modelColumn #exerciseGuide{background:#103348;border-radius:10px;padding:12px;margin:10px 0}.modelColumn #exerciseGuide h2{font-size:1.04rem;margin:0 0 8px}</style><main><div class="modelColumn"><h1>Bewegungsanatomie</h1><div class="tools setup"><label for="exercise">Übung</label><select id="exercise"></select><button id="side">Seite</button><button id="front">Vorne</button></div>
 <fieldset><legend>Anatomische Ebenen</legend><label><input type="checkbox" id="muscles" checked> Muskeln</label><label><input type="checkbox" id="bones" checked> Knochen</label><label><input type="checkbox" id="joints" checked> Gelenkzentren</label><label><input type="checkbox" id="transparentMuscles"> Muskeln durchsichtig</label></fieldset><label class="focusControl" for="muscleFocus">Anatomischer Fokus <select id="muscleFocus"><option value="">Ganzkörper</option></select></label>
 <canvas id="view" aria-label="Drehbares anatomisches Modell"></canvas><div id="selection" role="status"></div><section id="attachmentPanel" aria-label="Muskelbefestigungen"></section><p id="status" role="status">Anatomiemodell wird geladen …</p><div class="tools"><button id="play" disabled>Abspielen</button><label for="phase">Bewegung</label><input id="phase" disabled type="range" min="0" max="100" value="0"><output id="percent">0 %</output></div><p id="groups"></p><small>Struktur antippen für Latein und Deutsch. Die Auswahl erscheint korallenrot (Muskel) oder goldgelb (Knochen). Dunkelrot markiert die hervorgehobenen Muskelgruppen. Gelbe Punkte markieren geschätzte Gelenkzentren. Faserverläufe und helle Sehnenübergänge sind schematisch dargestellt. Die Bewegungen sind kinematische Annäherungen. <a href="index.html">Zum Anatomieatlas</a></small></div><aside id="muscleSidebar" aria-label="Muskelübersicht">
-<section><h2>Aktive Muskeln</h2><div id="activeList"></div><small>Zuordnung zur gewählten Übung</small></section>
+<section id="exerciseGuide"><h2>Was arbeitet bei dieser Übung?</h2><div id="activeList"></div><p id="trainingCue"></p></section>
 <section id="infoSlot"><h2>Muskeldetails</h2><p id="infoHint">Muskel am Modell oder in der Liste auswählen.</p></section>
 <section><h2>Muskeln ein- und ausblenden</h2><div id="filterTools"><input id="muscleSearch" type="search" aria-label="Muskel oder Gruppe suchen" placeholder="Muskel oder Gruppe suchen"><button id="resetVisibility">Alle einblenden</button></div><div id="visibilityList"></div></section>
 </aside></main>
@@ -882,6 +882,7 @@ for(const group of ["chest_muscles_l","chest_muscles_r","foot_muscles_l","hand_m
 }
 let attachmentHighlights=new Set(),attachmentColor=0;
 const muscleFunctions={
+ serratus_anterior:'Führt das Schulterblatt am Brustkorb nach vorn und dreht es beim Armheben aufwärts.',
  rectus_femoris:'Streckt das Knie und beugt die Hüfte.',vastus_medialis:'Streckt das Knie.',vastus_lateralis:'Streckt das Knie.',vastus_intermedius:'Streckt das Knie.',
  gluteus_maximus:'Streckt die Hüfte und dreht den Oberschenkel nach außen.',gluteus_medius:'Spreizt das Bein ab und stabilisiert das Becken im Einbeinstand.',gluteus_minimus:'Spreizt das Bein ab und unterstützt die Innenrotation der Hüfte.',
  gastro_medial:'Senkt den Vorfuß und unterstützt die Kniebeugung.',gastro_lateral:'Senkt den Vorfuß und unterstützt die Kniebeugung.',soleus:'Hebt bei aufgesetztem Vorfuß die Ferse.',
@@ -893,13 +894,23 @@ const muscleFunctions={
  pectoralis_major:'Führt den Oberarm heran und dreht ihn nach innen.',supraspinatus:'Unterstützt die Abduktion und stabilisiert den Oberarmkopf.',infraspinatus:'Dreht den Oberarm nach außen.',teres_minor:'Dreht den Oberarm nach außen.',subscapularis:'Dreht den Oberarm nach innen.',
  longissimus_thoracis:'Streckt die Wirbelsäule und neigt sie zur gleichen Seite.',iliocostalis_lumborum:'Streckt die Wirbelsäule und neigt sie zur gleichen Seite.',trapezius:'Bewegt und stabilisiert das Schulterblatt. Die mittleren Fasern ziehen es zur Wirbelsäule.'
 };
-const primaryMuscles={
- squat:'gluteus_maximus rectus_femoris vastus_medialis vastus_intermedius vastus_lateralis',
- hinge:'gluteus_maximus semitendinosus semimembranosus biceps_femoris longissimus_thoracis iliocostalis_lumborum',
- calf:'gastro_medial gastro_lateral soleus',curl:'brachialis biceps_brachii brachioradialis',lateral:'deltoid',raise:'deltoid',
- row:'rhomboideus_major rhomboideus_minor trapezius deltoid teres_major brachialis biceps_brachii brachioradialis'
+// Group muscles by the job they do in this exercise; the labels describe the lifting phase.
+const elbowFlexors='brachialis biceps_brachii brachioradialis';
+const kneeExtensors='rectus_femoris vastus_medialis vastus_intermedius vastus_lateralis';
+const backSupport='longissimus_thoracis iliocostalis_lumborum';
+const scapularRotation='trapezius serratus_anterior';
+const cuffSupport='infraspinatus teres_minor subscapularis';
+const trainingGuide={
+ squat:{roles:[['Knie strecken',kneeExtensors],['Hüfte strecken','gluteus_maximus'],['Rumpf stabilisieren',backSupport]],cue:'Beobachte beim Aufstehen, wie sich Knie und Hüfte gemeinsam strecken.'},
+ hinge:{roles:[['Hüfte strecken','gluteus_maximus semitendinosus semimembranosus biceps_femoris'],['Rumpf stabilisieren',backSupport]],cue:'Beim Aufrichten bewegt sich der Oberkörper aus der Hüfte. Die Rückenstrecker halten den Rumpf stabil.'},
+ calf:{roles:[['Fersen heben','gastro_medial gastro_lateral soleus']],cue:'Beim langsamen Absenken bremsen dieselben Wadenmuskeln die Bewegung.'},
+ curl:{roles:[['Ellenbogen beugen',elbowFlexors]],cue:'Der Unterarm bewegt sich zum Oberarm. Die Hand bleibt wie beim Hammergriff ausgerichtet.'},
+ lateral:{roles:[['Arm seitlich heben','deltoid supraspinatus'],['Schulterblatt aufwärts drehen',scapularRotation],['Oberarmkopf stabilisieren',cuffSupport]],cue:'Beim Seitheben arbeitet vor allem der mittlere Deltamuskel. Beobachte, wie sich das Schulterblatt beim Heben mitdreht.'},
+ raise:{roles:[['Arm nach vorn heben','deltoid pectoralis_major'],['Schulterblatt aufwärts drehen',scapularRotation],['Oberarmkopf stabilisieren',cuffSupport]],cue:'Beim Frontheben führt der vordere Deltamuskel den Arm. Der obere Anteil des großen Brustmuskels hilft mit.'},
+ row:{roles:[['Oberarm nach hinten ziehen','latissimus_dorsi teres_major deltoid'],['Schulterblätter zurückführen','rhomboideus_major rhomboideus_minor trapezius'],['Ellenbogen beugen',elbowFlexors],['Rumpf stabilisieren',backSupport]],cue:'Ziehe die Ellenbogen zum Rumpf. Der hintere Deltamuskel hilft beim Zurückführen des Oberarms.'}
 };
-primaryMuscles.quarter=primaryMuscles.squat;primaryMuscles.alt=primaryMuscles.curl;
+trainingGuide.quarter={...trainingGuide.squat,cue:'Die Bewegung ist kürzer als bei der Kniebeuge. Auch hier strecken sich Knie und Hüfte beim Aufstehen.'};
+trainingGuide.alt={...trainingGuide.curl,cue:'Beobachte einen Arm: Die Ellenbogenbeuger heben den Unterarm und bremsen ihn beim Absenken.'};
 function showAttachments(name){
  attachmentHighlights.clear();
  const panel=el('attachmentPanel');panel.replaceChildren();
@@ -1073,17 +1084,27 @@ for(const p of muscleParts){
  if(!categories.has(title))categories.set(title,[]);
  categories.get(title).push(p.name);
 }
-const activeFor=()=>primaryMuscles[el('exercise').value].split(' ');
+const activeFor=()=>trainingGuide[el('exercise').value].roles.flatMap(([,keys])=>keys.split(' '));
 let lastExercise='';
 function refreshActive(){
  if(lastExercise===el('exercise').value)return;
  lastExercise=el('exercise').value;el('activeList').replaceChildren();
- for(const key of activeFor()){
-  const members=muscleParts.filter(p=>structureKey(p.name)===key);
-  if(!members.length)continue;
-  const btn=document.createElement('button');btn.textContent=anatomy[key]?.[1]||key;
-  btn.onclick=()=>inspectMuscle((members.find(p=>p.mesh.visible)||members[0]).name);
-  el('activeList').append(btn);
+ const guide=trainingGuide[lastExercise];
+ el('trainingCue').textContent=guide.cue;
+ for(const [role,keys] of guide.roles){
+  const block=document.createElement('div'),heading=document.createElement('strong');
+  heading.textContent=role;block.append(heading);
+  for(const key of keys.split(' ')){
+   const members=muscleParts.filter(p=>structureKey(p.name)===key);
+   if(!members.length){
+    if(key==='latissimus_dorsi')block.append(document.createTextNode('Breiter Rückenmuskel · '));
+    continue;
+   }
+   const btn=document.createElement('button');btn.textContent=anatomy[key]?.[1]||key;
+   btn.onclick=()=>inspectMuscle((members.find(p=>p.mesh.visible)||members[0]).name);
+   block.append(btn);
+  }
+  el('activeList').append(block);
  }
 }
 const switches=[];
@@ -1131,6 +1152,7 @@ el('muscleSearch').oninput=e=>{
 };
 el('resetVisibility').onclick=()=>{hiddenMuscles.clear();syncVisibility();el('muscles').checked=true;appearance()};
 function dockInfo(){
+ if(desktop.matches)el('muscleSidebar').prepend(el('exerciseGuide'));else el('groups').after(el('exerciseGuide'));
  if(desktop.matches)el('infoSlot').append(el('selection'),el('attachmentPanel'));
  else el('view').after(el('selection'),el('attachmentPanel'));
 }
