@@ -89,30 +89,42 @@ for(const s of ['l','r']){
 // Sample the anterior femoral contour in the standing atlas. A separate
 // patellar frame rotates and glides relative to the femur during flexion.
 function patellarTrack(side,knee){
- const frame=new THREE.Group();knee.add(frame);
- const bounds=new THREE.Box3().setFromObject(lookup['patella_'+side]);
- const center=bounds.getCenter(V()),halfContactWidth=bounds.getSize(V()).x*.32;
- const pivot=knee.getWorldPosition(V()),offset=center.clone().sub(pivot);
- const femur=lookup['femur_'+side],axis=V().set(1,0,0),ray=new THREE.Raycaster();
- const reach=2*offset.length(),step=rad(4),clearances=[];
- let initialDepth;
- for(let i=0;i<=30;i++){
-  const angle=i*step*.65,normal=V().set(0,0,1).applyAxisAngle(axis,angle);
-  const origin=offset.clone().applyAxisAngle(axis,angle).add(pivot).addScaledVector(normal,reach);
-  normal.negate();
-  // Span both patellar facets so a single ray cannot fall into the notch.
-  let depth=Infinity;
-  for(const shift of [-halfContactWidth,0,halfContactWidth]){
-   ray.set(origin.clone().addScaledVector(axis,shift),normal);
-   const hit=ray.intersectObject(femur,false)[0];
-   if(hit)depth=Math.min(depth,hit.distance);
-  }
-  if(i===0)initialDepth=depth;
-  // Bound inward correction where the trochlear groove opens between condyles.
-  const inwardLimit=bounds.getSize(V()).z*.28;
-  clearances.push(Number.isFinite(depth)&&Number.isFinite(initialDepth)?Math.max(-inwardLimit,initialDepth-depth):(clearances[i-1]||0));
+ const patella=lookup['patella_'+side],femur=lookup['femur_'+side];
+ const bounds=new THREE.Box3().setFromObject(patella),size=bounds.getSize(V()),center=bounds.getCenter(V());
+ const distal=new THREE.Box3().setFromObject(femur).min.y;
+ const condyles=indexedPoints(femur).filter(point=>point.y<distal+size.y);
+ const pivot=new THREE.Box3().setFromPoints(condyles).getCenter(V());
+ const frame=joint(knee,pivot,false),rest=frame.position.clone();
+ const reach=size.length()*2,axis=V().set(1,0,0),ray=new THREE.Raycaster();
+ const facets=[];
+ // Sample the back of the actual patella on a grid spanning both facets.
+ for(const x of [-.40,-.20,0,.20,.40])for(const y of [-.36,-.18,0,.18,.36]){
+  ray.set(V().set(center.x+x*size.x,center.y+y*size.y,bounds.min.z-reach),V().set(0,0,1));
+  const hit=ray.intersectObject(patella,false)[0];
+  if(hit)facets.push(hit.point.sub(pivot));
  }
- return {frame,step,clearances};
+ const step=rad(2),clearances=[],verticalOffsets=[];
+ let restGap;
+ for(let i=0;i<=60;i++){
+  const angle=i*step*.65,normal=V().set(0,0,1);
+  // Progress down the groove in femoral coordinates; depth is solved
+  // separately so contour changes cannot reverse the distal glide.
+  const pathY=THREE.MathUtils.lerp(center.y,distal+size.y*.12,Math.sin(angle));
+  const rotatedCenter=center.clone().sub(pivot).applyAxisAngle(axis,angle).add(pivot);
+  const dy=pathY-rotatedCenter.y;
+  verticalOffsets.push(dy);
+  const inward=normal.clone().negate();
+  let gap=Infinity;
+  for(const facet of facets){
+   const origin=facet.clone().applyAxisAngle(axis,angle).add(pivot).addScaledVector(normal,reach);
+   origin.y+=dy;ray.set(origin,inward);
+   const hit=ray.intersectObject(femur,false)[0];
+   if(hit)gap=Math.min(gap,hit.distance-reach);
+  }
+  if(i===0)restGap=gap;
+  clearances.push(Number.isFinite(gap)&&Number.isFinite(restGap)?restGap-gap:(clearances[i-1]||0));
+ }
+ return {frame,step,clearances,verticalOffsets,rest,bounds};
 }
 for(const side of ['l','r'])limbs[side].patella=patellarTrack(side,limbs[side].thigh);
 // Atlas muscle groups include tendons crossing one or more joints. Blend
@@ -530,8 +542,25 @@ function bindGluteusMaximus(mesh,limb){
 }
 // Derive a stable fibre coordinate system for each connected surface in the rest pose.
 // This also handles atlas meshes containing several muscles and split UV seams.
+function bindQuadricepsInsertion(mesh,track){
+ const bones=mesh.skeleton.bones,geometry=mesh.geometry;
+ const jointIndex=geometry.attributes.skinIndex.clone(),jointWeight=geometry.attributes.skinWeight.clone();
+ const patellaIndex=bones.length,point=V(),height=track.bounds.getSize(V()).y;
+ mesh.bind(new THREE.Skeleton([...bones,track.frame]),mesh.bindMatrix.clone());
+ // The distal quadriceps fibres beside the patella follow its independent glide.
+ // Fade into the existing thigh weights above the insertion.
+ for(const i of new Set(geometry.index.array)){
+  point.fromBufferAttribute(geometry.attributes.position,i).applyMatrix4(mesh.bindMatrix);
+  const weight=1-THREE.MathUtils.smoothstep(track.bounds.distanceToPoint(point),height*.15,height*1.35);
+  if(!weight)continue;
+  const a=jointWeight.getX(i)*(1-weight),b=jointWeight.getY(i)*(1-weight);
+  jointIndex.setZ(i,patellaIndex);jointWeight.setXYZW(i,a,b,weight,0);
+ }
+ geometry.setAttribute('skinIndex',jointIndex);geometry.setAttribute('skinWeight',jointWeight);
+}
 function finishMuscleSurface(part){
  const mesh=part.mesh;
+ if(/^(rectus_femoris|vastus_(medialis|lateralis|intermedius))_[lr]$/.test(part.name))bindQuadricepsInsertion(mesh,limbs[part.name.slice(-1)].patella);
  const glute=part.name.match(/^gluteus_(maximus|medius|minimus)_[lr]$/)?.[1];
  if(glute&&mesh.isSkinnedMesh)mesh.geometry=refineGlutealSurface(mesh.geometry);
  if(glute==='maximus'&&mesh.isSkinnedMesh)bindGluteusMaximus(mesh,limbs[part.name.slice(-1)]);
@@ -1434,7 +1463,8 @@ function pose(value){
   const glide=THREE.MathUtils.lerp(track.clearances[index],track.clearances[Math.min(index+1,track.clearances.length-1)],sample-index);
   const tilt=.65*flexion;
   track.frame.rotation.x=tilt;
-  track.frame.position.set(0,-Math.sin(tilt)*glide,Math.cos(tilt)*glide);
+  const dy=THREE.MathUtils.lerp(track.verticalOffsets[index],track.verticalOffsets[Math.min(index+1,track.verticalOffsets.length-1)],sample-index);
+  track.frame.position.set(0,dy,glide).add(track.rest);
   const raise=cfg.row?lean-rad(68)*value:angle('front');
   L.arm.rotation.set(-raise,0,(s==='l'?1:-1)*angle('side'),'ZXY');
   // Smooth illustrative shoulder-girdle contribution in the two arm raises.
