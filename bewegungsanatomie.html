@@ -86,6 +86,35 @@ for(const s of ['l','r']){
  const arm=joint(scapula,at('humerus',true)),forearm=joint(arm,mid(at('humerus',false),at('forearm',true))),hand=joint(forearm,mid(at('forearm',false),at('hand',true)));
  limbs[s]={foot,shin,thigh,hip,clavicle,scapula,arm,forearm,hand};
 }
+// Sample the anterior femoral contour in the standing atlas. A separate
+// patellar frame rotates and glides relative to the femur during flexion.
+function patellarTrack(side,knee){
+ const frame=new THREE.Group();knee.add(frame);
+ const bounds=new THREE.Box3().setFromObject(lookup['patella_'+side]);
+ const center=bounds.getCenter(V()),halfContactWidth=bounds.getSize(V()).x*.32;
+ const pivot=knee.getWorldPosition(V()),offset=center.clone().sub(pivot);
+ const femur=lookup['femur_'+side],axis=V().set(1,0,0),ray=new THREE.Raycaster();
+ const reach=2*offset.length(),step=rad(4),clearances=[];
+ let initialDepth;
+ for(let i=0;i<=30;i++){
+  const angle=i*step*.65,normal=V().set(0,0,1).applyAxisAngle(axis,angle);
+  const origin=offset.clone().applyAxisAngle(axis,angle).add(pivot).addScaledVector(normal,reach);
+  normal.negate();
+  // Span both patellar facets so a single ray cannot fall into the notch.
+  let depth=Infinity;
+  for(const shift of [-halfContactWidth,0,halfContactWidth]){
+   ray.set(origin.clone().addScaledVector(axis,shift),normal);
+   const hit=ray.intersectObject(femur,false)[0];
+   if(hit)depth=Math.min(depth,hit.distance);
+  }
+  if(i===0)initialDepth=depth;
+  // Bound inward correction where the trochlear groove opens between condyles.
+  const inwardLimit=bounds.getSize(V()).z*.28;
+  clearances.push(Number.isFinite(depth)&&Number.isFinite(initialDepth)?Math.max(-inwardLimit,initialDepth-depth):(clearances[i-1]||0));
+ }
+ return {frame,step,clearances};
+}
+for(const side of ['l','r'])limbs[side].patella=patellarTrack(side,limbs[side].thigh);
 // Atlas muscle groups include tendons crossing one or more joints. Blend
 // each vertex between the adjacent segments in the original standing pose.
 function bindLegMuscle(part, limb){
@@ -164,7 +193,8 @@ for(const p of parts){
   if(/^clavicle_/.test(n))parent=L.clavicle;
   if(/^(scapula|rotator_cuff)_/.test(n))parent=L.scapula;
   if(/^(foot)/.test(n))parent=L.foot;
-  if(/^(calf|lower_leg|shin_muscles|patella)/.test(n))parent=L.shin;
+  if(/^(calf|lower_leg|shin_muscles)/.test(n))parent=L.shin;
+  if(/^patella_/.test(n))parent=L.patella.frame;
   if(/^(femur|hamstrings|adductors|quadriceps)/.test(n))parent=L.thigh;
   if(/^(humerus|upper_arm|deltoid)/.test(n))parent=L.arm;
   if(/^forearm/.test(n))parent=L.forearm;
@@ -1399,6 +1429,12 @@ function pose(value){
  const lean=cfg.row?rad(48):angle('trunk'),shin=cfg.row?rad(3):angle('shin'),thigh=cfg.row?rad(-15):angle('thigh');
  for(const [s,L] of Object.entries(limbs)){
   L.foot.rotation.x=angle('heel');L.shin.rotation.x=shin-L.foot.rotation.x;L.thigh.rotation.x=thigh-shin;
+  const track=L.patella,flexion=Math.max(0,-L.thigh.rotation.x);
+  const sample=Math.min(flexion/track.step,track.clearances.length-1),index=Math.floor(sample);
+  const glide=THREE.MathUtils.lerp(track.clearances[index],track.clearances[Math.min(index+1,track.clearances.length-1)],sample-index);
+  const tilt=.65*flexion;
+  track.frame.rotation.x=tilt;
+  track.frame.position.set(0,-Math.sin(tilt)*glide,Math.cos(tilt)*glide);
   const raise=cfg.row?lean-rad(68)*value:angle('front');
   L.arm.rotation.set(-raise,0,(s==='l'?1:-1)*angle('side'),'ZXY');
   // Smooth illustrative shoulder-girdle contribution in the two arm raises.
