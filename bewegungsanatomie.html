@@ -14,7 +14,7 @@ body{background:linear-gradient(160deg,#0b3047,#061c2b 70%);min-height:100vh}mai
  #activeList{display:flex;flex-wrap:wrap;gap:4px}#muscleSidebar #attachmentPanel{padding:0}#muscleSidebar dl{display:block}#muscleSidebar dd{margin-bottom:6px}
  #filterTools{display:flex;gap:6px;margin:6px 0}#filterTools input{min-width:0}#filterTools button{font-size:.82rem;min-height:32px;white-space:nowrap}#infoHint{font-size:.88rem;color:#c5e6f3}
 }#exerciseGuide #activeList{display:grid;gap:8px}#activeList strong{display:block;font-size:.88rem;margin-bottom:3px}#activeList button{padding:4px 7px;min-height:30px;font-size:.85rem;margin:0 3px 3px 0}#trainingCue{color:#c6e4ed;font-size:.9rem;margin:.5em 0} .modelColumn #exerciseGuide{background:#103348;border-radius:10px;padding:12px;margin:10px 0}.modelColumn #exerciseGuide h2{font-size:1.04rem;margin:0 0 8px}#layerActions[hidden]{display:none}#layerActions{margin:8px 0}#layerActions button{font-size:.87rem;min-height:36px}#extensorChoices:not([hidden]){display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}#extensorChoices button{font-size:.87rem;min-height:34px}#extensorChoices button[aria-pressed=true]{border-color:#ffcb05}</style><main><div class="modelColumn"><h1>Bewegungsanatomie</h1><div class="tools setup"><label for="exercise">Übung</label><select id="exercise"></select><button id="side">Seite</button><button id="front">Vorne</button></div>
-<fieldset><legend>Anatomische Ebenen</legend><label><input type="checkbox" id="muscles" checked> Muskeln</label><label><input type="checkbox" id="bones" checked> Knochen</label><label><input type="checkbox" id="ligaments"> Bänder und Kniesehnen</label><label><input type="checkbox" id="menisci"> Menisken</label><label><input type="checkbox" id="cartilage"> Gelenkknorpel</label><label><input type="checkbox" id="labrum"> Gelenklippe</label><label><input type="checkbox" id="capsule"> Gelenkkapseln</label><label><input type="checkbox" id="joints" checked> Gelenkzentren</label><label><input type="checkbox" id="transparentMuscles"> Muskeln durchsichtig</label></fieldset><label class="focusControl" for="muscleFocus">Anatomischer Fokus <select id="muscleFocus"><option value="">Ganzkörper</option></select></label>
+<fieldset><legend>Anatomische Ebenen</legend><label><input type="checkbox" id="muscles" checked> Muskeln</label><label><input type="checkbox" id="bones" checked> Knochen</label><label><input type="checkbox" id="ligaments"> Bänder und Kniesehnen</label><label><input type="checkbox" id="menisci"> Menisken</label><label><input type="checkbox" id="cartilage"> Gelenkknorpel</label><label><input type="checkbox" id="labrum"> Gelenklippe</label><label><input type="checkbox" id="capsule"> Gelenkkapseln</label><label><input type="checkbox" id="tendons"> Lange Bizepssehne</label><label><input type="checkbox" id="bursae"> Schleimbeutel</label><label><input type="checkbox" id="joints" checked> Gelenkzentren</label><label><input type="checkbox" id="transparentMuscles"> Muskeln durchsichtig</label></fieldset><label class="focusControl" for="muscleFocus">Anatomischer Fokus <select id="muscleFocus"><option value="">Ganzkörper</option></select></label>
 <div id="extensorChoices" hidden aria-label="Struktur am Gelenk auswählen"></div><canvas id="view" aria-label="Drehbares anatomisches Modell"></canvas><div id="selection" role="status"></div><div id="layerActions" class="attachmentActions" hidden><button id="isolatePicked">Muskel isolieren</button><button id="hidePicked">Ausblenden</button><button id="undoLayer">Eine Ebene zurück</button></div><section id="attachmentPanel" aria-label="Muskelbefestigungen"></section><p id="status" role="status">Anatomiemodell wird geladen …</p><div class="tools"><button id="play" disabled>Abspielen</button><label for="phase">Bewegung</label><input id="phase" disabled type="range" min="0" max="100" value="0"><output id="percent">0 %</output></div><p id="groups"></p><small>Struktur antippen für Latein und Deutsch. Die Auswahl erscheint korallenrot (Muskel) oder goldgelb (Knochen). Dunkelrot markiert die hervorgehobenen Muskelgruppen. Gelbe Punkte markieren geschätzte Gelenkzentren. Faserverläufe und helle Sehnenübergänge sind schematisch dargestellt. Die Bewegungen sind kinematische Annäherungen. Latissimus-Geometrie aus <a href="https://github.com/organui/muscles-3d">BodyParts3D via organui</a>, © DBCLS, <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 JP</a>, seitengetrennt und ans Modell angepasst. <a href="index.html">Zum Anatomieatlas</a></small></div><aside id="muscleSidebar" aria-label="Muskelübersicht">
 <section id="exerciseGuide"><h2>Was arbeitet bei dieser Übung?</h2><div id="activeList"></div><p id="trainingCue"></p></section>
 <section id="infoSlot"><h2>Muskeldetails</h2><p id="infoHint">Muskel am Modell oder in der Liste auswählen.</p></section>
@@ -411,7 +411,7 @@ const jointSurfaces={
  patellar_cartilage:['Cartilago articularis patellae','Knorpel der Kniescheibe','Gleitet an der Rückseite der Kniescheibe über die Rinne am Oberschenkel.','cartilage',0x9bdde6],
  knee_capsule:['Capsula articularis genus','Gelenkkapsel','Umschließt das Kniegelenk. Ihre innere Schicht bildet Gelenkflüssigkeit.','capsule',0x78d5ba]
 };
-const tissueLabels={labrum:'Faserknorpel',menisci:'Meniskus',cartilage:'Gelenkknorpel',capsule:'Gelenkkapsel'};
+const tissueLabels={tendons:'Sehne',bursae:'Schleimbeutel',labrum:'Faserknorpel',menisci:'Meniskus',cartilage:'Gelenkknorpel',capsule:'Gelenkkapsel'};
 function buildKneeSurfaces(side,L,center,width){
  const sign=side==='l'?1:-1;
  function register(key,geometry,parent){
@@ -541,23 +541,13 @@ const hipSurfaces={
  head_cartilage:['Cartilago articularis capitis femoris','Hüftkopfknorpel','Überzieht den Hüftkopf bis auf die Ansatzstelle des Hüftkopfbands. Er gleitet beim Beugen in der Pfanne.','cartilage',0xa2e1ed],
  teres_hip:['Ligamentum capitis femoris','Hüftkopfband','Verläuft im Gelenk von der Pfannenkerbe zur Grube am Hüftkopf. Es kann zur Stabilität in Endstellungen beitragen.']
 };
-const hipStructures={...hipBands,...hipSurfaces};
-function buildHip(side,L){
- const sign=side==='l'?1:-1;
- const center=L.hip.getWorldPosition(V());
- const socket=joint(pelvis,center,false);
- const facing=V().set(.84*sign,-.46,.29).normalize();
- const up=V().set(0,1,0).addScaledVector(facing,-facing.y).normalize();
- const front=V().crossVectors(facing,up).multiplyScalar(sign);
- const offset=(x,y,z)=>V().set(sign*x,y,z).multiplyScalar(.001);
- const rim=(angle,r,h)=>up.clone().multiplyScalar(Math.cos(angle)*r).addScaledVector(front,Math.sin(angle)*r).addScaledVector(facing,h);
- function surface(key,parent,segments,rows,sample){
+function jointSurface(key,side,definitions,parent,segments,rows,sample){
   const geo=new THREE.PlaneGeometry(1,1,segments,rows);
   const pos=geo.attributes.position;
   const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:.43}));
   mesh.name=key+'_'+side;
   parent.add(mesh);
-  parts.push({mesh,name:mesh.name,layer:hipStructures[key][3]||'ligaments'});
+  parts.push({mesh,name:mesh.name,layer:definitions[key][3]||'ligaments'});
   function refresh(){
    let index=0;
    for(let j=0;j<=rows;j++)for(let i=0;i<=segments;i++){
@@ -569,6 +559,145 @@ function buildHip(side,L){
   refresh();
   return {mesh,refresh};
  }
+const glenoidStructures={
+ glenoid_labrum:['Labrum glenoidale','Gelenklippe','Der Faserknorpelring vertieft die flache Schulterpfanne. Am oberen Rand ist er mit der langen Bizepssehne verbunden.','labrum',0x398da1],
+ glenoid_cartilage:['Cartilago articularis cavitatis glenoidalis','Pfannenknorpel','Bedeckt die Gelenkfläche am Schulterblatt und gleitet am Oberarmkopf.','cartilage',0x86c6d9],
+ humeral_cartilage:['Cartilago articularis capitis humeri','Oberarmkopfknorpel','Überzieht die Gelenkfläche des Oberarmkopfs und bewegt sich beim Seitheben mit dem Oberarm.','cartilage',0x9edce4],
+ shoulder_capsule:['Capsula articularis glenohumeralis','Schultergelenkkapsel','Verbindet den Pfannenrand mit dem anatomischen Hals des Oberarms. Die untere Kapselfalte gibt beim Armheben Bewegungsraum frei.','capsule',0x71bcad],
+ sghl:['Ligamentum glenohumerale superius','Oberes Kapselband','Verstärkt den oberen vorderen Kapselabschnitt und hilft, den herabhängenden Oberarmkopf zu sichern.'],
+ mghl:['Ligamentum glenohumerale medium','Mittleres Kapselband','Verstärkt die vordere Kapsel und begrenzt das Vorschieben des Oberarmkopfs.'],
+ ighl:['Complexus ligamenti glenohumeralis inferioris','Unterer Kapselbandkomplex','Stützt den angehobenen Oberarmkopf von unten. Dargestellt sind vorderer und hinterer Bandzug.']
+};
+const roofStructures={
+ biceps_long_tendon:['Tendo capitis longi musculi bicipitis brachii','Lange Bizepssehne','Zieht vom oberen Pfannenrand über den Oberarmkopf in die Knochenrinne an der Vorderseite des Oberarms. Dargestellt ist der schulternahe Abschnitt.','tendons',0xf3dbbb],
+ subacromial_bursa:['Bursa subacromialis','Subakromialer Schleimbeutel','Liegt zwischen Schulterdach und Supraspinatussehne. Er erleichtert das Gleiten beim Heben des Arms.','bursae',0x46bcb2],
+ coracoacromial:['Ligamentum coracoacromiale','Band des Schulterdachs','Verbindet Rabenschnabelfortsatz und Schulterhöhe. Zusammen mit diesen Knochen bildet es das Dach über dem Oberarmkopf.'],
+ coracohumeral:['Ligamentum coracohumerale','Rabenschnabel-Oberarm-Band','Zieht vom Rabenschnabelfortsatz zum oberen Oberarm. Es verstärkt die Kapsel und unterstützt die Führung der langen Bizepssehne.'],
+ acromioclavicular:['Ligamentum acromioclaviculare','Schultereckgelenkband','Verstärkt die Kapsel zwischen äußerem Schlüsselbein und Schulterhöhe.'],
+ conoid:['Ligamentum conoideum','Kegelband','Hinterer, innerer Anteil der Verbindung vom Rabenschnabelfortsatz zum Schlüsselbein. Es stabilisiert den Schultergürtel.'],
+ trapezoid_ligament:['Ligamentum trapezoideum','Trapezband','Vorderer, äußerer Anteil der Verbindung vom Rabenschnabelfortsatz zum Schlüsselbein. Es stabilisiert das Schultereckgelenk.']
+};
+const shoulderTissues={...glenoidStructures,...roofStructures};
+function buildShoulder(side,L){
+ const sign=side==='l'?1:-1,center=L.arm.getWorldPosition(V());
+ const socket=joint(L.scapula,center,false);
+ const offset=(x,y,z)=>V().set(sign*x,y,z).multiplyScalar(.001);
+ const cloud={};
+ for(const k of ['humerus','scapula','clavicle']){
+  cloud[k]=indexedPoints(parts.find(p=>p.name===k+'_'+side).mesh).map(v=>v.sub(center)).filter(v=>v.length()<.10);
+ }
+ function near(bone,xyz){
+  const target=offset(...xyz);
+  return cloud[bone].reduce((a,b)=>a.distanceToSquared(target)<b.distanceToSquared(target)?a:b).clone();
+ }
+ const upper=near('scapula',[-21,14,-16]),lower=near('scapula',[-12,-18,-18]);
+ const glenoid=upper.clone().lerp(lower,.5);
+ const y=upper.clone().sub(lower).normalize();
+ const outward=offset(.87,.15,.46).normalize();
+ const z=V().crossVectors(outward,y).multiplyScalar(sign).normalize();
+ outward.crossVectors(y,z).multiplyScalar(sign).normalize();
+ const edge=(a,r=1)=>glenoid.clone().addScaledVector(y,.017*r*Math.cos(a)).addScaledVector(z,.011*r*Math.sin(a)*(1-.14*Math.cos(a)));
+ const surface=(key,parent,n,m,sample)=>jointSurface(key,side,shoulderTissues,parent,n,m,sample);
+ surface('glenoid_labrum',socket,60,10,(u,v)=>edge(2*Math.PI*u,1+.13*Math.cos(2*Math.PI*v)).addScaledVector(outward,.0028+.0023*Math.sin(2*Math.PI*v)));
+ surface('glenoid_cartilage',socket,60,12,(u,v)=>edge(u*2*Math.PI,v).addScaledVector(outward,.001+.0018*v*v));
+ const head=side==='l'?offset(4.7,4.3,-7.7):offset(6.1,5.4,-11.9);
+ const pole=glenoid.clone().sub(head).normalize();
+ const tangent=V().crossVectors(pole,y).normalize(),across=V().crossVectors(tangent,pole);
+ surface('humeral_cartilage',L.arm,60,22,(u,v)=>{
+  const a=u*Math.PI*2,t=v*1.26;
+  return head.clone().addScaledVector(pole,.0228*Math.cos(t)).addScaledVector(tangent,.023*Math.sin(t)*Math.cos(a)).addScaledVector(across,.024*Math.sin(t)*Math.sin(a));
+ });
+ const moving=v=>v.applyQuaternion(L.arm.quaternion);
+ const capsule=surface('shoulder_capsule',socket,48,16,(u,t)=>{
+  const a=u*Math.PI*2,neck=head.clone().addScaledVector(outward,.003).addScaledVector(y,.024*Math.cos(a)).addScaledVector(z,.022*Math.sin(a));
+  const p=edge(a,1.10).lerp(moving(neck),t);
+  const radial=p.clone().sub(head);
+  if(radial.lengthSq()>1e-10)p.addScaledVector(radial.normalize(),.007*Math.sin(t*Math.PI));
+  return p;
+ });
+ const acromion=near('scapula',[4,29,-17]),coracoid=near('scapula',[-23,13,16]);
+ const groove=near('humerus',[6,1,18]),shaft=near('humerus',[19,-46,11]);
+ const tendonCurve=new THREE.CatmullRomCurve3([upper.clone(),offset(-5,25,-8),offset(4,21,6),groove.clone(),shaft.clone()]);
+ function updateCurve(){
+  tendonCurve.points[1].copy(moving(offset(-5,25,-8))).lerp(upper,.13);
+  tendonCurve.points[2].copy(moving(offset(4,21,6)));
+  tendonCurve.points[3].copy(moving(groove.clone()));
+  tendonCurve.points[4].copy(moving(shaft.clone()));
+ }
+ const tendon=surface('biceps_long_tendon',socket,12,36,(u,t)=>{
+  const p=tendonCurve.getPoint(t),axis=tendonCurve.getTangent(t);
+  const wide=V().crossVectors(axis,z).normalize(),thin=V().crossVectors(axis,wide);
+  return p.addScaledVector(wide,.0027*Math.cos(u*2*Math.PI)).addScaledVector(thin,.0019*Math.sin(u*2*Math.PI));
+ });
+ surface('subacromial_bursa',socket,44,18,(u,v)=>{
+  const a=u*Math.PI*2,b=v*Math.PI;
+  return offset(4+15*Math.cos(a)*Math.sin(b),24+2*Math.cos(b)-4*Math.cos(a)**2*Math.sin(b)**2,-10+19*Math.sin(a)*Math.sin(b));
+ });
+ const bands=[];
+ function band(key,upperBone,start,lowerBone,end,radius){
+  if(lowerBone===L.arm){
+   // Route capsular fibres around the head. The inferior pair passes on
+   // either side of the axillary recess while sharing one selectable name.
+   const back=key==='ighl'&&end.z<head.z;
+   const guide=key==='ighl'?offset(-6,-18,back?-29:11):
+    key==='coracohumeral'?offset(-2,24,16):offset(-10,key==='sghl'?14:2,18);
+   const centers=[],widthAxes=[],normals=[];
+   const curve=new THREE.QuadraticBezierCurve3(start,guide.clone(),end.clone());
+   function route(){
+    curve.v2.copy(moving(end.clone()));
+    curve.v1.copy(guide).applyQuaternion(new THREE.Quaternion().slerp(L.arm.quaternion,.4));
+    const h=moving(head.clone());
+    for(let i=0;i<=24;i++){
+     const t=i/24,p=curve.getPoint(t),radial=p.clone().sub(h);
+     const blend=Math.min(1,5*t,5*(1-t));
+     p.addScaledVector(radial.clone().normalize(),blend*Math.max(0,.026-radial.length()));
+     centers[i]=p;
+    }
+    for(let i=0;i<=24;i++){
+     const axis=centers[Math.min(24,i+1)].clone().sub(centers[Math.max(0,i-1)]).normalize();
+     const radial=centers[i].clone().sub(h).normalize();
+     widthAxes[i]=V().crossVectors(axis,radial).normalize();
+     normals[i]=V().crossVectors(widthAxes[i],axis);
+    }
+   }
+   route();
+   const item=surface(key,socket,16,24,(u,t)=>{
+    const i=Math.round(t*24),a=u*2*Math.PI,taper=.13+.87*Math.min(1,16*t,16*(1-t));
+    return centers[i].clone().addScaledVector(widthAxes[i],taper*radius*Math.cos(a))
+     .addScaledVector(normals[i],taper*.0014*Math.sin(a));
+   });
+   item.prepare=route;bands.push(item);return;
+  }
+  addBand(key,side,upperBone,lowerBone,start.clone().add(center),end.clone().add(center),radius);
+ }
+ band('sghl',L.scapula,edge(.45),L.arm,near('humerus',[-6,1,15]),.0034);
+ band('mghl',L.scapula,edge(.95),L.arm,near('humerus',[0,-12,16]),.004);
+ for(const a of [2.4,3.8])band('ighl',L.scapula,edge(a),L.arm,near('humerus',[1,-19,a<3?10:-19]),.0042);
+ band('coracoacromial',L.scapula,coracoid,L.scapula,acromion,.0055);
+ band('coracohumeral',L.scapula,coracoid,L.arm,near('humerus',[13,13,5]),.004);
+ band('acromioclavicular',L.clavicle,near('clavicle',[-16,40,-11]),L.scapula,near('scapula',[-9,37,-12]),.005);
+ band('conoid',L.scapula,near('scapula',[-34,15,0]),L.clavicle,near('clavicle',[-42,30,-15]),.004);
+ band('trapezoid_ligament',L.scapula,near('scapula',[-28,17,7]),L.clavicle,near('clavicle',[-26,34,-8]),.004);
+ L.updateShoulder=()=>{
+  for(const item of [capsule,tendon,...bands]){
+   if(!item.mesh.visible||item.pose?.equals(L.arm.quaternion))continue;
+   if(item===tendon)updateCurve();
+   item.prepare?.();
+   item.refresh();(item.pose??=new THREE.Quaternion()).copy(L.arm.quaternion);
+  }
+ };
+}
+const hipStructures={...hipBands,...hipSurfaces};
+function buildHip(side,L){
+ const sign=side==='l'?1:-1;
+ const center=L.hip.getWorldPosition(V());
+ const socket=joint(pelvis,center,false);
+ const facing=V().set(.84*sign,-.46,.29).normalize();
+ const up=V().set(0,1,0).addScaledVector(facing,-facing.y).normalize();
+ const front=V().crossVectors(facing,up).multiplyScalar(sign);
+ const offset=(x,y,z)=>V().set(sign*x,y,z).multiplyScalar(.001);
+ const rim=(angle,r,h)=>up.clone().multiplyScalar(Math.cos(angle)*r).addScaledVector(front,Math.sin(angle)*r).addScaledVector(facing,h);
+ const surface=(key,parent,n,m,sample)=>jointSurface(key,side,hipStructures,parent,n,m,sample);
  surface('acetabular_labrum',socket,80,14,(u,v)=>{
   const a=(u-.5)*5.94,b=v*Math.PI*2;
   return rim(a,.026+.0026*Math.cos(b),.002+.0037*Math.sin(b)+.0015*Math.cos(a));
@@ -639,7 +768,7 @@ function buildHip(side,L){
   }
  };
 }
-const surfaceInfo={...jointSurfaces,...hipStructures};
+const surfaceInfo={...jointSurfaces,...hipStructures,...shoulderTissues};
 const ligamentInfo={...surfaceInfo,...kneeBands,...ankleBands,...deltoidBands,...syndesmosisBands,...extensorStructures};
 const bandLabel=key=>tissueLabels[surfaceInfo[key]?.[3]]||(key==='quadriceps_tendon'?'Sehne':'Band');
 const movingBands=[];
@@ -680,6 +809,7 @@ for(const side of ['l','r']){
  center.y=(bottom+Math.max(...surfaces.tibia.map(v=>v.y)))/2;
  buildKneeSurfaces(side,L,center,width);
  buildHip(side,L);
+ buildShoulder(side,L);
  function anchor(key,[x,y,z]){
   const target=center.clone().addScaledVector(V().set(x*sign,y,z),width);
   return surfaces[key].reduce((a,b)=>a.distanceToSquared(target)<b.distanceToSquared(target)?a:b).clone();
@@ -1467,6 +1597,19 @@ const extensorFocus=()=>focus.value.startsWith('kniestreckung_');
 for(const [side,label] of [['l','links'],['r','rechts']])focus.add(new Option('Kniescheibe und Kniestreckung · '+label,'kniestreckung_'+side));
 const surfaceFocus=()=>focus.value.startsWith('gelenk_');
 for(const [side,label] of [['l','links'],['r','rechts']])focus.add(new Option('Knie · Gelenkflächen · '+label,'gelenk_'+side));
+const shoulderViews={schultergelenk:glenoidStructures,schulterdach:roofStructures};
+const shoulderFocus=()=>shoulderViews[focus.value.slice(0,-2)];
+function shoulderViewFor(key){
+ if(Object.hasOwn(glenoidStructures,key))return 'schultergelenk';
+ if(Object.hasOwn(roofStructures,key))return 'schulterdach';
+}
+function setShoulderLayers(){
+ const inside=shoulderFocus()===glenoidStructures;
+ el('ligaments').checked=true;
+ el('cartilage').checked=el('labrum').checked=inside;
+ el('capsule').checked=false;
+ el('tendons').checked=el('bursae').checked=!inside;
+}
 const hipViews={hipjoint:hipSurfaces,hueftbaender:hipBands};
 const hipFocus=()=>hipViews[focus.value.slice(0,-2)];
 function hipViewFor(key){
@@ -1474,11 +1617,13 @@ function hipViewFor(key){
  if(Object.hasOwn(hipSurfaces,key))return 'hipjoint';
 }
 for(const [side,label] of [['l','links'],['r','rechts']]){
+ focus.add(new Option('Schulter · Gelenkflächen und Kapselbänder · '+label,'schultergelenk_'+side));
+ focus.add(new Option('Schulterdach und lange Bizepssehne · '+label,'schulterdach_'+side));
  focus.add(new Option('Hüfte · Kapselbänder · '+label,'hueftbaender_'+side));
  focus.add(new Option('Hüfte · Gelenkflächen · '+label,'hipjoint_'+side));
 }
-const bandFocus=()=>hipFocus()||surfaceFocus()||kneeFocus()||ankleFocus()||extensorFocus();
-const focusJoint=()=>limbs[focus.value.slice(-1)][hipFocus()?'hip':ankleFocus()?'shin':'thigh'];
+const bandFocus=()=>shoulderFocus()||hipFocus()||surfaceFocus()||kneeFocus()||ankleFocus()||extensorFocus();
+const focusJoint=()=>limbs[focus.value.slice(-1)][shoulderFocus()?'arm':hipFocus()?'hip':ankleFocus()?'shin':'thigh'];
 for(const [id,view] of Object.entries(ankleViews)){
  for(const [side,label] of [['l','links'],['r','rechts']])focus.add(new Option('Sprunggelenk · '+view.label+' · '+label,id+'_'+side));
 }
@@ -1516,8 +1661,9 @@ const initialFocus={tiefe_huefte:'tiefe_huefte_l',gesaess:'gesaess_l',hueftbeuge
 if(initialFocus&&Array.from(focus.options).some(option=>option.value===initialFocus)){
  focus.value=initialFocus;
  if(initialFocus==='brustkorb')el('exercise').value='row';
- if(/^(schulter|chest_muscles)_/.test(initialFocus))el('exercise').value='lateral';
- if(hipFocus()){
+ if(shoulderFocus()||/^(schulter|chest_muscles)_/.test(initialFocus))el('exercise').value='lateral';
+ if(shoulderFocus())setShoulderLayers();
+ else if(hipFocus()){
   el('ligaments').checked=true;
   el('cartilage').checked=el('labrum').checked=hipFocus()===hipSurfaces;
   el('capsule').checked=hipFocus()===hipBands;
@@ -1539,6 +1685,10 @@ const companionSurface={
  tensor_fasciae_latae:'iliotibial_tract',gluteus_maximus:'iliotibial_tract'
 };
 function inFocus(name){
+ if(shoulderFocus()){
+  const key=structureKey(name);
+  return name.endsWith(focus.value.slice(-2))&&(Object.hasOwn(shoulderFocus(),key)||['scapula','humerus','clavicle'].includes(key));
+ }
  if(hipFocus()){
   const key=structureKey(name);
   return name.endsWith(focus.value.slice(-2))&&(Object.hasOwn(hipFocus(),key)||['ilium','ischium','pubis','femur'].includes(key));
@@ -1559,7 +1709,8 @@ function inFocus(name){
 }
 focus.onchange=()=>{
  strictIsolation=false;
- if(hipFocus()){
+ if(shoulderFocus())setShoulderLayers();
+ else if(hipFocus()){
   el('ligaments').checked=true;
   el('cartilage').checked=el('labrum').checked=hipFocus()===hipSurfaces;
   el('capsule').checked=hipFocus()===hipBands;
@@ -1570,7 +1721,7 @@ focus.onchange=()=>{
  else if(focus.value)el('muscles').checked=true;
  appearance();frameMuscle();
  if(ankleFocus())ankleCamera();
- if(hipFocus())cameraAt(focus.value.endsWith('_l')?.68:-.68,1);
+ if(shoulderFocus()||hipFocus())cameraAt(focus.value.endsWith('_l')?.68:-.68,1);
  if(surfaceFocus())cameraAt(focus.value.endsWith('_l')?.8:-.8,1);
  if(extensorFocus())cameraAt(focus.value.endsWith('_l')?-.6:.6,1);
 };
@@ -1588,8 +1739,8 @@ const muscleLabel=name=>{const a=anatomy[structureKey(name)];return a?(a[1]&&a[1
 let strictIsolation=false;
 const layerHistory=[];
 const hiddenTissues=new Set();
-const pickedTissue=()=>parts.find(p=>selectedParts.has(p.name)&&(tissueLabels[p.layer]||hipViewFor(structureKey(p.name))||ankleGroup(structureKey(p.name))));
-const layerToggles=['muscles','bones','joints','transparentMuscles','ligaments','menisci','cartilage','capsule','labrum'];
+const pickedTissue=()=>parts.find(p=>selectedParts.has(p.name)&&(tissueLabels[p.layer]||shoulderViewFor(structureKey(p.name))||hipViewFor(structureKey(p.name))||ankleGroup(structureKey(p.name))));
+const layerToggles=['muscles','bones','joints','transparentMuscles','ligaments','menisci','cartilage','capsule','labrum','tendons','bursae'];
 const pickedMuscle=()=>muscleParts.find(p=>selectedParts.has(p.name));
 function snapshotLayer(){
  return {focus:focus.value,strictIsolation,tissues:[...hiddenTissues],hidden:[...hiddenMuscles],toggles:layerToggles.map(id=>el(id).checked),
@@ -1621,7 +1772,7 @@ el('isolatePicked').onclick=()=>{
  const tissue=pickedTissue();
  if(tissue){
   layerHistory.push(snapshotLayer());
-  focus.value=(hipViewFor(structureKey(tissue.name))||ankleGroup(structureKey(tissue.name))||'gelenk')+tissue.name.slice(-2);
+  focus.value=(shoulderViewFor(structureKey(tissue.name))||hipViewFor(structureKey(tissue.name))||ankleGroup(structureKey(tissue.name))||'gelenk')+tissue.name.slice(-2);
   for(const id of layerToggles)el(id).checked=id===tissue.layer;
   for(const p of parts)if(p.layer===tissue.layer&&p.name!==tissue.name&&inFocus(p.name))hiddenTissues.add(p.name);
   appearance(false);frameMuscle();return;
@@ -1814,26 +1965,26 @@ function appearance(clearSelection=true){
  refreshActive();
  const activeKeys=activeFor();
  if(clearSelection){selectedParts.clear();el('selection').textContent='';showAttachments(el('muscles').checked?focus.value:'')}
- const choices=hipFocus()||ankleFocus()?.bands||(surfaceFocus()?jointSurfaces:extensorFocus()?extensorStructures:null);
+ const choices=shoulderFocus()||hipFocus()||ankleFocus()?.bands||(surfaceFocus()?jointSurfaces:extensorFocus()?extensorStructures:null);
  el('extensorChoices').hidden=!choices;
  for(const [key,button] of extensorButtons){
   button.hidden=!choices||!Object.hasOwn(choices,key);
   button.setAttribute('aria-pressed',String(selectedParts.has(key+focus.value.slice(-2))));
  }
  el('transparentMuscles').disabled=!el('muscles').checked||!el('bones').checked;
- const [,label]=exercises[el('exercise').value];el('groups').textContent=hipFocus()===hipBands?'Hüfte · Kapselbänder schematisch. Wähle das Sitzbein-Oberschenkel-Band für die Rückansicht.':hipFocus()===hipSurfaces?'Hüfte · Gelenkflächen schematisch. Isoliere das Hüftkopfband, um es im Gelenk zu sehen.':surfaceFocus()?'Knie · Formen und Bewegung schematisch. Blende Knochen und Knorpel aus, um beide Menisken beim Beugen zu vergleichen.':extensorFocus()?'Kniestreckung · Quadrizeps → Quadrizepssehne → Kniescheibe → Patellaband → Schienbein. Bandverläufe schematisch.':ankleFocus()?ankleFocus().label+' am Sprunggelenk · Verlauf und Befestigungen schematisch. Knochen ausblenden für tiefe Bandanteile.':kneeFocus()?'Kniebänder · Verlauf und Befestigungen schematisch. Knochen ausblenden, um die Kreuzbänder zu sehen.':focus.value==='brustkorb'?'Brustkorb · 12 Rippenpaare':focus.value.startsWith('schulter_')?'Schulter · Rotatorenmanschette und Knochen · Bewegung angenähert':focus.value==='becken'?'Becken · Regionengrenzen im Modell angenähert':focus.value&&el('muscles').checked?'Muskelfokus: '+focus.selectedOptions[0].text:'Hervorgehoben: '+label;
+ const [,label]=exercises[el('exercise').value];el('groups').textContent=shoulderFocus()===roofStructures?'Schulterdach · Wähle die lange Bizepssehne, um ihren Verlauf beim Armheben zu verfolgen.':shoulderFocus()===glenoidStructures?'Schultergelenk · Gelenkflächen und Kapselbänder schematisch. Tiefe Strukturen lassen sich einzeln isolieren.':hipFocus()===hipBands?'Hüfte · Kapselbänder schematisch. Wähle das Sitzbein-Oberschenkel-Band für die Rückansicht.':hipFocus()===hipSurfaces?'Hüfte · Gelenkflächen schematisch. Isoliere das Hüftkopfband, um es im Gelenk zu sehen.':surfaceFocus()?'Knie · Formen und Bewegung schematisch. Blende Knochen und Knorpel aus, um beide Menisken beim Beugen zu vergleichen.':extensorFocus()?'Kniestreckung · Quadrizeps → Quadrizepssehne → Kniescheibe → Patellaband → Schienbein. Bandverläufe schematisch.':ankleFocus()?ankleFocus().label+' am Sprunggelenk · Verlauf und Befestigungen schematisch. Knochen ausblenden für tiefe Bandanteile.':kneeFocus()?'Kniebänder · Verlauf und Befestigungen schematisch. Knochen ausblenden, um die Kreuzbänder zu sehen.':focus.value==='brustkorb'?'Brustkorb · 12 Rippenpaare':focus.value.startsWith('schulter_')?'Schulter · Rotatorenmanschette und Knochen · Bewegung angenähert':focus.value==='becken'?'Becken · Regionengrenzen im Modell angenähert':focus.value&&el('muscles').checked?'Muskelfokus: '+focus.selectedOptions[0].text:'Hervorgehoben: '+label;
  for(const {mesh,layer,name} of parts){
   const muscle=layer==='muscles',focused=Boolean(focus.value)&&el('muscles').checked;
   const overlay=muscle&&el('bones').checked&&(extensorFocus()||el('transparentMuscles').checked);
   if(tissueLabels[layer]){
-   const local=hipFocus()?inFocus(name):Object.hasOwn(jointSurfaces,structureKey(name))&&
+   const local=shoulderFocus()||hipFocus()?inFocus(name):Object.hasOwn(jointSurfaces,structureKey(name))&&
     (surfaceFocus()||kneeFocus()||extensorFocus())&&name.endsWith(focus.value.slice(-2));
    mesh.visible=!hiddenTissues.has(name)&&el(layer).checked&&(!focus.value||local);
    const selected=selectedParts.has(name),mat=mesh.material;
    mat.color.setHex(selected?0xffbc39:surfaceInfo[structureKey(name)][4]);
-   mat.transparent=layer==='capsule';
+   mat.transparent=layer==='capsule'||layer==='bursae';
    mat.depthWrite=!mat.transparent;
-   mat.opacity=mat.transparent?(selected?.44:.18):1;
+   mat.opacity=mat.transparent?(layer==='bursae'?.64:selected?.44:.18):1;
    continue;
   }
   mesh.visible=layer==='ligaments'?!hiddenTissues.has(name)&&el('ligaments').checked&&(!focus.value||bandFocus()&&inFocus(name)):sidebarAllows(name)&&el(muscle?'muscles':'bones').checked&&((!muscle&&!boneFocus())||inFocus(name));
@@ -1850,7 +2001,7 @@ function appearance(clearSelection=true){
   if(attachmentHighlights.has(name))mat.color.setHex(attachmentColor);
   mat.transparent=overlay;mat.opacity=overlay&&extensorFocus()?.23:overlay?(selected?.71:working?.83:.42):1;mat.depthWrite=!overlay;mat.needsUpdate=true;
  }
- for(const limb of Object.values(limbs))limb.updateHip();
+ for(const limb of Object.values(limbs)){limb.updateHip();limb.updateShoulder()}
  for(const m of markers)m.visible=el('joints').checked&&!boneFocus();
  updateLayerActions();
 }
@@ -1890,7 +2041,7 @@ function pose(value){
  // A hip hinge rotates the pelvis and trunk together around the femoral heads.
  pelvis.rotation.x=(cfg.row||el('exercise').value==='hinge')?lean:0;
  trunk.rotation.x=lean-pelvis.rotation.x;
- for(const limb of Object.values(limbs))limb.updateHip();
+ for(const limb of Object.values(limbs)){limb.updateHip();limb.updateShoulder()}
  positionBands();
  if(trackedKnee){
   trackedKnee.getWorldPosition(kneeShift).sub(previousKnee);
@@ -1963,7 +2114,7 @@ function frameMuscle(){
  let distance=height*1.78;
  orbit.target.copy(target);
  if(bandFocus()){
-  orbit.target.copy(focusJoint().getWorldPosition(V()));distance=height*(hipFocus()?.117:surfaceFocus()?.125:ankleFocus()?.108:.19);
+  orbit.target.copy(focusJoint().getWorldPosition(V()));distance=height*(shoulderFocus()?.125:hipFocus()?.117:surfaceFocus()?.125:ankleFocus()?.108:.19);
  }else if(focus.value){
   const box=new THREE.Box3(),point=V();
   scene.updateMatrixWorld(true);
@@ -1987,7 +2138,7 @@ function frameMuscle(){
 }
 camera.position.copy(target).add(new THREE.Vector3(.65,.095,((['wade','gesaess','tiefe_huefte','schulter_l','schulter_r'].includes(requestedFocus)||focus.value.startsWith('rotator_cuff_'))||focus.value.startsWith('soleus_'))?-1:1).normalize().multiplyScalar(height*1.78));
 pose(0);frameMuscle();if(ankleFocus())ankleCamera();
- if(hipFocus())cameraAt(focus.value.endsWith('_l')?.68:-.68,1);
+ if(shoulderFocus()||hipFocus())cameraAt(focus.value.endsWith('_l')?.68:-.68,1);
  if(surfaceFocus())cameraAt(focus.value.endsWith('_l')?.8:-.8,1);
  if(extensorFocus())cameraAt(focus.value.endsWith('_l')?-.6:.6,1);appearance();el('play').disabled=el('phase').disabled=false;el('status').textContent='Für den Namen eine Struktur antippen oder anklicken · Drehen durch Ziehen · Zoomen mit zwei Fingern oder Mausrad';
 let last=0;renderer.setAnimationLoop(t=>{if(playing){time+=Math.min(.06,(t-last)/1000)*1.6;pose((1-Math.cos(time))/2)}last=t;renderer.render(scene,camera)});
