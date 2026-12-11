@@ -765,6 +765,35 @@ const cuffTendons={
  subscapularis_tendon:['Tendo musculi subscapularis','Subscapularissehne','Zieht vor dem Schultergelenk zum kleinen Höcker des Oberarmknochens.','tendons',0xf2d6ae]
 };
 const shoulderTissues={...glenoidStructures,...roofStructures,...cuffTendons};
+// The ribbon UVs follow the moving tendon, from muscle to insertion.
+function finishCuffTendon(material){
+ const selection={value:0};
+ material.userData.cuffSelection=selection;
+ material.roughness=.58;
+ material.customProgramCacheKey=()=>'cuff-tendon-fibres-v1';
+ material.onBeforeCompile=shader=>{
+  shader.uniforms.cuffSelected=selection;
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 cuffUV;')
+   .replace('#include <begin_vertex>','#include <begin_vertex>\ncuffUV=uv;');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 cuffUV; uniform float cuffSelected;')
+   .replace('#include <color_fragment>',`#include <color_fragment>
+    float along=1.0-cuffUV.y;
+    float across=cos(6.2831853*cuffUV.x);
+    float track=across*(1.0-.12*along)+.025*sin(5.0*along+3.0*across);
+    float phase=track*41.0;
+    float fibre=cos(phase)*(1.0-smoothstep(.5,3.0,fwidth(phase)));
+    float blend=smoothstep(.015,.54,along+.065*fibre);
+    vec3 transition=mix(vec3(.48,.16,.17),vec3(.86,.78,.70),blend);
+    diffuseColor.rgb=transition*(.92+.10*fibre+.04*cos(track*11.0));
+   `)
+   .replace('#include <dithering_fragment>',`#include <dithering_fragment>
+    float border=min(1.0-abs(across),min(along,1.0-along));
+    float aa=max(fwidth(border),.002);
+    float outline=1.0-smoothstep(.016-aa,.016+aa,border);
+    gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.94,.64,.14),outline*cuffSelected*.94);
+   `);
+ };
+}
 function buildShoulder(side,L){
  const sign=side==='l'?1:-1,center=L.arm.getWorldPosition(V());
  const socket=joint(L.scapula,center,false);
@@ -857,10 +886,11 @@ function buildShoulder(side,L){
    }
    route();
    const item=surface(key,socket,16,24,(u,t)=>{
-    const i=Math.round(t*24),a=u*2*Math.PI,taper=cuff?.75+.25*Math.sin(t*Math.PI):.13+.87*Math.min(1,16*t,16*(1-t));
+    const i=Math.round(t*24),a=u*2*Math.PI,taper=cuff?(.06+.94*THREE.MathUtils.smoothstep(t,0,.40))*(1-.18*t):.13+.87*Math.min(1,16*t,16*(1-t));
     return centers[i].clone().addScaledVector(widthAxes[i],taper*radius*Math.cos(a))
      .addScaledVector(normals[i],taper*.0014*Math.sin(a));
    });
+   if(cuff)finishCuffTendon(item.mesh.material);
    item.prepare=route;bands.push(item);return;
   }
   addBand(key,side,upperBone,lowerBone,start.clone().add(center),end.clone().add(center),radius);
@@ -2399,7 +2429,8 @@ function appearance(clearSelection=true){
     (surfaceFocus()||kneeFocus()||extensorFocus())&&name.endsWith(focus.value.slice(-2));
    mesh.visible=!hiddenTissues.has(name)&&el(layer).checked&&(!focus.value||local);
    const selected=selectedParts.has(name),mat=mesh.material;
-   mat.color.setHex(selected?0xffbc39:surfaceInfo[structureKey(name)][4]);
+   if(mat.userData.cuffSelection)mat.userData.cuffSelection.value=Number(selected);
+   else mat.color.setHex(selected?0xffbc39:surfaceInfo[structureKey(name)][4]);
    mat.transparent=layer==='capsule'||layer==='bursae'||layer==='fascia'&&!name.startsWith('plantar_fascia');
    mat.depthWrite=!mat.transparent;
    mat.opacity=mat.transparent?(layer==='fascia'?.42:layer==='bursae'?.64:selected?.44:.18):1;
