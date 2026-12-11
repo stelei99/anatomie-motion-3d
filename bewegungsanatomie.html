@@ -460,9 +460,15 @@ const elbowTissues={
 const handTissues={
  flexor_retinaculum:['Retinaculum flexorum','Beugesehnenhalteband','Überspannt die Handwurzel auf der Handflächenseite und bildet das Dach des Karpaltunnels.'],
  scapholunate_band:['Ligamentum scapholunatum','Kahnbein-Mondbein-Band','Verbindet Kahnbein und Mondbein und führt ihre Bewegung in der proximalen Handwurzelreihe. Gezeigt ist der rückseitige Anteil.'],
- finger_pulleys:['Ligamenta anularia digitorum · A2','Ringbänder A2','Halten die Beugesehnen nahe an den Grundgliedern von Zeige-, Mittel-, Ring- und Kleinfinger. Die vier A2-Bänder sind hier gemeinsam auswählbar.'],
- finger_collaterals:['Ligamenta collateralia articulationum interphalangealium proximalium','Seitenbänder der Fingermittelgelenke','Stabilisieren die Mittelgelenke der vier Langfinger seitlich. Die Bandpaare sind gemeinsam auswählbar.']
 };
+const longFingers=['Zeigefinger','Mittelfinger','Ringfinger','Kleinfinger'];
+for(const [index,finger] of longFingers.entries()){
+ const digit=index+2,latin=['II','III','IV','V'][index];
+ for(const [pulley,bone] of [['A2','Grundglied'],['A4','Mittelglied']]){
+  handTissues['pulley_'+pulley+'_'+digit]=['Pars anularis '+pulley+' · Digitus '+latin,finger+' · '+pulley+'-Ringband','Führt die Beugesehnen dicht am '+bone+' des Fingers.'];
+ }
+ handTissues['pip_collaterals_'+digit]=['Ligamenta collateralia · Articulatio interphalangea proximalis · Digitus '+latin,finger+' · Seitenbänder','Beide Seitenbänder stabilisieren das Mittelgelenk seitlich und lassen sich als Paar betrachten.'];
+}
 const armViews={
  ellenbogen:{label:'Ellenbogen und Unterarm',tissues:elbowTissues,bones:['humerus','ulna','radius'],target:'forearm'},
  handwurzel:{label:'Handwurzel und Finger',tissues:handTissues,bones:surfaceRuns.hand_l[0],target:'palmTarget'}
@@ -544,17 +550,25 @@ function buildArmTissues(side,L){
  for(let i=2;i<=5;i++){
   const base='hp'+i,middle='hm'+i,shaft=center(base),next=center(middle);
   const axis=next.clone().sub(shaft).normalize(),wide=V().crossVectors(axis,palm).normalize();
-  const front=V().crossVectors(wide,axis).normalize();
   const cloud=points(base),breadth=Math.max(...cloud.map(p=>Math.abs(p.clone().sub(shaft).dot(wide))));
-  jointSurface('finger_pulleys',side,handTissues,L.hand,30,4,(u,t)=>{
-   const a=(u-.5)*Math.PI*1.14;
-   return L.hand.worldToLocal(shaft.clone().addScaledVector(axis,(t-.5)*.009)
-    .addScaledVector(wide,breadth*.9*Math.sin(a)).addScaledVector(front,breadth*1.12*Math.cos(a)));
-  });
+  for(const [pulley,bone,distal] of [['A2',base,middle],['A4',middle,'hd'+i]]){
+   const origin=center(bone),along=center(distal).sub(origin).normalize();
+   const across=V().crossVectors(along,palm).normalize(),volar=V().crossVectors(across,along).normalize();
+   const offsets=points(bone).map(p=>p.clone().sub(origin));
+   const extent=dir=>Math.max(...offsets.map(p=>p.dot(dir)));
+   const halfLength=extent(along),halfWidth=(extent(across)+extent(across.clone().negate()))/2;
+   const height=extent(volar);
+   jointSurface('pulley_'+pulley+'_'+i,side,handTissues,L.hand,30,4,(u,t)=>{
+    const angle=(u-.5)*Math.PI*1.14;
+    const position=pulley==='A2'?(t-.5)*.65-.22:(t-.5)*.42;
+    return L.hand.worldToLocal(origin.clone().addScaledVector(along,halfLength*position)
+     .addScaledVector(across,halfWidth*Math.sin(angle)).addScaledVector(volar,(height+.001)*Math.cos(angle)));
+   });
+  }
   const a=near(cloud,next),b=near(points(middle),shaft),jointCenter=a.lerp(b,.5);
   for(const direction of [-1,1]){
    const edge=jointCenter.clone().addScaledVector(wide,direction*breadth);
-   handBand('finger_collaterals',near(cloud,edge.clone().addScaledVector(axis,-.004)),near(points(middle),edge.addScaledVector(axis,.004)),.0015);
+   handBand('pip_collaterals_'+i,near(cloud,edge.clone().addScaledVector(axis,-.004)),near(points(middle),edge.addScaledVector(axis,.004)),.0015);
   }
  }
 }
@@ -2328,7 +2342,7 @@ function appearance(clearSelection=true){
   button.setAttribute('aria-pressed',String(selectedParts.has(spineFocus()?key:key+focus.value.slice(-2))));
  }
  el('transparentMuscles').disabled=!el('muscles').checked||!el('bones').checked;
- const [,label]=exercises[el('exercise').value];el('groups').textContent=armFocus()===armViews.ellenbogen?'Ellenbogen · Bandverläufe schematisch. Das Ringband umschließt den Speichenkopf.':armFocus()===armViews.handwurzel?'Hand · Bandverläufe schematisch. Die vier Langfinger sind nach Bandtyp gruppiert.':archFocus()?'Fußgewölbe · Ansicht von unten. Blende die Plantarfaszie aus, um die tiefer liegenden Bänder zu sehen.':spineFocus()?(focus.value==='discus'?'L4/L5 · Schnittmodell mit geöffnetem Faserring.':'Wirbelsäule · Verlauf schematisch. Bei der Hüftbeuge bewegt sich der Rumpf als Einheit.') :shoulderFocus()===roofStructures?'Schulterdach · Wähle die lange Bizepssehne, um ihren Verlauf beim Armheben zu verfolgen.':shoulderFocus()===glenoidStructures?'Schultergelenk · Gelenkflächen und Kapselbänder schematisch. Tiefe Strukturen lassen sich einzeln isolieren.':hipFocus()===hipBands?'Hüfte · Kapselbänder schematisch. Wähle das Sitzbein-Oberschenkel-Band für die Rückansicht.':hipFocus()===hipSurfaces?'Hüfte · Gelenkflächen schematisch. Isoliere das Hüftkopfband, um es im Gelenk zu sehen.':surfaceFocus()?'Knie · Formen und Bewegung schematisch. Blende Knochen und Knorpel aus, um beide Menisken beim Beugen zu vergleichen.':extensorFocus()?'Kniestreckung · Quadrizeps → Quadrizepssehne → Kniescheibe → Patellaband → Schienbein. Bandverläufe schematisch.':ankleFocus()?ankleFocus().label+' am Sprunggelenk · Verlauf und Befestigungen schematisch. Knochen ausblenden für tiefe Bandanteile.':kneeFocus()?'Kniebänder · Verlauf und Befestigungen schematisch. Knochen ausblenden, um die Kreuzbänder zu sehen.':focus.value==='brustkorb'?'Brustkorb · 12 Rippenpaare':focus.value.startsWith('schulter_')?'Schulter · Rotatorenmanschette und Knochen · Bewegung angenähert':focus.value==='becken'?'Becken · Regionengrenzen im Modell angenähert':focus.value&&el('muscles').checked?'Muskelfokus: '+focus.selectedOptions[0].text:'Hervorgehoben: '+label;
+ const [,label]=exercises[el('exercise').value];el('groups').textContent=armFocus()===armViews.ellenbogen?'Ellenbogen · Bandverläufe schematisch. Das Ringband umschließt den Speichenkopf.':armFocus()===armViews.handwurzel?'Hand · Bandverläufe schematisch. Wähle einen Finger und vergleiche seine Ringbänder am Grund- und Mittelglied.':archFocus()?'Fußgewölbe · Ansicht von unten. Blende die Plantarfaszie aus, um die tiefer liegenden Bänder zu sehen.':spineFocus()?(focus.value==='discus'?'L4/L5 · Schnittmodell mit geöffnetem Faserring.':'Wirbelsäule · Verlauf schematisch. Bei der Hüftbeuge bewegt sich der Rumpf als Einheit.') :shoulderFocus()===roofStructures?'Schulterdach · Wähle die lange Bizepssehne, um ihren Verlauf beim Armheben zu verfolgen.':shoulderFocus()===glenoidStructures?'Schultergelenk · Gelenkflächen und Kapselbänder schematisch. Tiefe Strukturen lassen sich einzeln isolieren.':hipFocus()===hipBands?'Hüfte · Kapselbänder schematisch. Wähle das Sitzbein-Oberschenkel-Band für die Rückansicht.':hipFocus()===hipSurfaces?'Hüfte · Gelenkflächen schematisch. Isoliere das Hüftkopfband, um es im Gelenk zu sehen.':surfaceFocus()?'Knie · Formen und Bewegung schematisch. Blende Knochen und Knorpel aus, um beide Menisken beim Beugen zu vergleichen.':extensorFocus()?'Kniestreckung · Quadrizeps → Quadrizepssehne → Kniescheibe → Patellaband → Schienbein. Bandverläufe schematisch.':ankleFocus()?ankleFocus().label+' am Sprunggelenk · Verlauf und Befestigungen schematisch. Knochen ausblenden für tiefe Bandanteile.':kneeFocus()?'Kniebänder · Verlauf und Befestigungen schematisch. Knochen ausblenden, um die Kreuzbänder zu sehen.':focus.value==='brustkorb'?'Brustkorb · 12 Rippenpaare':focus.value.startsWith('schulter_')?'Schulter · Rotatorenmanschette und Knochen · Bewegung angenähert':focus.value==='becken'?'Becken · Regionengrenzen im Modell angenähert':focus.value&&el('muscles').checked?'Muskelfokus: '+focus.selectedOptions[0].text:'Hervorgehoben: '+label;
  for(const {mesh,layer,name} of parts){
   const muscle=layer==='muscles',focused=Boolean(focus.value)&&el('muscles').checked;
   const overlay=muscle&&el('bones').checked&&(extensorFocus()||el('transparentMuscles').checked);
