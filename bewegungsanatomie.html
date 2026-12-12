@@ -451,7 +451,7 @@ function buildFootArch(side,L){
   ribbon('long_plantar',[root,ridge,attachment('mt'+i,.5,.08,.08)],t=>.0014+.0011*Math.sin(Math.PI*t),.0013);
  }
 }
-function movingTendon({key,side,definitions,socket,bone,attachment,target,muscles,out,width,bow=.0025}){
+function movingTendon({key,side,definitions,socket,bone,attachment,target,muscles,out,width,bow=.0025,thickness=.0014}){
   const ends=muscles.map(k=>{
    const mesh=parts.find(p=>p.name===k+'_'+side).mesh;
    let index=0,distance=Infinity;
@@ -478,11 +478,11 @@ function movingTendon({key,side,definitions,socket,bone,attachment,target,muscle
   }
   track();
   const item=jointSurface(key,side,definitions,socket,16,24,(u,t)=>{
-   const a=2*Math.PI*u,taper=.10+.9*THREE.MathUtils.smoothstep(t,0,.4);
+   const a=2*Math.PI*u,taper=key==='distal_biceps_tendon'?.88+.12*t:.10+.9*THREE.MathUtils.smoothstep(t,0,.4);
    return start.clone().lerp(end,t).addScaledVector(wide,width*taper*Math.cos(a))
-    .addScaledVector(normal,bow*Math.sin(Math.PI*t)+.0014*taper*Math.sin(a));
+    .addScaledVector(normal,bow*Math.sin(Math.PI*t)+thickness*taper*Math.sin(a));
   });
-  finishFibreTendon(item.mesh.material);
+  finishFibreTendon(item.mesh.material,key==='distal_biceps_tendon');
   return {mesh:item.mesh,refresh(){track();item.refresh()}};
 }
 const elbowTendonFor={biceps_brachii:'distal_biceps_tendon',triceps_brachii:'triceps_tendon'};
@@ -522,14 +522,34 @@ function buildArmTissues(side,L){
  const ringCenter=new THREE.Box3().setFromPoints(headPoints).getCenter(V());
  const near=(cloud,p)=>cloud.reduce((a,b)=>a.distanceToSquared(p)<b.distanceToSquared(p)?a:b).clone();
  const offset=(x,y,z)=>V().set(sign*x,y,z);
+ // The source biceps includes a narrow distal tail. Merge it into the
+ // muscle end so only the selectable tendon continues to the rotating radius.
+ const belly=get('biceps_brachii');
+ const geometry=belly.geometry;
+ const {position,skinWeight,skinIndex}=geometry.attributes;
+ const junction=elbow.clone().add(offset(-.006,.063,.023));
+ for(const index of new Set(geometry.index.array)){
+  const point=belly.localToWorld(V().fromBufferAttribute(position,index));
+  const height=point.y-elbow.y;
+  if(height>=.085)continue;
+  const blend=1-THREE.MathUtils.smoothstep(height,.009,.085);
+  point.lerp(junction,blend*.94);
+  point.y=junction.y+Math.max(0,height+.035)*(.022/.12);
+  belly.worldToLocal(point);
+  position.setXYZ(index,point.x,point.y,point.z);
+  skinIndex.setXYZW(index,2,0,0,0);
+  skinWeight.setXYZW(index,1,0,0,0);
+ }
+ smoothMuscleNormals(geometry);
+ geometry.computeBoundingSphere();
  const socket=joint(L.arm,elbow,false);
  const tendons=Object.entries(elbowTendonFor).map(([muscle,key])=>{
   const flexor=muscle==='biceps_brachii',bone=get(flexor?'radius':'ulna');
   const site=flexor?ringCenter.clone().add(offset(-.012,-.028,.005)):elbow.clone().add(offset(-.008,.012,-.032));
   const attachment=bone.worldToLocal(near(flexor?radius:ulna,site));
-  const target=elbow.clone().add(offset(0,.055,flexor?.026:-.028));
+  const target=flexor?junction.clone().add(offset(0,.010,0)):elbow.clone().add(offset(0,.055,-.028));
   return movingTendon({key,side,definitions:elbowTissues,socket,bone,attachment,target,muscles:[muscle],
-   out:offset(0,0,flexor?1:-1),width:flexor?.0035:.008,bow:flexor?.007:.004});
+   out:offset(0,0,flexor?1:-1),thickness:flexor?.0025:.0014,width:flexor?.0045:.008,bow:flexor?.002:.004});
  });
  L.updateElbowTendons=()=>{
   for(const item of tendons)if(item.mesh.visible)item.refresh();
@@ -815,11 +835,11 @@ const cuffTendons={
 };
 const shoulderTissues={...glenoidStructures,...roofStructures,...cuffTendons};
 // The ribbon UVs follow the moving tendon, from muscle to insertion.
-function finishFibreTendon(material){
+function finishFibreTendon(material,lightStart=false){
  const selection={value:0};
  material.userData.tendonSelection=selection;
  material.roughness=.58;
- material.customProgramCacheKey=()=>'cuff-tendon-fibres-v1';
+ material.customProgramCacheKey=()=>lightStart?'distal-biceps-v1':'cuff-tendon-fibres-v1';
  material.onBeforeCompile=shader=>{
   shader.uniforms.cuffSelected=selection;
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 cuffUV;')
@@ -832,7 +852,7 @@ function finishFibreTendon(material){
     float phase=track*41.0;
     float fibre=cos(phase)*(1.0-smoothstep(.5,3.0,fwidth(phase)));
     float blend=smoothstep(.015,.54,along+.065*fibre);
-    vec3 transition=mix(vec3(.48,.16,.17),vec3(.86,.78,.70),blend);
+    vec3 transition=mix(${lightStart?'vec3(.82,.67,.61)':'vec3(.48,.16,.17)'},vec3(.86,.78,.70),blend);
     diffuseColor.rgb=transition*(.92+.10*fibre+.04*cos(track*11.0));
    `)
    .replace('#include <dithering_fragment>',`#include <dithering_fragment>
@@ -1507,6 +1527,7 @@ function finishMuscleSurface(part){
   patches.get(id).push(i);
  }
  const coords=new Float32Array(positions.count*4);
+ const upperArm=/^(biceps_brachii|triceps_brachii)_/.test(part.name);
  const cuff=/^(infraspinatus|supraspinatus|teres_minor|subscapularis)_/.test(part.name);
  const connective=/^(achilles|iliotibial_tract)_/.test(part.name);
  let patchNumber=0;
@@ -1531,7 +1552,7 @@ function finishMuscleSurface(part){
    const acrossM=p.dot(across),depthM=p.dot(depth);
    const taper=cuff?THREE.MathUtils.smoothstep(t,.70,.97):
     Math.max(1-THREE.MathUtils.smoothstep(t,.025,.14),THREE.MathUtils.smoothstep(t,.82,.98));
-   const fibre=(acrossM+.36*depthM)/(.78+.36*Math.sin(Math.PI*t));
+   const fibre=upperArm?acrossM+.25*depthM:(acrossM+.36*depthM)/(.78+.36*Math.sin(Math.PI*t));
    if(glute){
     // Downward and lateral on both sides, with the smaller muscles fanning
     // towards their narrower distal end. Coordinates follow the rest mesh.
@@ -1548,24 +1569,25 @@ function finishMuscleSurface(part){
  geometry.setAttribute('tissue',new THREE.BufferAttribute(coords,4));
  const material=mesh.material;
  material.roughness=connective?.43:.54;
- material.customProgramCacheKey=()=>glute?'glute-fascicles-v1':'atlas-fibres';
+ material.customProgramCacheKey=()=>upperArm?'arm-fibres-v2':glute?'glute-fascicles-v1':'atlas-fibres';
  material.onBeforeCompile=shader=>{
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 tissue; varying vec4 vTissue;')
    .replace('#include <begin_vertex>','#include <begin_vertex>\nvTissue=tissue;');
   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vTissue;')
    .replace('#include <color_fragment>',`#include <color_fragment>
-    ${glute?`float path=vTissue.y;
+    ${upperArm?`float phase=vTissue.y*2050.0+.45*sin(vTissue.x*4.0);`:glute?`float path=vTissue.y;
     float phase=path*3200.0+1.5*sin(path*162.0+vTissue.x*5.0)+.55*sin(path*370.0-vTissue.x*9.0);`:
     `float phase=vTissue.y*1850.0 + 1.15*sin(vTissue.x*7.0+vTissue.y*32.0);`}
     float detail=1.0-smoothstep(.4,3.0,fwidth(phase));
     float ridge=sin(phase)*.65+sin(phase*1.65+.7)*.35;
     // Broader bundles retain surface relief when individual fibres are subpixel.
     float bundlePhase=phase*.18+.45*sin(vTissue.x*5.0);
-    float bundle=sin(bundlePhase)*(1.0-smoothstep(.55,3.0,fwidth(bundlePhase)));
+    float bundle=${upperArm?'.22':'1.0'}*sin(bundlePhase)*(1.0-smoothstep(.55,3.0,fwidth(bundlePhase)));
     ${glute?`float groove=.5+.5*sin(bundlePhase+.55*sin(bundlePhase*.63));
     float relief=pow(groove,5.0)*(1.0-smoothstep(.45,2.4,fwidth(bundlePhase)));
     diffuseColor.rgb*=1.04-.19*relief+.075*ridge*detail;`:''}
-    float tendon=smoothstep(.04,.97,vTissue.z+.055*ridge*detail);
+    float taper=${upperArm?'1.0-smoothstep(.01,.17,min(vTissue.x,1.0-vTissue.x))':'vTissue.z'};
+    float tendon=smoothstep(.04,.97,taper+.055*ridge*detail);
     vec3 belly=diffuseColor.rgb*mix(vec3(1.05,.94,.93),vec3(.92,.94,1.08),vTissue.w);
     diffuseColor.rgb=mix(belly,vec3(.89,.84,.78),tendon)*(1.0+ridge*.10*detail+bundle*.075*(1.0-tendon*.65));
    `);
