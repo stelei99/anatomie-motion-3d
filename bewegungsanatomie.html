@@ -451,7 +451,7 @@ function buildFootArch(side,L){
   ribbon('long_plantar',[root,ridge,attachment('mt'+i,.5,.08,.08)],t=>.0014+.0011*Math.sin(Math.PI*t),.0013);
  }
 }
-function movingTendon({key,side,definitions,socket,bone,attachment,target,muscles,out,width,bow=.0025,thickness=.0014}){
+function movingTendon({key,side,definitions,socket,bone,attachment,target,muscles,out,width,bow=.0025,thickness=.0014,junction}){
   const ends=muscles.map(k=>{
    const mesh=parts.find(p=>p.name===k+'_'+side).mesh;
    let index=0,distance=Infinity;
@@ -478,7 +478,23 @@ function movingTendon({key,side,definitions,socket,bone,attachment,target,muscle
   }
   track();
   const item=jointSurface(key,side,definitions,socket,16,24,(u,t)=>{
-   const a=2*Math.PI*u,taper=key==='distal_biceps_tendon'?.88+.12*t:.10+.9*THREE.MathUtils.smoothstep(t,0,.4);
+   const a=2*Math.PI*u;
+   if(junction){
+    // A broad, thin fan narrows into a rounded shaft and flares at the radius.
+    const fan=1-THREE.MathUtils.smoothstep(t,0,.48);
+    const insertion=THREE.MathUtils.smoothstep(t,.76,1);
+    const halfWidth=width*(.72+1.38*fan+.45*insertion)*(.08+.92*THREE.MathUtils.smoothstep(t,0,.095));
+    const depth=thickness*(1-.37*fan-.35*insertion);
+    const twist=.8*THREE.MathUtils.smoothstep(t,.35,1)*(side==='l'?1:-1);
+    const x=halfWidth*Math.cos(a),z=depth*Math.sin(a);
+    const along=Math.max(0,(t-.21)/.79);
+    // Blend the two tangents around the muscle tip to avoid a sharp kink.
+    const center=start.clone().lerp(junction,t/.21);
+    center.lerp(junction.clone().lerp(end,(t-.21)/.79),THREE.MathUtils.smoothstep(t,.12,.30));
+    return center.addScaledVector(wide,x*Math.cos(twist)-z*Math.sin(twist))
+     .addScaledVector(normal,x*Math.sin(twist)+z*Math.cos(twist)+bow*Math.sin(Math.PI*along)*(1-along));
+   }
+   const taper=.10+.9*THREE.MathUtils.smoothstep(t,0,.4);
    return start.clone().lerp(end,t).addScaledVector(wide,width*taper*Math.cos(a))
     .addScaledVector(normal,bow*Math.sin(Math.PI*t)+thickness*taper*Math.sin(a));
   });
@@ -527,14 +543,14 @@ function buildArmTissues(side,L){
  const belly=get('biceps_brachii');
  const geometry=belly.geometry;
  const {position,skinWeight,skinIndex}=geometry.attributes;
- const junction=elbow.clone().add(offset(-.006,.063,.023));
+ const junction=elbow.clone().add(offset(-.005,.076,.025));
  for(const index of new Set(geometry.index.array)){
   const point=belly.localToWorld(V().fromBufferAttribute(position,index));
   const height=point.y-elbow.y;
-  if(height>=.085)continue;
-  const blend=1-THREE.MathUtils.smoothstep(height,.009,.085);
+  if(height>=.135)continue;
+  const blend=1-THREE.MathUtils.smoothstep(height,-.022,.114);
   point.lerp(junction,blend*.94);
-  point.y=junction.y+Math.max(0,height+.035)*(.022/.12);
+  point.y=junction.y+Math.max(0,height-.032)*(.059/.103);
   belly.worldToLocal(point);
   position.setXYZ(index,point.x,point.y,point.z);
   skinIndex.setXYZW(index,2,0,0,0);
@@ -547,9 +563,10 @@ function buildArmTissues(side,L){
   const flexor=muscle==='biceps_brachii',bone=get(flexor?'radius':'ulna');
   const site=flexor?ringCenter.clone().add(offset(-.012,-.028,.005)):elbow.clone().add(offset(-.008,.012,-.032));
   const attachment=bone.worldToLocal(near(flexor?radius:ulna,site));
-  const target=flexor?junction.clone().add(offset(0,.010,0)):elbow.clone().add(offset(0,.055,-.028));
+  const target=flexor?junction.clone().add(offset(-.006,.023,.001)):elbow.clone().add(offset(0,.055,-.028));
   return movingTendon({key,side,definitions:elbowTissues,socket,bone,attachment,target,muscles:[muscle],
-   out:offset(0,0,flexor?1:-1),thickness:flexor?.0025:.0014,width:flexor?.0045:.008,bow:flexor?.002:.004});
+   junction:flexor?socket.worldToLocal(junction.clone()):null,
+   out:offset(0,0,flexor?1:-1),thickness:flexor?.0025:.0014,width:flexor?.0045:.008,bow:flexor?.006:.004});
  });
  L.updateElbowTendons=()=>{
   for(const item of tendons)if(item.mesh.visible)item.refresh();
@@ -839,7 +856,7 @@ function finishFibreTendon(material,lightStart=false){
  const selection={value:0};
  material.userData.tendonSelection=selection;
  material.roughness=.58;
- material.customProgramCacheKey=()=>lightStart?'distal-biceps-v1':'cuff-tendon-fibres-v1';
+ material.customProgramCacheKey=()=>lightStart?'distal-biceps-v2':'cuff-tendon-fibres-v1';
  material.onBeforeCompile=shader=>{
   shader.uniforms.cuffSelected=selection;
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 cuffUV;')
@@ -852,7 +869,7 @@ function finishFibreTendon(material,lightStart=false){
     float phase=track*41.0;
     float fibre=cos(phase)*(1.0-smoothstep(.5,3.0,fwidth(phase)));
     float blend=smoothstep(.015,.54,along+.065*fibre);
-    vec3 transition=mix(${lightStart?'vec3(.82,.67,.61)':'vec3(.48,.16,.17)'},vec3(.86,.78,.70),blend);
+    vec3 transition=mix(${lightStart?'vec3(.78,.56,.49)':'vec3(.48,.16,.17)'},vec3(.86,.78,.70),blend);
     diffuseColor.rgb=transition*(.92+.10*fibre+.04*cos(track*11.0));
    `)
    .replace('#include <dithering_fragment>',`#include <dithering_fragment>
