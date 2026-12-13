@@ -83,7 +83,12 @@ function refresh(){
  for(const item of items){
   for(const mesh of item.meshes){
    mesh.visible=layers.has(mesh.name)&&!hidden.has(item)&&(!isolated||isolated===item);
-   mesh.material.emissive.setHex(item===selected?0x994400:0);
+   mesh.material.emissive.setHex(0);
+   if(item===selected){
+    if(item.role>=0&&mesh.name==='Muskeln'){
+     mesh.material.emissive.copy(mesh.material.color).multiplyScalar(.35).addScalar(.09);
+    }else mesh.material.emissive.setHex(0x994400);
+   }
   }
  }
  if(selected){
@@ -96,6 +101,7 @@ function refresh(){
  const detail=document.createElement('small');
  detail.textContent=selected?[selected.latin,selected.hit].filter(Boolean).join(' · '):'Ziehen zum Drehen · Zwei Finger zum Zoomen und Verschieben';
  ui('selection').append(detail);
+ muscleDetails();
  ui('hide').disabled=ui('solo').disabled=!selected;
  ui('solo').textContent=isolated?'Umgebung zeigen':'Isolieren';
  ui('undo').disabled=!stack.length;
@@ -148,6 +154,7 @@ canvas.onpointerup=e=>{
  selected=hit.object.userData.item;
  selected.hit=hit.object.name;
  refresh();
+ document.querySelector('aside').scrollTop=0;
 };
 function search(){
  const term=ui('search').value.trim().toLowerCase();
@@ -229,6 +236,7 @@ async function load(){
   items.push(item);
  }
  if(cursor!==data.length)throw Error('Unvollständige Geometrie');
+ initTraining();
  initMotion();
  refresh();
  search();

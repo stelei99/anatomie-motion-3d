@@ -43,6 +43,25 @@ input[type=checkbox]{accent-color:#08a9ef;width:16px;height:16px;vertical-align:
 #motion select{max-width:100%}
 canvas{height:65svh}
 @media(max-width:800px){canvas{height:49svh;min-height:280px}#motion button,#motion select{padding:7px}}
+
+@media(min-width:801px){
+ main{align-items:start;grid-template-columns:minmax(0,1fr) clamp(315px,30vw,380px)}
+ aside{max-height:88svh;overflow:auto;scrollbar-color:#426780 #0c2b40}
+ section{position:sticky;top:8px}
+}
+#training{border-top:1px solid #335368;margin:12px 0;padding-top:12px}
+#training header{margin:0}
+#muscleSide{padding:5px;font-size:14px}
+#roleList strong{display:block;margin:10px 0 4px;font-size:14px}
+#roleList strong::before{content:'';display:inline-block;width:12px;height:12px;background:var(--role);border-radius:50%;margin-right:7px}
+#roleList button{padding:6px 8px;font-size:14px;border-left:3px solid var(--role);margin:2px 4px 2px 0;text-align:left}
+#training small{margin-top:8px}
+#muscleDetails{font-size:14px;margin:10px 0}
+#muscleDetails:empty{display:none}
+dt{font-weight:bold;color:#a2e3ff;margin-top:5px}
+dd{margin:0}
+#selection{font-weight:600}
+#selection small{font-weight:400}
 </style>
 <header><h1>Anatomie Motion 3D <b>· Z</b></h1><a href="../bewegungsanatomie.html">Bisherige Übungen</a></header>
 <main>
@@ -63,6 +82,12 @@ canvas{height:65svh}
 <aside>
 <div id="selection" aria-live="polite">Struktur antippen oder suchen<small>Ziehen zum Drehen · Zwei Finger zum Zoomen und Verschieben</small></div>
 <div class="actions"><button id="solo" disabled>Isolieren</button><button id="hide" disabled>Ausblenden</button><button id="undo" disabled>Zurück</button><button id="reset">Alles zurücksetzen</button></div>
+<dl id="muscleDetails"></dl>
+<div id="training" hidden>
+<header><strong>Was arbeitet mit?</strong><select id="muscleSide" aria-label="Körperseite für Muskelauswahl"><option value="l">Links</option><option value="r">Rechts</option></select></header>
+<div id="roleList"></div>
+<small>Die Farben zeigen typische Aufgaben der Muskeln. Die Belastung hängt von der Ausführung ab.</small>
+</div>
 <fieldset id="layers"><legend>Anatomische Ebenen</legend></fieldset>
 <input type="search" id="search" placeholder="Muskel oder Knochen suchen" aria-label="Struktur suchen">
 <div id="hits"></div>
@@ -71,6 +96,7 @@ canvas{height:65svh}
 <footer>Modell für die Webansicht aufbereitet und eingefärbt · <a href="https://github.com/Z-Anatomy/Unity-app_Z-Anatomy/tree/PC-Version/Resources/Models">Z-Anatomy – The open source atlas of anatomy</a> · Bearbeitung unter <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a><br>BodyParts3D – The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a></footer>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
-<script src="motion.js?v=2"></script>
-<script src="atlas.js?v=2"></script>
+<script src="training.js?v=1"></script>
+<script src="motion.js?v=3"></script>
+<script src="atlas.js?v=3"></script>
 </html>

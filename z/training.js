@@ -1,0 +1,130 @@
+'use strict';
+// Exact mesh names without the side suffix. Each entry describes one selectable part.
+const anatomy = new Map();
+function muscle(name,title,origin,insertion,action){
+ anatomy.set(name,{title,origin,insertion,action});
+}
+const radius='Speichenrauigkeit und Unterarmfaszie';
+const curlAction='Beugt den Ellenbogen und dreht die Handfläche nach oben.';
+muscle('Long head of biceps brachii','Bizeps · langer Kopf','Schulterblatt oberhalb der Gelenkpfanne',radius,curlAction);
+muscle('Short head of biceps brachii','Bizeps · kurzer Kopf','Rabenschnabelfortsatz des Schulterblatts',radius,curlAction);
+muscle('Brachialis muscle','Oberarmmuskel','Untere Hälfte der Oberarmvorderseite','Elle unterhalb des Ellenbogens','Beugt den Ellenbogen bei jeder Unterarmstellung.');
+muscle('Brachioradialis muscle','Oberarmspeichenmuskel','Äußerer Oberarmrand oberhalb des Ellenbogens','Speiche nahe dem Handgelenk','Unterstützt die Ellenbogenbeugung besonders im neutralen Griff.');
+muscle('Infraspinatus muscle','Untergrätenmuskel','Schulterblatt unterhalb der Schulterblattgräte','Großer Oberarmhöcker, mittlere Fläche','Dreht den Arm nach außen und zentriert den Oberarmkopf.');
+muscle('Supraspinatus muscle','Obergrätenmuskel','Schulterblatt oberhalb der Schulterblattgräte','Großer Oberarmhöcker, obere Fläche','Hilft beim seitlichen Armheben und stabilisiert die Schulter.');
+const delta='Deltarauigkeit am Oberarmschaft';
+muscle('Clavicular part of deltoid muscle','Vorderer Deltamuskel','Äußeres Schlüsselbeindrittel',delta,'Hebt den Arm nach vorne und dreht ihn nach innen.');
+muscle('Acromial part of deltoid muscle','Mittlerer Deltamuskel','Schulterdach',delta,'Hebt den Oberarm seitlich an.');
+muscle('Scapular spinal part of deltoid muscle','Hinterer Deltamuskel','Schulterblattgräte',delta,'Zieht den Oberarm nach hinten.');
+muscle('Clavicular head of pectoralis major muscle','Großer Brustmuskel · oben','Innere Schlüsselbeinhälfte','Leiste am großen Oberarmhöcker','Unterstützt das Vorheben und Heranführen des Arms.');
+muscle('Serratus anterior muscle','Vorderer Sägemuskel','Außenseite der oberen acht bis neun Rippen','Innenseite des inneren Schulterblattrands','Hält das Schulterblatt am Brustkorb und dreht es beim Armheben aufwärts.');
+muscle('Latissimus dorsi muscle','Breiter Rückenmuskel','Untere Brustwirbelsäule, Rückenfaszie, Beckenkamm und untere Rippen','Rinne zwischen den Oberarmhöckern','Zieht den Oberarm nach hinten und zum Rumpf.');
+muscle('Transverse part of trapezius muscle','Mittlerer Trapezmuskel','Dornfortsätze am Hals-Brust-Übergang und der oberen Brustwirbel','Schulterdach und Schulterblattgräte','Zieht die Schulterblätter zur Wirbelsäule.');
+muscle('Ascending part of trapezius muscle','Unterer Trapezmuskel','Dornfortsätze der mittleren und unteren Brustwirbel','Inneres Ende der Schulterblattgräte','Unterstützt die Aufwärtsdrehung und das Senken des Schulterblatts.');
+muscle('Longissimus thoracis muscle','Langer Rückenmuskel · Brustteil','Kreuzbein, Beckenkamm und Lendenwirbelsäule','Brustwirbel und Rippen','Streckt die Wirbelsäule und hält den Oberkörper in der Vorneigung stabil.');
+muscle('Rectus abdominis muscle','Gerader Bauchmuskel','Schambein','Schwertfortsatz und Rippenknorpel 5–7','Beugt den Rumpf und wirkt einem übermäßigen Hohlkreuz entgegen.');
+muscle('Gluteus maximus muscle','Großer Gesäßmuskel','Hinteres Darmbein, Kreuzbein und Steißbein','Äußerer Faszienzug des Oberschenkels und Gesäßrauigkeit am Oberschenkelknochen','Streckt die Hüfte und dreht den Oberschenkel nach außen.');
+muscle('Gluteus medius muscle','Mittlerer Gesäßmuskel','Außenseite des Darmbeins','Großer Rollhügel am Oberschenkel','Spreizt das Bein ab und stabilisiert das Becken.');
+muscle('Adductor magnus','Großer Adduktor','Scham- und Sitzbein einschließlich Sitzbeinhöcker','Hintere Oberschenkelleiste und Adduktorenhöcker','Führt das Bein heran. Die hinteren Fasern unterstützen die Hüftstreckung.');
+const shin='Kniescheibe und über das Kniescheibenband zur Schienbeinrauigkeit';
+muscle('Rectus femoris muscle','Gerader Oberschenkelmuskel','Vorderer unterer Darmbeinstachel und oberer Hüftpfannenrand',shin,'Streckt das Knie und beugt die Hüfte.');
+muscle('Vastus lateralis muscle','Äußerer breiter Oberschenkelmuskel','Großer Rollhügel und äußere Lippe der rauen Linie am Oberschenkel',shin,'Streckt das Knie.');
+muscle('Vastus medialis muscle','Innerer breiter Oberschenkelmuskel','Innere Lippe der rauen Linie und Linie zwischen den Rollhügeln',shin,'Streckt das Knie und unterstützt die Führung der Kniescheibe.');
+muscle('Vastus intermedius muscle','Mittlerer breiter Oberschenkelmuskel','Vorder- und Außenseite des Oberschenkelschafts',shin,'Streckt das Knie.');
+const ham='Streckt die Hüfte und beugt das Knie.';
+muscle('Long head of biceps femoris','Beinbeuger · langer Bizepskopf','Sitzbeinhöcker','Wadenbeinköpfchen',ham);
+muscle('Semitendinosus muscle','Halbsehnenmuskel','Sitzbeinhöcker','Innenseite des oberen Schienbeins am Gänsefuß',ham);
+muscle('Semimembranosus muscle','Halbmembranmuskel','Sitzbeinhöcker','Rückseite des inneren Schienbeinknorrens',ham);
+const heel='Über die Achillessehne am Fersenbein';
+for(const [head,side] of [['Medial','innerer'],['Lateral','äußerer']]){
+ muscle(head+' head of gastrocnemius','Wadenmuskel · '+side+' Kopf','Oberschenkelknochen, '+side+' Gelenkknorren',heel,'Hebt die Ferse und unterstützt die Kniebeugung.');
+}
+muscle('Soleus muscle','Schollenmuskel','Rückseite von Schien- und Wadenbein',heel,'Hebt die Ferse auch bei gebeugtem Knie.');
+muscle('Fibularis longus muscle','Langer Wadenbeinmuskel','Wadenbeinkopf und obere Außenseite des Wadenbeins','Fußsohle am ersten Mittelfußknochen und inneren Keilbein','Unterstützt das Heben der Ferse und stabilisiert den Vorfuß.');
+muscle('Tibialis posterior muscle','Hinterer Schienbeinmuskel','Schienbein, Wadenbein und Zwischenknochenmembran','Vor allem am Kahnbein sowie weiteren Fußwurzel- und Mittelfußknochen','Stützt das innere Fußgewölbe und unterstützt die Bewegung in den Zehenstand.');
+
+const roleNames=['Hauptmuskeln','Hilfsmuskeln','Stabilisatoren'];
+const roleColors=[0xe01939,0xff9637,0x24b9d1];
+const roles={
+ curl:[/biceps brachii|^Brachialis/,/^Brachioradialis/,/^Infraspinatus|^Rectus abdominis/],
+ squat:[/^Vastus|^Rectus femoris|^Gluteus maximus/,/^Adductor magnus|^Soleus/,/^Longissimus|^Gluteus medius|^Rectus abdominis/],
+ hinge:[/^Gluteus maximus|^Semi|biceps femoris/,/^Adductor magnus/,/^Longissimus|^Rectus abdominis/],
+ row:[/^Latissimus|^Scapular spinal|^Transverse part/,/biceps brachii|^Brachialis|^Brachioradialis/,/^Longissimus|^Rectus abdominis|^Infraspinatus/],
+ lateral:[/^Acromial|^Supraspinatus/,/^Serratus|^Ascending part/,/^Infraspinatus|^Rectus abdominis/],
+ front:[/^Clavicular part/,/^Clavicular head|^Serratus|^Ascending part/,/^Infraspinatus|^Rectus abdominis/],
+ calf:[/gastrocnemius|^Soleus/,/^Fibularis longus/,/^Tibialis posterior/]
+};
+function initTraining(){
+ for(const item of items){
+  item.base=item.name.replace(/\.[lr]$/,'');
+  item.info=anatomy.get(item.base);
+  if(!item.info)continue;
+  item.latin ||= item.label.split(' · ')[0];
+  item.label=item.info.title+(item.name.endsWith('.r')?' · rechts':' · links');
+  item.key+=' '+item.label.toLowerCase();
+ }
+}
+function selectMuscle(base){
+ const item=items.find(entry=>entry.name===base+'.'+ui('muscleSide').value);
+ if(!item)return;
+ remember();
+ hidden.delete(item);
+ layers.add('Muskeln');
+ if(isolated)isolated=item;
+ selected=item;
+ item.hit='Muskeln';
+ refresh();
+ document.querySelector('aside').scrollTop=0;
+ ui('selection').scrollIntoView({block:'nearest'});
+}
+function renderRoles(mode){
+ const rules=roles[mode];
+ ui('training').hidden=!rules;
+ const buttons=ui('roleList');
+ buttons.replaceChildren();
+ for(const item of items){
+  item.role=rules&&item.info?rules.findIndex(pattern=>pattern.test(item.base)):-1;
+  const color=rules?(roleColors[item.role]??0xb89c99):colors.Muskeln;
+  for(const mesh of item.meshes){
+   if(mesh.name==='Muskeln')mesh.material.color.setHex(color).convertSRGBToLinear();
+  }
+ }
+ if(!rules)return;
+ roleNames.forEach((label,index)=>{
+  const group=document.createElement('div');
+  const heading=document.createElement('strong');
+  heading.textContent=label;
+  group.style.setProperty('--role','#'+roleColors[index].toString(16).padStart(6,'0'));
+  group.append(heading);
+  for(const item of items){
+   if(item.role!==index||!item.name.endsWith('.l'))continue;
+   const button=document.createElement('button');
+   button.textContent=item.info.title;
+   button.dataset.base=item.base;
+   button.onclick=()=>selectMuscle(item.base);
+   group.append(button);
+  }
+  buttons.append(group);
+ });
+ ui('muscleSide').onchange=()=>{
+  if(selected?.role>=0)selectMuscle(selected.base);
+ };
+}
+function muscleDetails(){
+ const panel=ui('muscleDetails');
+ panel.replaceChildren();
+ for(const button of ui('roleList').querySelectorAll('button')){
+  button.setAttribute('aria-pressed',String(selected?.base===button.dataset.base));
+ }
+ if(!selected?.info)return;
+ ui('muscleSide').value=selected.name.endsWith('.r')?'r':'l';
+ const {action,origin,insertion}=selected.info;
+ for(const [title,value] of [['Rolle',['Hauptmuskel','Hilfsmuskel','Stabilisator'][selected.role]],['Funktion',action],['Ursprung',origin],['Ansatz',insertion]]){
+  if(!value)continue;
+  const term=document.createElement('dt');
+  const description=document.createElement('dd');
+  term.textContent=title;
+  description.textContent=value;
+  panel.append(term,description);
+ }
+}

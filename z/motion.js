@@ -1,14 +1,14 @@
 'use strict';
 const routines = {
- atlas:['Anatomieatlas','', null],
- curl:['Bizeps-Curl','Ellenbogen beugen · Bizeps und Brachialis',/biceps brachii|brachialis muscle/i],
- squat:['Kniebeuge','Beim Aufstehen · Quadrizeps und großer Gesäßmuskel',/vastus|rectus femoris|gluteus maximus/i],
- hinge:['Hüftbeuge','Hüfte strecken · Gesäß und hinterer Oberschenkel',/gluteus maximus|semitendinosus|semimembranosus|long head of biceps femoris/i],
- row:['Vorgebeugtes Rudern','Arme zurückziehen · Latissimus, hintere Schulter und Armbeuger',/latissimus|scapular spinal part of deltoid|biceps brachii|brachialis muscle/i],
- lateral:['Seitheben','Arme seitlich heben · Mittlerer Deltamuskel und Supraspinatus',/acromial part of deltoid|supraspinatus muscle/i],
- front:['Frontheben','Arme nach vorne heben · Vorderer Deltamuskel',/clavicular part of deltoid/i],
- calf:['Wadenheben','Fersen heben · Gastrocnemius und Soleus',/gastrocnemius|soleus muscle/i],
- manual:['Gelenke frei bewegen','Winkel lassen sich kombinieren. Die Füße können sich frei bewegen.',null]
+ atlas:['Anatomieatlas',''],
+ curl:['Bizeps-Curl','Beobachte, wie der Unterarm zum Oberarm schwingt.'],
+ squat:['Kniebeuge','Beim Aufstehen strecken sich Knie und Hüfte gemeinsam.'],
+ hinge:['Hüftbeuge','Beim Aufrichten streckt sich die Hüfte. Der Rücken bleibt stabil.'],
+ row:['Vorgebeugtes Rudern','Die Oberarme ziehen nach hinten, die Ellenbogen beugen sich.'],
+ lateral:['Seitheben','Die Oberarme heben sich seitlich an.'],
+ front:['Frontheben','Die Arme heben sich nach vorne.'],
+ calf:['Wadenheben','Die Fersen heben sich, der Vorfuß bleibt am Boden.'],
+ manual:['Gelenke frei bewegen','Winkel lassen sich kombinieren. Die Füße können sich frei bewegen.']
 };
 const joints={
  raise:['Arm seitlich',0,80],reach:['Arm vor / zurück',-30,90],curl:['Ellenbogen',0,110],
@@ -385,20 +385,16 @@ function displayAngle(){
 function changeMode(){
  pause();
  const mode=ui('exercise').value;
- const [,cue,active]=routines[mode];
+ const [,cue]=routines[mode];
+ const active=roles[mode];
  ui('playback').hidden=ui('play').hidden=!active;
  ui('manual').hidden=ui('angles').hidden=mode!=='manual';
- ui('cue').textContent=cue+(active?' · Rot markiert die Zielmuskeln.':'')+(mode==='atlas'?'':' Bewegung schematisch.');
+ ui('cue').textContent=cue+(mode==='atlas'?'':' Bewegung schematisch.');
  ui('phase').value=0;
  manualAngles={l:{},r:{}};
  displayAngle();
- for(const item of items){
-  const highlight=active?.test(item.name);
-  for(const mesh of item.meshes){
-   if(mesh.name!=='Muskeln')continue;
-   mesh.material.color.setHex(active?(highlight?0xd61532:0xc58c8a):colors.Muskeln).convertSRGBToLinear();
-  }
- }
+ renderRoles(mode);
+ refresh();
  applyMotion();
  frame(['squat','hinge','row','calf'].includes(mode)?1.2:undefined);
 }
