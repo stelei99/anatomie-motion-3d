@@ -1,0 +1,303 @@
+'use strict';
+const routines = {
+ atlas:['Anatomieatlas','', null],
+ curl:['Bizeps-Curl','Ellenbogen beugen · Bizeps und Brachialis',/biceps brachii|brachialis muscle/i],
+ squat:['Kniebeuge','Beim Aufstehen · Quadrizeps und großer Gesäßmuskel',/vastus|rectus femoris|gluteus maximus/i],
+ hinge:['Hüftbeuge','Hüfte strecken · Gesäß und hinterer Oberschenkel',/gluteus maximus|semitendinosus|semimembranosus|long head of biceps femoris/i],
+ row:['Vorgebeugtes Rudern','Arme zurückziehen · Latissimus, hintere Schulter und Armbeuger',/latissimus|scapular spinal part of deltoid|biceps brachii|brachialis muscle/i],
+ lateral:['Seitheben','Arme seitlich heben · Mittlerer Deltamuskel und Supraspinatus',/acromial part of deltoid|supraspinatus muscle/i],
+ front:['Frontheben','Arme nach vorne heben · Vorderer Deltamuskel',/clavicular part of deltoid/i],
+ calf:['Wadenheben','Fersen heben · Gastrocnemius und Soleus',/gastrocnemius|soleus muscle/i],
+ manual:['Gelenke frei bewegen','Winkel lassen sich kombinieren. Die Füße können sich frei bewegen.',null]
+};
+const joints={
+ raise:['Arm seitlich',0,80],reach:['Arm vor / zurück',-30,90],curl:['Ellenbogen',0,110],
+ wrist:['Handgelenk',-35,40],hip:['Hüfte',-15,85],knee:['Knie',0,105],ankle:['Sprunggelenk',-25,20],
+ lean:['Rumpf',-10,45],turn:['Kopf drehen',-50,50]
+};
+const rad=Math.PI/180;
+const binds=[];
+let animationFrame;
+let poses={},manualAngles={l:{},r:{}},playing=false,cycle=0,lastTime=0;
+function pivot(axis,degrees,x,y,z){
+ const m=new THREE.Matrix4()['makeRotation'+axis](degrees*rad);
+ const center=new THREE.Vector3(x,y,z);
+ return m.setPosition(center.clone().sub(center.applyMatrix4(m)));
+}
+function bend(degrees,y,z){
+ return pivot('X',degrees,0,y,z);
+}
+function exercisePose(mode,t){
+ switch(mode){
+  case 'squat':return {shin:28*t,thigh:-60*t,lean:36*t,reach:112*t,curl:8*t};
+  case 'hinge':return {shin:4*t,thigh:-22*t,lean:56*t,reach:56*t};
+  case 'row':return {shin:6,thigh:-20,lean:56,reach:56-76*t,curl:78*t};
+  case 'curl':return {curl:105*t};
+  case 'lateral':return {raise:78*t};
+  case 'front':return {reach:85*t};
+  case 'calf':return {heel:21*t};
+  default:return {};
+ }
+}
+function matrices(side,mode,t){
+ const sign=side==='l'?1:-1;
+ const free=mode==='manual';
+ const a=free?manualAngles[side]:exercisePose(mode,t);
+ let foot,shin,thigh,torso,kneecap;
+ if(free){
+  torso=bend(a.lean||0,.86,-.025);
+  thigh=bend(-(a.hip||0),.86,-.025);
+  shin=thigh.clone().multiply(bend(a.knee||0,.439,-.035));
+  kneecap=thigh.clone().multiply(bend((a.knee||0)*.52,.439,-.035));
+  foot=shin.clone().multiply(bend(-(a.ankle||0),.078,-.04));
+ }else{
+  // Closed chain: both feet stay on the ground, except for the heel lift.
+  foot=bend(a.heel||0,.012,.104);
+  shin=foot.clone().multiply(bend((a.shin||0)-(a.heel||0),.078,-.04));
+  const relative=(a.thigh||0)-(a.shin||0);
+  thigh=shin.clone().multiply(bend(relative,.439,-.035));
+  kneecap=shin.clone().multiply(bend(relative*.48,.439,-.035));
+  torso=thigh.clone().multiply(bend((a.lean||0)-(a.thigh||0),.86,-.025));
+ }
+ const head=torso.clone().multiply(pivot('Y',a.turn||0,0,1.48,-.04));
+ const arm=torso.clone().multiply(pivot('Z',sign*(a.raise||0),sign*.17,1.38,-.03))
+  .multiply(bend(-(a.reach||0),1.38,-.03));
+ const forearm=arm.clone().multiply(bend(-(a.curl||0),1.097,-.04));
+ const hand=forearm.clone();
+ if(!free&&mode!=='atlas'){
+  // Turn the palm inward around the long axis of the distal forearm.
+  const wrist=new THREE.Vector3(sign*.259,.856,-.006);
+  const axis=new THREE.Vector3(-sign*.04,.241,-.034).normalize();
+  const turn=new THREE.Matrix4().makeRotationAxis(axis,-sign*80*rad);
+  turn.setPosition(wrist.clone().sub(wrist.applyMatrix4(turn)));
+  hand.multiply(turn);
+ }
+ hand.multiply(pivot('Z',sign*(a.wrist||0),sign*.26,.856,-.006));
+ return {torso,head,arm,forearm,hand,thigh,shin,kneecap,foot};
+}
+function posedPoint(key,point){
+ const part={Kopf:'head',Schulter:'torso',Ellenbogen:'arm',Hand:'hand',Knie:'kneecap',Fuß:'foot'}[key]||'torso';
+ return poses.l?point.clone().applyMatrix4(poses.l[part]):point.clone();
+}
+// Classify whole bones rigidly. Soft tissues share the adjacent segment transforms.
+function binding(item){
+ const geometry=item.meshes[0].geometry;
+ geometry.computeBoundingBox();
+ const {min,max}=geometry.boundingBox;
+ const name=item.name;
+ const outer=Math.max(Math.abs(min.x),Math.abs(max.x));
+ const inner=Math.min(Math.abs(min.x),Math.abs(max.x));
+ const bone=item.meshes.some(m=>m.name==='Knochen');
+ if(/^Patella\.|prepatellar|patellar retinaculum/i.test(name))return 'kneecap';
+ if(/^Femur\./.test(name))return 'thigh';
+ if(/^(Tibia|Fibula)\./.test(name))return 'shin';
+ if(/^Humerus\./.test(name))return 'arm';
+ if(/^(Radius|Ulna)\./.test(name))return 'forearm';
+ if(max.y<.16)return 'foot';
+ if(max.y<.515&&min.y<.37)return bone?'shin':'calf';
+ if((min.y<.79&&outer<.19)||/quadratus femoris|trochanteric|gluteus|piriformis|iliotibial|tensor fasciae|obturator|gemellus/i.test(name)){
+  if(/vastus|rectus femoris/i.test(name))return 'quad';
+  return 'leg';
+ }
+ if(min.y>1.46)return 'head';
+ if(max.y>1.51&&min.y>1.24&&!bone)return 'neck';
+ if(/deltoid|teres (major|minor)|supraspinatus|infraspinatus|subscapularis|pectoralis major|latissimus dorsi/i.test(name))return 'shoulder';
+ if(/^Brachial fascia/.test(name))return 'arm';
+ if(inner>.17&&max.y<.9&&min.y>.55)return 'hand';
+ if((inner>.15&&max.y<1.3&&min.y>.57)||/biceps brachii|triceps brachii|coracobrachialis|brachialis muscle/i.test(name))return 'limb';
+ return 'torso';
+}
+const smooth=THREE.MathUtils.smoothstep;
+function weights(kind,x,y){
+ switch(kind){
+  case 'neck':return ['torso','head',smooth(y,1.435,1.52)];
+  case 'shoulder':return ['torso','arm',smooth(Math.abs(x),.135,.19)*(1-smooth(y,1.35,1.42))];
+  case 'limb':
+   if(y<1.035)return ['hand','forearm',smooth(y,.835,1.035)];
+   if(y>1.31)return ['arm','torso',smooth(y,1.32,1.405)];
+   return ['forearm','arm',smooth(y,1.055,1.165)];
+  case 'calf':
+   if(y<.2)return ['foot','shin',smooth(y,.06,.14)];
+   return ['shin','thigh',smooth(y,.405,.48)];
+  case 'quad':
+   if(y<.44)return ['shin','kneecap',smooth(y,.38,.44)];
+   if(y<.65)return ['kneecap','thigh',smooth(y,.45,.6)];
+   return ['thigh','torso',smooth(y,.78,.9)];
+  case 'leg':
+   if(y<.65)return ['shin','thigh',smooth(y,.405,.49)];
+   return ['thigh','torso',smooth(y,.735,.91)];
+ }
+}
+function bindItem(item){
+ const kind=binding(item);
+ const side=item.name.endsWith('.r')?'r':'l';
+ const position=item.meshes[0].geometry.attributes.position;
+ const groups=new Map();
+ if(['neck','shoulder','limb','calf','leg','quad'].includes(kind)){
+  for(let i=0;i<position.count;i++){
+   const [from,to,weight]=weights(kind,position.getX(i),position.getY(i));
+   if(!groups.has(from))groups.set(from,{from,to,indices:[],factors:[]});
+   const group=groups.get(from);
+   group.indices.push(i*3);
+   group.factors.push(weight);
+  }
+ }
+ for(const mesh of item.meshes)mesh.matrixAutoUpdate=false;
+ binds.push({item,side,kind,position,rest:groups.size?position.array.slice():null,groups:[...groups.values()]});
+}
+// The meshes use indexed triangles. Accumulate normals directly in the existing buffer.
+function updateNormals(geometry){
+ const points=geometry.attributes.position.array;
+ const normals=geometry.attributes.normal.array;
+ const index=geometry.index.array;
+ normals.fill(0);
+ for(let i=0;i<index.length;i+=3){
+  const a=index[i]*3,b=index[i+1]*3,c=index[i+2]*3;
+  const ux=points[b]-points[a],uy=points[b+1]-points[a+1],uz=points[b+2]-points[a+2];
+  const vx=points[c]-points[a],vy=points[c+1]-points[a+1],vz=points[c+2]-points[a+2];
+  const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;
+  normals[a]+=x; normals[a+1]+=y; normals[a+2]+=z;
+  normals[b]+=x; normals[b+1]+=y; normals[b+2]+=z;
+  normals[c]+=x; normals[c+1]+=y; normals[c+2]+=z;
+ }
+ for(let i=0;i<normals.length;i+=3){
+  const x=normals[i],y=normals[i+1],z=normals[i+2];
+  const scale=1/(Math.sqrt(x*x+y*y+z*z)||1);
+  normals[i]*=scale;
+  normals[i+1]*=scale;
+  normals[i+2]*=scale;
+ }
+ geometry.attributes.normal.needsUpdate=true;
+}
+function transform(bind,pose,previous){
+ const {item,kind,position,rest,groups}=bind;
+ if(rest&&previous&&groups.every(({from,to})=>pose[from].equals(previous[from])&&pose[to].equals(previous[to])))return;
+ const rigid=rest?groups[0].from:kind;
+ if(!rest||groups.every(({from,to})=>pose[rigid].equals(pose[from])&&pose[from].equals(pose[to]))){
+  if(bind.deformed){
+   position.array.set(rest);
+   position.needsUpdate=true;
+   bind.deformed=false;
+   for(const mesh of item.meshes){
+    mesh.geometry.boundingBox=mesh.geometry.boundingSphere=null;
+    updateNormals(mesh.geometry);
+   }
+  }
+  for(const mesh of item.meshes){
+   mesh.matrix.copy(pose[rigid]);
+   mesh.matrixWorldNeedsUpdate=true;
+  }
+  return;
+ }
+ bind.deformed=true;
+ const out=position.array;
+ for(const {from,to,indices,factors} of groups){
+  const a=pose[from].elements,b=pose[to].elements;
+  for(let k=0;k<indices.length;k++){
+   const i=indices[k],w=factors[k];
+   const x=rest[i],y=rest[i+1],z=rest[i+2];
+   for(let j=0;j<3;j++){
+    const start=a[j]*x+a[j+4]*y+a[j+8]*z+a[j+12];
+    const end=b[j]*x+b[j+4]*y+b[j+8]*z+b[j+12];
+    out[i+j]=start+w*(end-start);
+   }
+  }
+ }
+ position.needsUpdate=true;
+ for(const mesh of item.meshes){
+  mesh.geometry.boundingBox=null;
+  mesh.geometry.boundingSphere=null;
+  mesh.matrix.identity();
+  mesh.matrixWorldNeedsUpdate=true;
+  updateNormals(mesh.geometry);
+ }
+}
+function applyMotion(){
+ const mode=ui('exercise').value;
+ const t=Number(ui('phase').value)/100;
+ ui('percent').textContent=Math.round(t*100)+' %';
+ const before=followPoint&&posedPoint(ui('focus').value,followPoint);
+ const previous=poses;
+ poses={l:matrices('l',mode,t),r:matrices('r',mode,t)};
+ for(const bind of binds)transform(bind,poses[bind.side],previous[bind.side]);
+ if(before){
+  const shift=posedPoint(ui('focus').value,followPoint).sub(before);
+  controls.target.add(shift);
+  camera.position.add(shift);
+ }
+ scene.updateMatrixWorld(true);
+ draw();
+}
+function pause(){
+ cancelAnimationFrame(animationFrame);
+ playing=false;
+ ui('play').textContent='Abspielen';
+}
+function tick(now){
+ if(!playing)return;
+ cycle+=Math.min(.1,(now-lastTime)/1000)*1.6;
+ lastTime=now;
+ ui('phase').value=50*(1-Math.cos(cycle));
+ applyMotion();
+ animationFrame=requestAnimationFrame(tick);
+}
+function displayAngle(){
+ const key=ui('joint').value;
+ const [,min,max]=joints[key];
+ ui('limb').disabled=['lean','turn'].includes(key);
+ if(ui('limb').disabled)ui('limb').value='both';
+ const side=ui('limb').value;
+ const value=manualAngles[side==='r'?'r':'l'][key]||0;
+ Object.assign(ui('angle'),{min,max,value});
+ const other=manualAngles.r[key]||0;
+ ui('degrees').textContent=side==='both'&&other!==value?value+'° / '+other+'°':value+'°';
+}
+function changeMode(){
+ pause();
+ const mode=ui('exercise').value;
+ const [,cue,active]=routines[mode];
+ ui('playback').hidden=ui('play').hidden=!active;
+ ui('manual').hidden=ui('angles').hidden=mode!=='manual';
+ ui('cue').textContent=cue+(active?' · Rot markiert die Zielmuskeln.':'')+(mode==='atlas'?'':' Bewegung schematisch.');
+ ui('phase').value=0;
+ manualAngles={l:{},r:{}};
+ displayAngle();
+ for(const item of items){
+  const highlight=active?.test(item.name);
+  for(const mesh of item.meshes){
+   if(mesh.name!=='Muskeln')continue;
+   mesh.material.color.setHex(active?(highlight?0xd61532:0xc58c8a):colors.Muskeln).convertSRGBToLinear();
+  }
+ }
+ applyMotion();
+ frame(['squat','hinge','row','calf'].includes(mode)?1.2:undefined);
+}
+function initMotion(){
+ for(const item of items)bindItem(item);
+ for(const [key,[label]] of Object.entries(routines))ui('exercise').add(new Option(label,key));
+ for(const [key,[label]] of Object.entries(joints))ui('joint').add(new Option(label,key));
+ ui('exercise').disabled=ui('play').disabled=false;
+ ui('exercise').onchange=changeMode;
+ ui('play').onclick=()=>{
+  if(playing)return pause();
+  cycle=Math.acos(1-Number(ui('phase').value)/50);
+  playing=true;
+  ui('play').textContent='Pause';
+  lastTime=performance.now();
+  animationFrame=requestAnimationFrame(tick);
+ };
+ ui('phase').oninput=()=>{pause();applyMotion()};
+ ui('joint').onchange=ui('limb').onchange=displayAngle;
+ ui('angle').oninput=()=>{
+  const side=ui('limb').value;
+  for(const s of ['l','r']){
+   if(side==='both'||side===s)manualAngles[s][ui('joint').value]=Number(ui('angle').value);
+  }
+  displayAngle();
+  applyMotion();
+ };
+ ui('neutral').onclick=()=>{manualAngles={l:{},r:{}};displayAngle();applyMotion()};
+ const requested=new URLSearchParams(location.search).get('uebung');
+ if(Object.hasOwn(routines,requested))ui('exercise').value=requested;
+ changeMode();
+}

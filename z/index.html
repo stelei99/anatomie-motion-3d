@@ -33,14 +33,32 @@ input[type=checkbox]{accent-color:#08a9ef;width:16px;height:16px;vertical-align:
 #hits{max-height:28vh;overflow:auto}
 #hits button{text-align:left;width:100%;margin-top:5px}
 @media(max-width:800px){main{grid-template-columns:100%;gap:8px}body{padding:8px;font-size:14px}canvas{height:56svh;min-height:360px}aside{padding:10px}nav{gap:4px}nav>*{padding:7px}nav select{flex:1}header{margin-bottom:8px}}
+
+#motion{border-top:1px solid #335368;padding:9px;display:grid;gap:8px;background:#0c2b40}
+#motion div{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#motion select,#motion input{flex:1}
+#motion input{padding:0;accent-color:#ffcb05}
+#motion output{min-width:4em;text-align:right}
+#motion [hidden]{display:none}
+#motion select{max-width:100%}
+canvas{height:65svh}
+@media(max-width:800px){canvas{height:49svh;min-height:280px}#motion button,#motion select{padding:7px}}
 </style>
-<header><h1>Anatomie Motion 3D <b>· Z</b></h1><a href="../bewegungsanatomie.html">Übungen</a></header>
+<header><h1>Anatomie Motion 3D <b>· Z</b></h1><a href="../bewegungsanatomie.html">Bisherige Übungen</a></header>
 <main>
 <section>
 <nav><select id="focus" aria-label="Körperregion"></select><button id="front">Vorne</button><button id="side">Seite</button><button id="back">Hinten</button></nav>
 <canvas id="view" aria-label="Anatomiemodell zum Drehen, Zoomen und Auswählen"></canvas>
 
 <div id="status">3D-Modell wird geladen …</div>
+<div id="motion">
+<div><select id="exercise" aria-label="Übung" disabled></select><button id="play" disabled>Abspielen</button></div>
+<div id="playback" hidden><input type="range" min="0" max="100" value="0" id="phase" aria-label="Bewegung"><output id="percent"></output></div>
+<div id="manual" hidden><select id="joint" aria-label="Bewegung"></select><select id="limb" aria-label="Körperseite"><option value="both">Beide</option><option value="l">Links</option><option value="r">Rechts</option></select>
+<button id="neutral">Nullstellung</button></div>
+<div id="angles" hidden><input type="range" id="angle" aria-label="Gelenkwinkel"><output id="degrees"></output></div>
+<small id="cue"></small>
+</div>
 </section>
 <aside>
 <div id="selection" aria-live="polite">Struktur antippen oder suchen<small>Ziehen zum Drehen · Zwei Finger zum Zoomen und Verschieben</small></div>
@@ -53,5 +71,6 @@ input[type=checkbox]{accent-color:#08a9ef;width:16px;height:16px;vertical-align:
 <footer>Modell für die Webansicht aufbereitet und eingefärbt · <a href="https://github.com/Z-Anatomy/Unity-app_Z-Anatomy/tree/PC-Version/Resources/Models">Z-Anatomy – The open source atlas of anatomy</a> · Bearbeitung unter <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a><br>BodyParts3D – The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a></footer>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
-<script src="atlas.js"></script>
+<script src="motion.js?v=1"></script>
+<script src="atlas.js?v=2"></script>
 </html>

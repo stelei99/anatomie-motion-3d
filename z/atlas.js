@@ -52,11 +52,17 @@ function aim(target,height,angle){
  controls.update();
  draw();
 }
+let followPoint=null;
 function frame(angle){
  const key = ui('focus').value;
  const [x,y,h] = regions[key];
+ followPoint=key==='Ganzkörper'?null:new THREE.Vector3(x,y,0);
+ if(key==='Ganzkörper' && ui('exercise').value==='lateral'){
+  aim(new THREE.Vector3(0,.86,0),Math.max(h,2/camera.aspect),angle??0);
+  return;
+ }
  const width = key==='Ganzkörper'?.78:h*.8;
- aim(new THREE.Vector3(x,y,0),Math.max(h,width/camera.aspect),angle??(['Rücken','Hüfte und Gesäß'].includes(key)?Math.PI:0));
+ aim(followPoint?posedPoint(key,followPoint):new THREE.Vector3(x,y,0),Math.max(h,width/camera.aspect),angle??(['Rücken','Hüfte und Gesäß'].includes(key)?Math.PI:0));
 }
 ui('focus').onchange=()=>frame();
 for(const [id,angle] of [['front',0],['side',Math.PI/2],['back',Math.PI]]){
@@ -118,6 +124,8 @@ ui('undo').onclick=()=>{
  refresh();
 };
 ui('reset').onclick=()=>{
+ ui('exercise').selectedIndex=0;
+ ui('exercise').onchange?.();
  layers=new Set(defaults);
  hidden.clear();
  stack.length=0;
@@ -160,6 +168,7 @@ function search(){
    const bounds=new THREE.Box3();
    for(const mesh of item.meshes)bounds.expandByObject(mesh);
    const sphere=bounds.getBoundingSphere(new THREE.Sphere());
+   followPoint=null;
    aim(sphere.center,Math.max(.09,sphere.radius*2.7/Math.min(1,camera.aspect)),sphere.center.z<-.04?Math.PI:0);
    hits.replaceChildren();
    ui('search').value='';
@@ -190,7 +199,7 @@ async function load(){
   const base=name.replace(/\.[lr]$/,'').replace(/[()]/g,'').replace(/ muscle$/,'');
   const side=name.endsWith('.l')?' · links':name.endsWith('.r')?' · rechts':'';
   const label=(german[base]||latin||base)+side;
-  const item={label,latin:label.startsWith(latin)?'':latin,key:[label,name,latin].join(' ').toLowerCase(),meshes:[]};
+  const item={name,label,latin:label.startsWith(latin)?'':latin,key:[label,name,latin].join(' ').toLowerCase(),meshes:[]};
   const xyz=new Float32Array(n*3);
   const position=new Int16Array(3);
   for(let i=0;i<xyz.length;i++){
@@ -220,6 +229,7 @@ async function load(){
   items.push(item);
  }
  if(cursor!==data.length)throw Error('Unvollständige Geometrie');
+ initMotion();
  refresh();
  search();
  ui('status').hidden=true;
