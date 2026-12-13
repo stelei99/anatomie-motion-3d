@@ -128,6 +128,133 @@ function weights(kind,x,y){
    return ['thigh','torso',smooth(y,.735,.91)];
  }
 }
+// Profiles are in model metres. The envelope fades before each attachment.
+// Vertices shared by tendon and muscle are displaced only once.
+const profiles=[
+ [/head of biceps brachii/i,'biceps',1.125,1.34],
+ [/^Brachialis muscle/i,'brachialis',1.105,1.275],
+ [/head of triceps brachii/i,'triceps',1.15,1.32],
+ [/^Calcaneal tendon/i,'achilles',0,0],
+ [/^(Soleus muscle|.*head of gastrocnemius)/i,'calf',.17,.41],
+ [/^(Rectus femoris|Vastus)/i,'quad',.49,.81],
+ [/^Gluteus maximus/i,'glute',.76,.96],
+ [/^(Semitendinosus|Semimembranosus|.*head of biceps femoris)/i,'hamstring',.45,.79],
+ [/part of deltoid muscle/i,'deltoid',1.27,1.407],
+ [/^Latissimus dorsi muscle\.[lr]$/i,'lat',1.02,1.31]
+];
+function profileFor(item,position){
+ const profile=profiles.find(([pattern])=>pattern.test(item.name));
+ if(!profile)return null;
+ const [,type,low,high]=profile;
+ const envelope=new Float32Array(position.count);
+ for(let i=0;i<position.count;i++){
+  const y=position.getY(i);
+  if(y>low&&y<high)envelope[i]=Math.sin(Math.PI*(y-low)/(high-low))**2;
+ }
+ return {type,envelope};
+}
+function relativeX(parent,child){
+ const rotation=parent.clone().invert().multiply(child).elements;
+ return Math.atan2(rotation[6],rotation[5]);
+}
+function jointMotion(pose){
+ const elbow=-relativeX(pose.arm,pose.forearm);
+ const knee=relativeX(pose.thigh,pose.shin);
+ const hip=relativeX(pose.thigh,pose.torso);
+ const ankle=relativeX(pose.shin,pose.foot);
+ const shoulder=pose.torso.clone().invert().multiply(pose.arm).elements;
+ return {elbow,knee,hip,ankle,raise:Math.acos(THREE.MathUtils.clamp(shoulder[5],-1,1)),reach:-Math.atan2(shoulder[6],shoulder[5])};
+}
+// Slide the distal portion along the pull of its moving insertion.
+// A fixed reference point avoids folding the tendon back on itself in flexion.
+function slide(y,z,anchorY,anchorZ,angle,fadeEnd){
+ const follow=1-smooth(y,anchorY,anchorY+.022);
+ const depth=anchorZ+(z-anchorZ)*follow;
+ const height=Math.min(y,anchorY);
+ const weight=1-smooth(y,anchorY,fadeEnd);
+ const c=Math.cos(angle)-1,s=Math.sin(angle);
+ return [y+weight*(height*c-depth*s),z+weight*(height*s+depth*c)];
+}
+function deform(bind,pose,motion,out){
+ const {rest,profile:{type,envelope}}=bind;
+ const {elbow,knee,hip,ankle,raise,reach}=motion;
+ const armFlex=smooth(elbow,0,1.95);
+ const legFlex=smooth(knee,0,1.95);
+ const calfLift=smooth(ankle,0,.42);
+ const sign=bind.side==='l'?1:-1;
+ for(let i=0;i<rest.length;i+=3){
+  const x=rest[i],y=rest[i+1],z=rest[i+2];
+  const belly=envelope[i/3];
+  let dx=0,dy=0,dz=0;
+  let frame=pose.torso;
+  if(type==='biceps'||type==='brachialis'){
+   if(y>1.32)continue;
+   const biceps=type==='biceps';
+   const [height,depth]=slide(y-1.097,z+.04,-.043,biceps ? .022 : .014,-elbow,.218);
+   const swelling=belly*armFlex;
+   // Ease the change in fibre direction just above the radial attachment.
+   const curve=biceps ? .003*armFlex*smooth(y,1.055,1.072)*(1-smooth(y,1.072,1.12)) : 0;
+   dx=(x-sign*(.215-.2*(y-1.1)))*.12*swelling;
+   dy=height+1.097-y;
+   dz=depth-.04-z+curve+swelling*(biceps ? .013 : .005);
+   // Both heads follow the same distal path. The proximal fibres stay on the shoulder.
+   const m=pose.arm.elements;
+   for(let j=0;j<3;j++)out[i+j]=m[j]*(x+dx)+m[j+4]*(y+dy)+m[j+8]*(z+dz)+m[j+12];
+   continue;
+  }
+  if(type==='achilles'||type==='calf'){
+   if(y>.405)continue;
+   const [height,depth]=slide(y-.078,z+.04,-.03,-.044,ankle,.32);
+   const m=pose.shin.elements;
+   const bulge=type==='calf'?belly*calfLift:0;
+   dx=(x-sign*.085)*.08*bulge;
+   for(let j=0;j<3;j++){
+    out[i+j]=m[j]*(x+dx)+m[j+4]*(height+.078)+m[j+8]*(depth-.04-.007*bulge)+m[j+12];
+   }
+   continue;
+  }
+  if(type==='quad'&&y<.60){
+   // Interpolate rotations around the knee instead of cutting across the joint.
+   const fraction=y<.44?1-.48*smooth(y,.38,.44):.52*(1-smooth(y,.45,.60));
+   const angle=knee*fraction;
+   const c=Math.cos(angle),s=Math.sin(angle);
+   const height=.439+c*(y-.439)-s*(z+.035);
+   const depth=-.035+s*(y-.439)+c*(z+.035);
+   const m=pose.thigh.elements;
+   for(let j=0;j<3;j++)out[i+j]=m[j]*x+m[j+4]*height+m[j+8]*depth+m[j+12];
+  }
+  if(!belly)continue;
+  switch(type){
+   case 'triceps':
+    frame=pose.arm;
+    dz=.004*armFlex*belly;
+    break;
+   case 'quad':
+    frame=pose.thigh;
+    dy=-.012*legFlex*belly;
+    dz=-.004*legFlex*belly;
+    break;
+   case 'hamstring':
+    frame=pose.thigh;
+    dz=.006*belly*Math.sin(hip-knee);
+    break;
+   case 'glute':
+    dz=-.024*belly*(1-Math.cos(hip*.65));
+    dy=-.008*belly*Math.sin(hip);
+    break;
+   case 'deltoid':
+    dx=sign*.012*belly*smooth(raise,0,1.5);
+    dy=.007*belly*smooth(raise,0,1.5);
+    break;
+   case 'lat':
+    dz=-.009*belly*smooth(-reach,0,.4);
+    break;
+  }
+  const axes=frame.elements;
+  for(let j=0;j<3;j++)out[i+j]+=axes[j]*dx+axes[j+4]*dy+axes[j+8]*dz;
+ }
+}
+
 function bindItem(item){
  const kind=binding(item);
  const side=item.name.endsWith('.r')?'r':'l';
@@ -143,7 +270,7 @@ function bindItem(item){
   }
  }
  for(const mesh of item.meshes)mesh.matrixAutoUpdate=false;
- binds.push({item,side,kind,position,rest:groups.size?position.array.slice():null,groups:[...groups.values()]});
+ binds.push({item,side,kind,position,profile:profileFor(item,position),rest:groups.size?position.array.slice():null,groups:[...groups.values()]});
 }
 // The meshes use indexed triangles. Accumulate normals directly in the existing buffer.
 function updateNormals(geometry){
@@ -169,11 +296,12 @@ function updateNormals(geometry){
  }
  geometry.attributes.normal.needsUpdate=true;
 }
-function transform(bind,pose,previous){
+function transform(bind,pose,previous,motion){
  const {item,kind,position,rest,groups}=bind;
- if(rest&&previous&&groups.every(({from,to})=>pose[from].equals(previous[from])&&pose[to].equals(previous[to])))return;
+ const heelCoupled=bind.profile?.type==='calf';
+ if(rest&&previous&&(!heelCoupled||pose.foot.equals(previous.foot))&&groups.every(({from,to})=>pose[from].equals(previous[from])&&pose[to].equals(previous[to])))return;
  const rigid=rest?groups[0].from:kind;
- if(!rest||groups.every(({from,to})=>pose[rigid].equals(pose[from])&&pose[from].equals(pose[to]))){
+ if(!rest||((!heelCoupled||pose.foot.equals(pose.shin))&&groups.every(({from,to})=>pose[rigid].equals(pose[from])&&pose[from].equals(pose[to])))){
   if(bind.deformed){
    position.array.set(rest);
    position.needsUpdate=true;
@@ -203,6 +331,7 @@ function transform(bind,pose,previous){
    }
   }
  }
+ if(bind.profile)deform(bind,pose,motion,out);
  position.needsUpdate=true;
  for(const mesh of item.meshes){
   mesh.geometry.boundingBox=null;
@@ -219,7 +348,8 @@ function applyMotion(){
  const before=followPoint&&posedPoint(ui('focus').value,followPoint);
  const previous=poses;
  poses={l:matrices('l',mode,t),r:matrices('r',mode,t)};
- for(const bind of binds)transform(bind,poses[bind.side],previous[bind.side]);
+ const motion={l:jointMotion(poses.l),r:jointMotion(poses.r)};
+ for(const bind of binds)transform(bind,poses[bind.side],previous[bind.side],motion[bind.side]);
  if(before){
   const shift=posedPoint(ui('focus').value,followPoint).sub(before);
   controls.target.add(shift);
