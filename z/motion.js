@@ -7,6 +7,10 @@ const routines = {
  row:['Vorgebeugtes Rudern','Die Oberarme ziehen nach hinten, die Ellenbogen beugen sich.'],
  lateral:['Seitheben','Die Oberarme heben sich seitlich an.'],
  front:['Frontheben','Die Arme heben sich nach vorne.'],
+ press:['Schulterdrücken','Die Ellenbogen strecken sich, während die Hände über den Kopf steigen.'],
+ reverse:['Reverse Fly','In der Vorneigung öffnen sich die Arme seitlich. Die Ellenbogen bleiben leicht gebeugt.'],
+ chest:['Brustdrücken in Rückenlage','Die Hände bewegen sich über die Brust. Die Ellenbogen strecken sich.'],
+ fly:['Fliegende in Rückenlage','Die Arme schließen sich im Bogen über der Brust. Der Ellenbogenwinkel bleibt nahezu gleich.'],
  calf:['Wadenheben','Die Fersen heben sich, der Vorfuß bleibt am Boden.'],
  manual:['Gelenke frei bewegen','Winkel lassen sich kombinieren. Die Füße können sich frei bewegen.']
 };
@@ -35,9 +39,36 @@ function exercisePose(mode,t){
   case 'curl':return {curl:105*t};
   case 'lateral':return {raise:78*t};
   case 'front':return {reach:85*t};
+  case 'press':return {overhead:72+85*t,curl:100-94*t};
+  case 'reverse':return {shin:6,thigh:-20,lean:62,spread:72,sweep:60-57*t,curl:8};
+  case 'chest':return {spread:58,sweep:4+88*t,curl:83*(1-t)};
+  case 'fly':return {spread:82,sweep:4+83*t,curl:9};
   case 'calf':return {heel:21*t};
   default:return {};
  }
+}
+function lyingDown(mode){
+ return mode==='chest'||mode==='fly';
+}
+function upperArm(torso,sign,a){
+ const arm=torso.clone();
+ const rotate=(axis,angle)=>arm.multiply(pivot(axis,angle,sign*.17,1.38,-.03));
+ if(a.overhead){
+  // Move slightly forward of the frontal plane, with the elbows under the hands.
+  rotate('Y',-sign*20);
+  rotate('Z',sign*a.overhead);
+  rotate('Y',sign*90);
+  rotate('Z',-sign*9);
+ }else if(a.spread){
+  // Rotate the elbow hinge into the plane of the press or fly.
+  rotate('Z',sign*a.spread);
+  rotate('X',-a.sweep);
+  rotate('Z',-sign*9);
+ }else{
+  rotate('Z',sign*(a.raise||0));
+  rotate('X',-(a.reach||0));
+ }
+ return arm;
 }
 function matrices(side,mode,t){
  const sign=side==='l'?1:-1;
@@ -60,8 +91,7 @@ function matrices(side,mode,t){
   torso=thigh.clone().multiply(bend((a.lean||0)-(a.thigh||0),.86,-.025));
  }
  const head=torso.clone().multiply(pivot('Y',a.turn||0,0,1.48,-.04));
- const arm=torso.clone().multiply(pivot('Z',sign*(a.raise||0),sign*.17,1.38,-.03))
-  .multiply(bend(-(a.reach||0),1.38,-.03));
+ const arm=upperArm(torso,sign,a);
  const forearm=arm.clone().multiply(bend(-(a.curl||0),1.097,-.04));
  const hand=forearm.clone();
  if(!free&&mode!=='atlas'){
@@ -73,7 +103,12 @@ function matrices(side,mode,t){
   hand.multiply(turn);
  }
  hand.multiply(pivot('Z',sign*(a.wrist||0),sign*.26,.856,-.006));
- return {torso,head,arm,forearm,hand,thigh,shin,kneecap,foot};
+ const segments={torso,head,arm,forearm,hand,thigh,shin,kneecap,foot};
+ if(lyingDown(mode)){
+  const supine=bend(-90,.86,0);
+  for(const segment of Object.values(segments))segment.premultiply(supine);
+ }
+ return segments;
 }
 function posedPoint(key,point){
  const part={Kopf:'head',Schulter:'torso',Ellenbogen:'arm',Hand:'hand',Knie:'kneecap',Fuß:'foot'}[key]||'torso';
@@ -396,7 +431,7 @@ function changeMode(){
  renderRoles(mode);
  refresh();
  applyMotion();
- frame(['squat','hinge','row','calf'].includes(mode)?1.2:undefined);
+ frame(mode==='reverse'?2.8:['squat','hinge','row','calf'].includes(mode)?1.2:undefined);
 }
 function initMotion(){
  for(const item of items)bindItem(item);

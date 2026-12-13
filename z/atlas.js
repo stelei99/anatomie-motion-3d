@@ -45,10 +45,10 @@ function draw(){
 }
 controls.addEventListener('change',draw);
 for(const label in regions)ui('focus').add(new Option(label,label));
-function aim(target,height,angle){
+function aim(target,height,angle,elevation=0){
  controls.target.copy(target);
  const distance = height / (2*Math.tan(camera.fov*Math.PI/360));
- camera.position.set(Math.sin(angle),0,Math.cos(angle)).multiplyScalar(distance).add(target);
+ camera.position.set(Math.sin(angle)*Math.cos(elevation),Math.sin(elevation),Math.cos(angle)*Math.cos(elevation)).multiplyScalar(distance).add(target);
  controls.update();
  draw();
 }
@@ -57,7 +57,18 @@ function frame(angle){
  const key = ui('focus').value;
  const [x,y,h] = regions[key];
  followPoint=key==='Ganzkörper'?null:new THREE.Vector3(x,y,0);
- if(key==='Ganzkörper' && ui('exercise').value==='lateral'){
+ const mode=ui('exercise').value;
+ if(lyingDown(mode)){
+  const target=followPoint?posedPoint(key,followPoint):new THREE.Vector3(0,1.09,-.06);
+  const height=followPoint?Math.max(h,h*.8/camera.aspect):Math.max(2.12,(mode==='fly'?2.1:1.55)/camera.aspect);
+  aim(target,height,angle??.68,.64);
+  return;
+ }
+ if(key==='Ganzkörper'&&mode==='press'){
+  aim(new THREE.Vector3(0,1.05,0),Math.max(2.36,1.25/camera.aspect),angle??.3);
+  return;
+ }
+ if(key==='Ganzkörper' && (mode==='lateral'||mode==='reverse')){
   aim(new THREE.Vector3(0,.86,0),Math.max(h,2/camera.aspect),angle??0);
   return;
  }

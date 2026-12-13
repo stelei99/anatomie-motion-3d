@@ -43,9 +43,21 @@ muscle('Soleus muscle','Schollenmuskel','Rückseite von Schien- und Wadenbein',h
 muscle('Fibularis longus muscle','Langer Wadenbeinmuskel','Wadenbeinkopf und obere Außenseite des Wadenbeins','Fußsohle am ersten Mittelfußknochen und inneren Keilbein','Unterstützt das Heben der Ferse und stabilisiert den Vorfuß.');
 muscle('Tibialis posterior muscle','Hinterer Schienbeinmuskel','Schienbein, Wadenbein und Zwischenknochenmembran','Vor allem am Kahnbein sowie weiteren Fußwurzel- und Mittelfußknochen','Stützt das innere Fußgewölbe und unterstützt die Bewegung in den Zehenstand.');
 
+const chestInsertion='Leiste am großen Oberarmhöcker';
+muscle('Sternocostal head of pectoralis major muscle','Großer Brustmuskel · mittlerer Anteil','Brustbein und obere Rippenknorpel',chestInsertion,'Führt den seitlich angehobenen Oberarm vor die Brust und dreht ihn nach innen.');
+muscle('(Abdominal part of pectoralis major muscle)','Großer Brustmuskel · unterer Anteil','Sehnenplatte des äußeren schrägen Bauchmuskels',chestInsertion,'Hilft den Oberarm heranzuführen und aus der Vorhalte zu senken.');
+const elbowTip='Ellenbogenspitze der Elle';
+muscle('Long head of triceps brachii','Trizeps · langer Kopf','Schulterblatt unterhalb der Gelenkpfanne',elbowTip,'Streckt den Ellenbogen und unterstützt das Zurückführen des Oberarms.');
+muscle('Medial head of triceps brachii','Trizeps · innerer Kopf','Oberarmrückseite unterhalb der Speichennervenrinne',elbowTip,'Streckt den Ellenbogen.');
+muscle('Lateral head of triceps brachii','Trizeps · äußerer Kopf','Oberarmrückseite oberhalb der Speichennervenrinne',elbowTip,'Streckt den Ellenbogen.');
+muscle('Rhomboid major muscle','Großer Rautenmuskel','Dornfortsätze der Brustwirbel 2 bis 5','Innerer Schulterblattrand unterhalb der Schulterblattgräte','Zieht das Schulterblatt zur Wirbelsäule.');
 const roleNames=['Hauptmuskeln','Hilfsmuskeln','Stabilisatoren'];
 const roleColors=[0xe01939,0xff9637,0x24b9d1];
 const roles={
+ press:[/^Clavicular part|^Acromial|triceps brachii/,/^Serratus|^Ascending part|^Supraspinatus/,/^Infraspinatus|^Rectus abdominis/],
+ reverse:[/^Scapular spinal|^Transverse part|^Rhomboid major/,/^Infraspinatus/,/^Longissimus|^Rectus abdominis/],
+ chest:[/pectoralis major/,/^Clavicular part|triceps brachii/,/^Infraspinatus|^Serratus/],
+ fly:[/pectoralis major/,/^Clavicular part/,/^Infraspinatus|^Serratus|biceps brachii/],
  curl:[/biceps brachii|^Brachialis/,/^Brachioradialis/,/^Infraspinatus|^Rectus abdominis/],
  squat:[/^Vastus|^Rectus femoris|^Gluteus maximus/,/^Adductor magnus|^Soleus/,/^Longissimus|^Gluteus medius|^Rectus abdominis/],
  hinge:[/^Gluteus maximus|^Semi|biceps femoris/,/^Adductor magnus/,/^Longissimus|^Rectus abdominis/],
