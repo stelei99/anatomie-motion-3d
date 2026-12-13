@@ -83,9 +83,11 @@ function shoulderGirdle(torso,arm,sign,a){
  const socket=new THREE.Vector3(sign*.17,1.38,-.03);
  clavicle.multiply(pivot('Y',sign*14*lift,sc.x,sc.y,sc.z))
   .multiply(pivot('Z',sign*12*lift,sc.x,sc.y,sc.z));
- // Rotate in the oblique plane of the rib cage and tip the upper border back.
- const axis=new THREE.Vector3(-.76,0,sign*.65).normalize();
- scapula.multiply(new THREE.Matrix4().makeRotationAxis(axis,44*lift*rad))
+ // Couple upward rotation to external rotation around the AC joint.
+ // The medial edge must clear the curved posterior ribs throughout elevation.
+ const axis=new THREE.Vector3(-.55,0,sign*.835).normalize();
+ scapula.multiply(new THREE.Matrix4().makeRotationY(-sign*12*lift*rad))
+  .multiply(new THREE.Matrix4().makeRotationAxis(axis,44*lift*rad))
   .multiply(new THREE.Matrix4().makeRotationX(-5*lift*rad));
  const translation=ac.clone().applyMatrix4(clavicle).sub(ac.clone().applyMatrix3(new THREE.Matrix3().setFromMatrix4(scapula)));
  scapula.setPosition(translation);
