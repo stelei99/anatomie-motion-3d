@@ -3,7 +3,7 @@ const ui = id => document.getElementById(id);
 const colors = {Muskeln:0xc55354, Knochen:0xf0dfbb, Sehnen:0xf9ebe6, Bänder:0xd9b782, Faszien:0xc9dce9, Schleimbeutel:0x48bfca, Kapseln:0x83a8c9};
 const defaults = Object.keys(colors).slice(0,3);
 const regions = {
- Ganzkörper:[0,.86,1.96], Kopf:[0,1.55,.48], Schulter:[.16,1.37,.46],
+ Ganzkörper:[0,.86,1.96], Kopf:[0,1.55,.48], Schultergürtel:[0,1.37,.68], Schulter:[.16,1.37,.46],
  Ellenbogen:[.22,1.10,.42], Hand:[.28,.77,.36], Brust:[0,1.27,.68],
  Rücken:[0,1.2,.88], 'Hüfte und Gesäß':[0,.87,.62], Knie:[.09,.45,.4], Fuß:[.10,.11,.4]
 };
@@ -73,7 +73,7 @@ function frame(angle){
   return;
  }
  const width = key==='Ganzkörper'?.78:h*.8;
- aim(followPoint?posedPoint(key,followPoint):new THREE.Vector3(x,y,0),Math.max(h,width/camera.aspect),angle??(['Rücken','Hüfte und Gesäß'].includes(key)?Math.PI:0));
+ aim(followPoint?posedPoint(key,followPoint):new THREE.Vector3(x,y,0),Math.max(h,width/camera.aspect),angle??(['Schultergürtel','Rücken','Hüfte und Gesäß'].includes(key)?Math.PI:0));
 }
 ui('focus').onchange=()=>frame();
 for(const [id,angle] of [['front',0],['side',Math.PI/2],['back',Math.PI]]){
@@ -213,6 +213,15 @@ async function load(){
  const stream=new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'));
  const data=new Uint16Array(await new Response(stream).arrayBuffer());
  let cursor=0;
+ // The source labels for the superior and inferior trapezius are interchanged.
+ for(const side of ['l','r']){
+  const upper=meta.find(row=>row[0]==='Ascending part of trapezius muscle.'+side);
+  const lower=meta.find(row=>row[0]==='Descending part of trapezius muscle.'+side);
+  if(upper&&lower){
+   [upper[0],lower[0]]=[lower[0],upper[0]];
+   [upper[1],lower[1]]=[lower[1],upper[1]];
+  }
+ }
  for(const [name,latin,n,groups] of meta){
   const base=name.replace(/\.[lr]$/,'').replace(/[()]/g,'').replace(/ muscle$/,'');
   const side=name.endsWith('.l')?' · links':name.endsWith('.r')?' · rechts':'';
@@ -249,6 +258,12 @@ async function load(){
  if(cursor!==data.length)throw Error('Unvollständige Geometrie');
  initTraining();
  initMotion();
+ const query=new URLSearchParams(location.search);
+ if(query.get('fokus')==='schulterguertel'){
+  ui('focus').value='Schultergürtel';
+  if(query.get('ebene')==='knochen')layers=new Set(['Knochen']);
+  frame();
+ }
  refresh();
  search();
  ui('status').hidden=true;

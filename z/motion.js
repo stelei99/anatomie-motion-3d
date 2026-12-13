@@ -7,7 +7,7 @@ const routines = {
  row:['Vorgebeugtes Rudern','Die Oberarme ziehen nach hinten, die Ellenbogen beugen sich.'],
  lateral:['Seitheben','Die Oberarme heben sich seitlich an.'],
  front:['Frontheben','Die Arme heben sich nach vorne.'],
- press:['Schulterdrücken','Die Ellenbogen strecken sich, während die Hände über den Kopf steigen.'],
+ press:['Schulterdrücken','Von hinten sichtbar: Die unteren Schulterblattwinkel drehen beim Hochdrücken nach außen.'],
  reverse:['Reverse Fly','In der Vorneigung öffnen sich die Arme seitlich. Die Ellenbogen bleiben leicht gebeugt.'],
  chest:['Brustdrücken in Rückenlage','Die Hände bewegen sich über die Brust. Die Ellenbogen strecken sich.'],
  fly:['Fliegende in Rückenlage','Die Arme schließen sich im Bogen über der Brust. Der Ellenbogenwinkel bleibt nahezu gleich.'],
@@ -70,6 +70,29 @@ function upperArm(torso,sign,a){
  }
  return arm;
 }
+// Model landmarks in metres. The AC joint follows the clavicle and the
+// humeral head follows the glenoid. Arm angles already include scapular motion.
+function shoulderGirdle(torso,arm,sign,a){
+ const elevation=a.overhead??Math.hypot(a.raise||0,Math.max(0,a.reach||0));
+ const lift=THREE.MathUtils.clamp((elevation-10)/147,0,1);
+ const clavicle=torso.clone();
+ const scapula=torso.clone();
+ if(!lift)return {clavicle,scapula};
+ const sc=new THREE.Vector3(sign*.016,1.399,.036);
+ const ac=new THREE.Vector3(sign*.15,1.414,-.042);
+ const socket=new THREE.Vector3(sign*.17,1.38,-.03);
+ clavicle.multiply(pivot('Y',sign*14*lift,sc.x,sc.y,sc.z))
+  .multiply(pivot('Z',sign*12*lift,sc.x,sc.y,sc.z));
+ // Rotate in the oblique plane of the rib cage and tip the upper border back.
+ const axis=new THREE.Vector3(-.76,0,sign*.65).normalize();
+ scapula.multiply(new THREE.Matrix4().makeRotationAxis(axis,44*lift*rad))
+  .multiply(new THREE.Matrix4().makeRotationX(-5*lift*rad));
+ const translation=ac.clone().applyMatrix4(clavicle).sub(ac.clone().applyMatrix3(new THREE.Matrix3().setFromMatrix4(scapula)));
+ scapula.setPosition(translation);
+ const displacement=socket.clone().applyMatrix4(scapula).sub(socket.clone().applyMatrix4(arm));
+ arm.setPosition(new THREE.Vector3().setFromMatrixPosition(arm).add(displacement));
+ return {clavicle,scapula};
+}
 function matrices(side,mode,t){
  const sign=side==='l'?1:-1;
  const free=mode==='manual';
@@ -92,6 +115,7 @@ function matrices(side,mode,t){
  }
  const head=torso.clone().multiply(pivot('Y',a.turn||0,0,1.48,-.04));
  const arm=upperArm(torso,sign,a);
+ const {clavicle,scapula}=shoulderGirdle(torso,arm,sign,a);
  const forearm=arm.clone().multiply(bend(-(a.curl||0),1.097,-.04));
  const hand=forearm.clone();
  if(!free&&mode!=='atlas'){
@@ -103,7 +127,7 @@ function matrices(side,mode,t){
   hand.multiply(turn);
  }
  hand.multiply(pivot('Z',sign*(a.wrist||0),sign*.26,.856,-.006));
- const segments={torso,head,arm,forearm,hand,thigh,shin,kneecap,foot};
+ const segments={torso,head,clavicle,scapula,arm,forearm,hand,thigh,shin,kneecap,foot};
  if(lyingDown(mode)){
   const supine=bend(-90,.86,0);
   for(const segment of Object.values(segments))segment.premultiply(supine);
@@ -111,7 +135,7 @@ function matrices(side,mode,t){
  return segments;
 }
 function posedPoint(key,point){
- const part={Kopf:'head',Schulter:'torso',Ellenbogen:'arm',Hand:'hand',Knie:'kneecap',Fuß:'foot'}[key]||'torso';
+ const part={Kopf:'head',Schulter:'scapula',Ellenbogen:'arm',Hand:'hand',Knie:'kneecap',Fuß:'foot'}[key]||'torso';
  return poses.l?point.clone().applyMatrix4(poses.l[part]):point.clone();
 }
 // Classify whole bones rigidly. Soft tissues share the adjacent segment transforms.
@@ -123,6 +147,9 @@ function binding(item){
  const outer=Math.max(Math.abs(min.x),Math.abs(max.x));
  const inner=Math.min(Math.abs(min.x),Math.abs(max.x));
  const bone=item.meshes.some(m=>m.name==='Knochen');
+ if(/^Scapula\.|acromial bursa|coracobrachial bursa|bursa of trapezius/i.test(name))return 'scapula';
+ if(/^Clavicle\./.test(name))return 'clavicle';
+ if(/part of trapezius|^Rhomboid|^Serratus anterior|^Levator scapulae|^Pectoralis minor|^Subclavius/.test(name))return 'girdle';
  if(/^Patella\.|prepatellar|patellar retinaculum/i.test(name))return 'kneecap';
  if(/^Femur\./.test(name))return 'thigh';
  if(/^(Tibia|Fibula)\./.test(name))return 'shin';
@@ -143,7 +170,24 @@ function binding(item){
  return 'torso';
 }
 const smooth=THREE.MathUtils.smoothstep;
-function weights(kind,x,y){
+function weights(kind,x,y,z,name){
+ if(kind==='girdle'){
+  const lateral=Math.abs(x);
+  if(name.startsWith('Serratus'))return ['torso','scapula',1-smooth(z,-.093,-.035)];
+  if(name.startsWith('Levator'))return ['scapula','head',smooth(y,1.414,1.51)];
+  if(name.startsWith('Pectoralis'))return ['torso','scapula',smooth(y,1.285,1.372)];
+  if(name.startsWith('Subclavius'))return ['torso','clavicle',smooth(lateral,.035,.092)];
+  if(name.startsWith('Descending'))return ['torso','clavicle',smooth(lateral,.025,.11)];
+  return ['torso','scapula',smooth(lateral,.012,name.startsWith('Rhomboid')?.062:.092)];
+ }
+ if(kind==='shoulder'){
+  if(/deltoid muscle/.test(name))return [name.startsWith('Clavicular')?'clavicle':'scapula','arm',1-smooth(y,1.29,1.392)];
+  if(/spinatus|subscapularis|teres (major|minor)/i.test(name))return ['scapula','arm',smooth(Math.abs(x),.137,.18)];
+  if(name.startsWith('Clavicular head'))return ['clavicle','arm',smooth(Math.abs(x),.115,.185)];
+ }
+ if(kind==='limb'&&y>1.31&&/biceps brachii|Long head of triceps|Coracobrachialis/.test(name)){
+  return ['arm','scapula',smooth(y,1.32,1.385)];
+ }
  switch(kind){
   case 'neck':return ['torso','head',smooth(y,1.435,1.52)];
   case 'shoulder':return ['torso','arm',smooth(Math.abs(x),.135,.19)*(1-smooth(y,1.35,1.42))];
@@ -295,9 +339,9 @@ function bindItem(item){
  const side=item.name.endsWith('.r')?'r':'l';
  const position=item.meshes[0].geometry.attributes.position;
  const groups=new Map();
- if(['neck','shoulder','limb','calf','leg','quad'].includes(kind)){
+ if(['neck','girdle','shoulder','limb','calf','leg','quad'].includes(kind)){
   for(let i=0;i<position.count;i++){
-   const [from,to,weight]=weights(kind,position.getX(i),position.getY(i));
+   const [from,to,weight]=weights(kind,position.getX(i),position.getY(i),position.getZ(i),item.name);
    if(!groups.has(from))groups.set(from,{from,to,indices:[],factors:[]});
    const group=groups.get(from);
    group.indices.push(i*3);

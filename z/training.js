@@ -20,6 +20,7 @@ muscle('Clavicular head of pectoralis major muscle','Großer Brustmuskel · oben
 muscle('Serratus anterior muscle','Vorderer Sägemuskel','Außenseite der oberen acht bis neun Rippen','Innenseite des inneren Schulterblattrands','Hält das Schulterblatt am Brustkorb und dreht es beim Armheben aufwärts.');
 muscle('Latissimus dorsi muscle','Breiter Rückenmuskel','Untere Brustwirbelsäule, Rückenfaszie, Beckenkamm und untere Rippen','Rinne zwischen den Oberarmhöckern','Zieht den Oberarm nach hinten und zum Rumpf.');
 muscle('Transverse part of trapezius muscle','Mittlerer Trapezmuskel','Dornfortsätze am Hals-Brust-Übergang und der oberen Brustwirbel','Schulterdach und Schulterblattgräte','Zieht die Schulterblätter zur Wirbelsäule.');
+muscle('Descending part of trapezius muscle','Oberer Trapezmuskel','Hinterhauptbein und Nackenband','Äußeres Drittel des Schlüsselbeins','Hebt den Schultergürtel und unterstützt die Aufwärtsdrehung des Schulterblatts.');
 muscle('Ascending part of trapezius muscle','Unterer Trapezmuskel','Dornfortsätze der mittleren und unteren Brustwirbel','Inneres Ende der Schulterblattgräte','Unterstützt die Aufwärtsdrehung und das Senken des Schulterblatts.');
 muscle('Longissimus thoracis muscle','Langer Rückenmuskel · Brustteil','Kreuzbein, Beckenkamm und Lendenwirbelsäule','Brustwirbel und Rippen','Streckt die Wirbelsäule und hält den Oberkörper in der Vorneigung stabil.');
 muscle('Rectus abdominis muscle','Gerader Bauchmuskel','Schambein','Schwertfortsatz und Rippenknorpel 5–7','Beugt den Rumpf und wirkt einem übermäßigen Hohlkreuz entgegen.');
@@ -54,7 +55,7 @@ muscle('Rhomboid major muscle','Großer Rautenmuskel','Dornfortsätze der Brustw
 const roleNames=['Hauptmuskeln','Hilfsmuskeln','Stabilisatoren'];
 const roleColors=[0xe01939,0xff9637,0x24b9d1];
 const roles={
- press:[/^Clavicular part|^Acromial|triceps brachii/,/^Serratus|^Ascending part|^Supraspinatus/,/^Infraspinatus|^Rectus abdominis/],
+ press:[/^Clavicular part|^Acromial|triceps brachii/,/^Serratus|^Ascending part|^Descending part|^Supraspinatus/,/^Infraspinatus|^Rectus abdominis/],
  reverse:[/^Scapular spinal|^Transverse part|^Rhomboid major/,/^Infraspinatus/,/^Longissimus|^Rectus abdominis/],
  chest:[/pectoralis major/,/^Clavicular part|triceps brachii/,/^Infraspinatus|^Serratus/],
  fly:[/pectoralis major/,/^Clavicular part/,/^Infraspinatus|^Serratus|biceps brachii/],
@@ -62,8 +63,8 @@ const roles={
  squat:[/^Vastus|^Rectus femoris|^Gluteus maximus/,/^Adductor magnus|^Soleus/,/^Longissimus|^Gluteus medius|^Rectus abdominis/],
  hinge:[/^Gluteus maximus|^Semi|biceps femoris/,/^Adductor magnus/,/^Longissimus|^Rectus abdominis/],
  row:[/^Latissimus|^Scapular spinal|^Transverse part/,/biceps brachii|^Brachialis|^Brachioradialis/,/^Longissimus|^Rectus abdominis|^Infraspinatus/],
- lateral:[/^Acromial|^Supraspinatus/,/^Serratus|^Ascending part/,/^Infraspinatus|^Rectus abdominis/],
- front:[/^Clavicular part/,/^Clavicular head|^Serratus|^Ascending part/,/^Infraspinatus|^Rectus abdominis/],
+ lateral:[/^Acromial|^Supraspinatus/,/^Serratus|^Ascending part|^Descending part/,/^Infraspinatus|^Rectus abdominis/],
+ front:[/^Clavicular part/,/^Clavicular head|^Serratus|^Ascending part|^Descending part/,/^Infraspinatus|^Rectus abdominis/],
  calf:[/gastrocnemius|^Soleus/,/^Fibularis longus/,/^Tibialis posterior/]
 };
 function initTraining(){
