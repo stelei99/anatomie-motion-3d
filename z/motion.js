@@ -50,9 +50,23 @@ function exercisePose(mode,t){
 function lyingDown(mode){
  return mode==='chest'||mode==='fly';
 }
+// Joint centres fitted to the Z bone surfaces, in metres.
+const elbowAxis=[1.100,-.030];
+function shoulderCenter(sign){
+ return new THREE.Vector3(sign*.170,1.384,-.024);
+}
+function kneeAxis(flexion){
+ // Shift posteriorly in deep flexion to clear the tibial plateau.
+ const deep=smooth(flexion,75*rad,105*rad);
+ return [.440+.002*deep,-.040-.003*deep];
+}
+function ankleAxis(footAngle){
+ return footAngle>0?[.076,-.048]:[.078,-.034];
+}
 function upperArm(torso,sign,a){
  const arm=torso.clone();
- const rotate=(axis,angle)=>arm.multiply(pivot(axis,angle,sign*.17,1.38,-.03));
+ const center=shoulderCenter(sign);
+ const rotate=(axis,angle)=>arm.multiply(pivot(axis,angle,center.x,center.y,center.z));
  if(a.overhead){
   // Move slightly forward of the frontal plane, with the elbows under the hands.
   rotate('Y',-sign*20);
@@ -80,7 +94,7 @@ function shoulderGirdle(torso,arm,sign,a){
  if(!lift)return {clavicle,scapula};
  const sc=new THREE.Vector3(sign*.016,1.399,.036);
  const ac=new THREE.Vector3(sign*.15,1.414,-.042);
- const socket=new THREE.Vector3(sign*.17,1.38,-.03);
+ const socket=shoulderCenter(sign);
  clavicle.multiply(pivot('Y',sign*14*lift,sc.x,sc.y,sc.z))
   .multiply(pivot('Z',sign*12*lift,sc.x,sc.y,sc.z));
  // Couple upward rotation to external rotation around the AC joint.
@@ -99,26 +113,29 @@ function matrices(side,mode,t){
  const sign=side==='l'?1:-1;
  const free=mode==='manual';
  const a=free?manualAngles[side]:exercisePose(mode,t);
+ const flexion=free?(a.knee||0):(a.shin||0)-(a.thigh||0);
+ const footAngle=free?-(a.ankle||0):(a.heel||0)-(a.shin||0);
+ const kneeCenter=kneeAxis(flexion*rad);
+ const ankleCenter=ankleAxis(footAngle*rad);
  let foot,shin,thigh,torso,kneecap;
  if(free){
   torso=bend(a.lean||0,.86,-.025);
   thigh=bend(-(a.hip||0),.86,-.025);
-  shin=thigh.clone().multiply(bend(a.knee||0,.439,-.035));
-  kneecap=thigh.clone().multiply(bend((a.knee||0)*.52,.439,-.035));
-  foot=shin.clone().multiply(bend(-(a.ankle||0),.078,-.04));
+  shin=thigh.clone().multiply(bend(flexion,...kneeCenter));
+  kneecap=thigh.clone().multiply(bend(flexion*.52,...kneeCenter));
+  foot=shin.clone().multiply(bend(footAngle,...ankleCenter));
  }else{
   // Closed chain: both feet stay on the ground, except for the heel lift.
   foot=bend(a.heel||0,.012,.104);
-  shin=foot.clone().multiply(bend((a.shin||0)-(a.heel||0),.078,-.04));
-  const relative=(a.thigh||0)-(a.shin||0);
-  thigh=shin.clone().multiply(bend(relative,.439,-.035));
-  kneecap=shin.clone().multiply(bend(relative*.48,.439,-.035));
+  shin=foot.clone().multiply(bend(-footAngle,...ankleCenter));
+  thigh=shin.clone().multiply(bend(-flexion,...kneeCenter));
+  kneecap=shin.clone().multiply(bend(-flexion*.48,...kneeCenter));
   torso=thigh.clone().multiply(bend((a.lean||0)-(a.thigh||0),.86,-.025));
  }
  const head=torso.clone().multiply(pivot('Y',a.turn||0,0,1.48,-.04));
  const arm=upperArm(torso,sign,a);
  const {clavicle,scapula}=shoulderGirdle(torso,arm,sign,a);
- const forearm=arm.clone().multiply(bend(-(a.curl||0),1.097,-.04));
+ const forearm=arm.clone().multiply(bend(-(a.curl||0),...elbowAxis));
  const hand=forearm.clone();
  if(!free&&mode!=='atlas'){
   // Turn the palm inward around the long axis of the distal forearm.
@@ -259,6 +276,9 @@ function slide(y,z,anchorY,anchorZ,angle,fadeEnd){
 function deform(bind,pose,motion,out){
  const {rest,profile:{type,envelope}}=bind;
  const {elbow,knee,hip,ankle,raise,reach}=motion;
+ const [elbowY,elbowZ]=elbowAxis;
+ const [kneeY,kneeZ]=kneeAxis(knee);
+ const [ankleY,ankleZ]=ankleAxis(ankle);
  const armFlex=smooth(elbow,0,1.95);
  const legFlex=smooth(knee,0,1.95);
  const calfLift=smooth(ankle,0,.42);
@@ -271,13 +291,13 @@ function deform(bind,pose,motion,out){
   if(type==='biceps'||type==='brachialis'){
    if(y>1.32)continue;
    const biceps=type==='biceps';
-   const [height,depth]=slide(y-1.097,z+.04,-.043,biceps ? .022 : .014,-elbow,.218);
+   const [height,depth]=slide(y-elbowY,z-elbowZ,1.054-elbowY,(biceps ? -.018 : -.026)-elbowZ,-elbow,.218);
    const swelling=belly*armFlex;
    // Ease the change in fibre direction just above the radial attachment.
    const curve=biceps ? .003*armFlex*smooth(y,1.055,1.072)*(1-smooth(y,1.072,1.12)) : 0;
    dx=(x-sign*(.215-.2*(y-1.1)))*.12*swelling;
-   dy=height+1.097-y;
-   dz=depth-.04-z+curve+swelling*(biceps ? .013 : .005);
+   dy=height+elbowY-y;
+   dz=depth+elbowZ-z+curve+swelling*(biceps ? .013 : .005);
    // Both heads follow the same distal path. The proximal fibres stay on the shoulder.
    const m=pose.arm.elements;
    for(let j=0;j<3;j++)out[i+j]=m[j]*(x+dx)+m[j+4]*(y+dy)+m[j+8]*(z+dz)+m[j+12];
@@ -285,12 +305,12 @@ function deform(bind,pose,motion,out){
   }
   if(type==='achilles'||type==='calf'){
    if(y>.405)continue;
-   const [height,depth]=slide(y-.078,z+.04,-.03,-.044,ankle,.32);
+   const [height,depth]=slide(y-ankleY,z-ankleZ,.048-ankleY,-.084-ankleZ,ankle,.32);
    const m=pose.shin.elements;
    const bulge=type==='calf'?belly*calfLift:0;
    dx=(x-sign*.085)*.08*bulge;
    for(let j=0;j<3;j++){
-    out[i+j]=m[j]*(x+dx)+m[j+4]*(height+.078)+m[j+8]*(depth-.04-.007*bulge)+m[j+12];
+    out[i+j]=m[j]*(x+dx)+m[j+4]*(height+ankleY)+m[j+8]*(depth+ankleZ-.007*bulge)+m[j+12];
    }
    continue;
   }
@@ -299,8 +319,8 @@ function deform(bind,pose,motion,out){
    const fraction=y<.44?1-.48*smooth(y,.38,.44):.52*(1-smooth(y,.45,.60));
    const angle=knee*fraction;
    const c=Math.cos(angle),s=Math.sin(angle);
-   const height=.439+c*(y-.439)-s*(z+.035);
-   const depth=-.035+s*(y-.439)+c*(z+.035);
+   const height=kneeY+c*(y-kneeY)-s*(z-kneeZ);
+   const depth=kneeZ+s*(y-kneeY)+c*(z-kneeZ);
    const m=pose.thigh.elements;
    for(let j=0;j<3;j++)out[i+j]=m[j]*x+m[j+4]*height+m[j+8]*depth+m[j+12];
   }
