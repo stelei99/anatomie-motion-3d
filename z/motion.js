@@ -377,7 +377,35 @@ function updateNormals(geometry){
  }
  geometry.attributes.normal.needsUpdate=true;
 }
-function transform(bind,pose,previous,motion){
+// Preserve each deltoid head's cross-section as its two attachments approach.
+// The reference points are centres of the attachment regions in the Z mesh.
+function deformPressDeltoid(bind,pose,out){
+ const sign=bind.side==='l'?1:-1;
+ const name=bind.item.name;
+ const origin=name.startsWith('Clavicular')?new THREE.Vector3(sign*.124,1.413,-.014):
+  name.startsWith('Acromial')?new THREE.Vector3(sign*.175,1.41,-.04):
+  new THREE.Vector3(sign*.133,1.383,-.088);
+ const insertion=new THREE.Vector3(sign*.212,1.268,-.029);
+ const base=pose[bind.groups[0].from];
+ const start=origin.clone().applyMatrix4(base);
+ const span=insertion.clone().applyMatrix4(pose.arm).sub(start);
+ const axis=insertion.clone().sub(origin);
+ const length=axis.length();
+ axis.normalize();
+ const rotation=new THREE.Quaternion().setFromRotationMatrix(base);
+ const swing=new THREE.Quaternion().setFromUnitVectors(axis.clone().applyQuaternion(rotation),span.clone().normalize());
+ rotation.premultiply(swing);
+ const offset=new THREE.Vector3();
+ const shortening=Math.max(0,1-span.length()/length);
+ for(let i=0;i<bind.rest.length;i+=3){
+  offset.fromArray(bind.rest,i).sub(origin);
+  const distance=offset.dot(axis);
+  const t=distance/length;
+  offset.addScaledVector(axis,-distance).applyQuaternion(rotation);
+  offset.multiplyScalar(1+.25*shortening).add(start).addScaledVector(span,t).toArray(out,i);
+ }
+}
+function transform(bind,pose,previous,motion,mode){
  const {item,kind,position,rest,groups}=bind;
  const heelCoupled=bind.profile?.type==='calf';
  if(rest&&previous&&(!heelCoupled||pose.foot.equals(previous.foot))&&groups.every(({from,to})=>pose[from].equals(previous[from])&&pose[to].equals(previous[to])))return;
@@ -400,19 +428,23 @@ function transform(bind,pose,previous,motion){
  }
  bind.deformed=true;
  const out=position.array;
- for(const {from,to,indices,factors} of groups){
-  const a=pose[from].elements,b=pose[to].elements;
-  for(let k=0;k<indices.length;k++){
-   const i=indices[k],w=factors[k];
-   const x=rest[i],y=rest[i+1],z=rest[i+2];
-   for(let j=0;j<3;j++){
-    const start=a[j]*x+a[j+4]*y+a[j+8]*z+a[j+12];
-    const end=b[j]*x+b[j+4]*y+b[j+8]*z+b[j+12];
-    out[i+j]=start+w*(end-start);
+ if(mode==='press'&&bind.profile?.type==='deltoid'){
+  deformPressDeltoid(bind,pose,out);
+ }else{
+  for(const {from,to,indices,factors} of groups){
+   const a=pose[from].elements,b=pose[to].elements;
+   for(let k=0;k<indices.length;k++){
+    const i=indices[k],w=factors[k];
+    const x=rest[i],y=rest[i+1],z=rest[i+2];
+    for(let j=0;j<3;j++){
+     const start=a[j]*x+a[j+4]*y+a[j+8]*z+a[j+12];
+     const end=b[j]*x+b[j+4]*y+b[j+8]*z+b[j+12];
+     out[i+j]=start+w*(end-start);
+    }
    }
   }
+  if(bind.profile)deform(bind,pose,motion,out);
  }
- if(bind.profile)deform(bind,pose,motion,out);
  position.needsUpdate=true;
  for(const mesh of item.meshes){
   mesh.geometry.boundingBox=null;
@@ -430,7 +462,7 @@ function applyMotion(){
  const previous=poses;
  poses={l:matrices('l',mode,t),r:matrices('r',mode,t)};
  const motion={l:jointMotion(poses.l),r:jointMotion(poses.r)};
- for(const bind of binds)transform(bind,poses[bind.side],previous[bind.side],motion[bind.side]);
+ for(const bind of binds)transform(bind,poses[bind.side],previous[bind.side],motion[bind.side],mode);
  if(before){
   const shift=posedPoint(ui('focus').value,followPoint).sub(before);
   controls.target.add(shift);
