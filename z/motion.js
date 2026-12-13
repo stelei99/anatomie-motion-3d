@@ -405,7 +405,7 @@ function deformPressDeltoid(bind,pose,out){
   offset.multiplyScalar(1+.25*shortening).add(start).addScaledVector(span,t).toArray(out,i);
  }
 }
-function transform(bind,pose,previous,motion,mode){
+function transform(bind,pose,previous,motion,mode,phase){
  const {item,kind,position,rest,groups}=bind;
  const heelCoupled=bind.profile?.type==='calf';
  if(rest&&previous&&(!heelCoupled||pose.foot.equals(previous.foot))&&groups.every(({from,to})=>pose[from].equals(previous[from])&&pose[to].equals(previous[to])))return;
@@ -431,6 +431,10 @@ function transform(bind,pose,previous,motion,mode){
  if(mode==='press'&&bind.profile?.type==='deltoid'){
   deformPressDeltoid(bind,pose,out);
  }else{
+  // Route the superficial fibres over pectoralis minor during the press.
+  // Taper the anterior offset towards sternum and humeral insertion.
+  const chestWrap=mode==='press'&&item.name.includes('pectoralis major')
+   ? (item.name.startsWith('Clavicular')?.029+.013*phase:.024) : 0;
   for(const {from,to,indices,factors} of groups){
    const a=pose[from].elements,b=pose[to].elements;
    for(let k=0;k<indices.length;k++){
@@ -440,6 +444,10 @@ function transform(bind,pose,previous,motion,mode){
      const start=a[j]*x+a[j+4]*y+a[j+8]*z+a[j+12];
      const end=b[j]*x+b[j+4]*y+b[j+8]*z+b[j+12];
      out[i+j]=start+w*(end-start);
+    }
+    if(chestWrap){
+     const lateral=Math.abs(x);
+     out[i+2]+=chestWrap*smooth(lateral,.035,.086)*(1-smooth(lateral,.14,.192))*smooth(y,1.19,1.28);
     }
    }
   }
@@ -462,7 +470,7 @@ function applyMotion(){
  const previous=poses;
  poses={l:matrices('l',mode,t),r:matrices('r',mode,t)};
  const motion={l:jointMotion(poses.l),r:jointMotion(poses.r)};
- for(const bind of binds)transform(bind,poses[bind.side],previous[bind.side],motion[bind.side],mode);
+ for(const bind of binds)transform(bind,poses[bind.side],previous[bind.side],motion[bind.side],mode,t);
  if(before){
   const shift=posedPoint(ui('focus').value,followPoint).sub(before);
   controls.target.add(shift);
