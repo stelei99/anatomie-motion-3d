@@ -1,0 +1,227 @@
+'use strict';
+const ui = id => document.getElementById(id);
+const colors = {Muskeln:0xc55354, Knochen:0xf0dfbb, Sehnen:0xf9ebe6, Bänder:0xd9b782, Faszien:0xc9dce9, Schleimbeutel:0x48bfca, Kapseln:0x83a8c9};
+const defaults = Object.keys(colors).slice(0,3);
+const regions = {
+ Ganzkörper:[0,.86,1.96], Kopf:[0,1.55,.48], Schulter:[.16,1.37,.46],
+ Ellenbogen:[.22,1.10,.42], Hand:[.28,.77,.36], Brust:[0,1.27,.68],
+ Rücken:[0,1.2,.88], 'Hüfte und Gesäß':[0,.87,.62], Knie:[.09,.45,.4], Fuß:[.10,.11,.4]
+};
+const german = {
+ Humerus:'Oberarmknochen',Radius:'Speiche',Ulna:'Elle',Femur:'Oberschenkelknochen',Tibia:'Schienbein',Fibula:'Wadenbein',Patella:'Kniescheibe',Scapula:'Schulterblatt',Clavicle:'Schlüsselbein',Sacrum:'Kreuzbein',Sternum:'Brustbein',Calcaneus:'Fersenbein',Talus:'Sprungbein',Mandible:'Unterkiefer',
+ 'Hip bone':'Hüftbein','Gluteus maximus':'Großer Gesäßmuskel','Gluteus medius':'Mittlerer Gesäßmuskel','Gluteus minimus':'Kleiner Gesäßmuskel','Latissimus dorsi':'Breiter Rückenmuskel',Brachialis:'Oberarmmuskel',Brachioradialis:'Oberarmspeichenmuskel',
+ 'Rectus femoris':'Gerader Oberschenkelmuskel','Vastus lateralis':'Äußerer breiter Oberschenkelmuskel','Vastus medialis':'Innerer breiter Oberschenkelmuskel','Vastus intermedius':'Mittlerer breiter Oberschenkelmuskel',Soleus:'Schollenmuskel','Tibialis anterior':'Vorderer Schienbeinmuskel',
+ 'Long head of biceps brachii':'Bizeps · langer Kopf','Short head of biceps brachii':'Bizeps · kurzer Kopf',
+ 'Long head of triceps brachii':'Trizeps · langer Kopf','Medial head of triceps brachii':'Trizeps · innerer Kopf','Lateral head of triceps brachii':'Trizeps · äußerer Kopf',
+ 'Lateral head of gastrocnemius':'Wadenmuskel · äußerer Kopf','Medial head of gastrocnemius':'Wadenmuskel · innerer Kopf',
+ 'Clavicular part of deltoid':'Vorderer Deltamuskel','Acromial part of deltoid':'Mittlerer Deltamuskel','Scapular spinal part of deltoid':'Hinterer Deltamuskel',
+ 'Clavicular head of pectoralis major':'Großer Brustmuskel · Schlüsselbeinanteil','Sternocostal head of pectoralis major':'Großer Brustmuskel · Brustbein-Rippen-Anteil','Abdominal part of pectoralis major':'Großer Brustmuskel · Bauchanteil',
+ 'Transversus abdominis':'Querer Bauchmuskel','External abdominal oblique':'Äußerer schräger Bauchmuskel','Internal abdominal oblique':'Innerer schräger Bauchmuskel',
+ 'Rectus abdominis':'Gerader Bauchmuskel',Semitendinosus:'Halbsehnenmuskel',Semimembranosus:'Halbmembranmuskel',Sartorius:'Schneidermuskel'
+};
+const items = [];
+const stack = [];
+let layers = new Set(defaults), hidden = new Set(), selected = null, isolated = null;
+const canvas = ui('view');
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32,1,.005,25);
+const renderer = new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
+renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+renderer.outputEncoding = THREE.sRGBEncoding;
+const controls = new THREE.OrbitControls(camera,canvas);
+controls.minDistance = .08;
+controls.maxDistance = 9;
+scene.add(new THREE.HemisphereLight(0xfff8f2,0xa9c8ea,.64));
+for(const [x,y,z,power] of [[3,5,4,.85],[-3,2,-4,.8]]){
+ const light = new THREE.DirectionalLight(0xfff5ed,power);
+ light.position.set(x,y,z);
+ scene.add(light);
+}
+let pending = false;
+function draw(){
+ if(pending)return;
+ pending = true;
+ requestAnimationFrame(()=>{pending=false;renderer.render(scene,camera)});
+}
+controls.addEventListener('change',draw);
+for(const label in regions)ui('focus').add(new Option(label,label));
+function aim(target,height,angle){
+ controls.target.copy(target);
+ const distance = height / (2*Math.tan(camera.fov*Math.PI/360));
+ camera.position.set(Math.sin(angle),0,Math.cos(angle)).multiplyScalar(distance).add(target);
+ controls.update();
+ draw();
+}
+function frame(angle){
+ const key = ui('focus').value;
+ const [x,y,h] = regions[key];
+ const width = key==='Ganzkörper'?.78:h*.8;
+ aim(new THREE.Vector3(x,y,0),Math.max(h,width/camera.aspect),angle??(['Rücken','Hüfte und Gesäß'].includes(key)?Math.PI:0));
+}
+ui('focus').onchange=()=>frame();
+for(const [id,angle] of [['front',0],['side',Math.PI/2],['back',Math.PI]]){
+ ui(id).onclick=()=>aim(controls.target.clone(),controls.getDistance()*2*Math.tan(camera.fov*Math.PI/360),angle);
+}
+function resize(){
+ renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);
+ camera.aspect=canvas.clientWidth/canvas.clientHeight;
+ camera.updateProjectionMatrix();
+ frame();
+}
+resize();
+new ResizeObserver(resize).observe(canvas);
+function remember(){
+ stack.push({layers:new Set(layers),hidden:new Set(hidden),selected,isolated});
+}
+function refresh(){
+ for(const item of items){
+  for(const mesh of item.meshes){
+   mesh.visible=layers.has(mesh.name)&&!hidden.has(item)&&(!isolated||isolated===item);
+   mesh.material.emissive.setHex(item===selected?0x994400:0);
+  }
+ }
+ if(selected){
+  const visible=selected.meshes.filter(m=>m.visible);
+  if(!visible.length)selected=null;
+  else if(!visible.some(m=>m.name===selected.hit))selected.hit=visible[0].name;
+ }
+ for(const layer in colors)ui(layer).checked=layers.has(layer);
+ ui('selection').textContent=selected?.label||'Struktur antippen oder suchen';
+ const detail=document.createElement('small');
+ detail.textContent=selected?[selected.latin,selected.hit].filter(Boolean).join(' · '):'Ziehen zum Drehen · Zwei Finger zum Zoomen und Verschieben';
+ ui('selection').append(detail);
+ ui('hide').disabled=ui('solo').disabled=!selected;
+ ui('solo').textContent=isolated?'Umgebung zeigen':'Isolieren';
+ ui('undo').disabled=!stack.length;
+ draw();
+}
+for(const layer in colors){
+ const label=document.createElement('label');
+ const box=document.createElement('input');
+ box.type='checkbox';
+ box.id=layer;
+ box.checked=defaults.includes(layer);
+ box.onchange=()=>{
+  remember();
+  if(box.checked)layers.add(layer);
+  else layers.delete(layer);
+  if(isolated&&!isolated.meshes.some(m=>layers.has(m.name)))isolated=null;
+  refresh();
+ };
+ label.append(box,layer);
+ ui('layers').append(label);
+}
+ui('solo').onclick=()=>{remember();isolated=isolated?null:selected;refresh()};
+ui('hide').onclick=()=>{remember();hidden.add(selected);isolated=selected=null;refresh()};
+ui('undo').onclick=()=>{
+ ({layers,hidden,selected,isolated}=stack.pop());
+ refresh();
+};
+ui('reset').onclick=()=>{
+ layers=new Set(defaults);
+ hidden.clear();
+ stack.length=0;
+ isolated=selected=null;
+ ui('focus').selectedIndex=0;
+ ui('search').value='';
+ ui('hits').replaceChildren();
+ frame();
+ refresh();
+};
+const ray=new THREE.Raycaster();
+let down;
+canvas.onpointerdown=e=>{down=e.isPrimary?[e.clientX,e.clientY]:null};
+canvas.onpointerup=e=>{
+ if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
+ const rect=canvas.getBoundingClientRect();
+ ray.setFromCamera({x:2*(e.clientX-rect.left)/rect.width-1,y:1-2*(e.clientY-rect.top)/rect.height},camera);
+ const hit=ray.intersectObjects(scene.children.filter(m=>m.isMesh&&m.visible),false)[0];
+ if(!hit)return;
+ selected=hit.object.userData.item;
+ selected.hit=hit.object.name;
+ refresh();
+};
+function search(){
+ const term=ui('search').value.trim().toLowerCase();
+ const hits=ui('hits');
+ hits.replaceChildren();
+ if(!term)return;
+ for(const item of items){
+  if(!item.key.includes(term))continue;
+  const button=document.createElement('button');
+  button.textContent=item.label;
+  button.onclick=()=>{
+   remember();
+   selected=item;
+   item.hit='';
+   hidden.delete(item);
+   if(isolated)isolated=item;
+   for(const mesh of item.meshes)layers.add(mesh.name);
+   const bounds=new THREE.Box3();
+   for(const mesh of item.meshes)bounds.expandByObject(mesh);
+   const sphere=bounds.getBoundingSphere(new THREE.Sphere());
+   aim(sphere.center,Math.max(.09,sphere.radius*2.7/Math.min(1,camera.aspect)),sphere.center.z<-.04?Math.PI:0);
+   hits.replaceChildren();
+   ui('search').value='';
+   refresh();
+  };
+  hits.append(button);
+ }
+ if(!hits.childElementCount)hits.textContent='Keine Treffer';
+}
+ui('search').oninput=search;
+async function fetchFile(path){
+ const response=await fetch(path);
+ if(!response.ok)throw Error(path+' · '+response.status);
+ return response;
+}
+async function load(){
+ const meta=await (await fetchFile('meta.json')).json();
+ let count=0;
+ const parts=await Promise.all(Array.from({length:11},async(_,i)=>{
+  const data=await (await fetchFile('data'+i+'.bin')).arrayBuffer();
+  ui('status').textContent='Modell laden · '+Math.round(++count/11*100)+' %';
+  return data;
+ }));
+ const stream=new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'));
+ const data=new Uint16Array(await new Response(stream).arrayBuffer());
+ let cursor=0;
+ for(const [name,latin,n,groups] of meta){
+  const base=name.replace(/\.[lr]$/,'').replace(/[()]/g,'').replace(/ muscle$/,'');
+  const side=name.endsWith('.l')?' · links':name.endsWith('.r')?' · rechts':'';
+  const label=(german[base]||latin||base)+side;
+  const item={label,latin:label.startsWith(latin)?'':latin,key:[label,name,latin].join(' ').toLowerCase(),meshes:[]};
+  const xyz=new Float32Array(n*3);
+  const position=new Int16Array(3);
+  for(let i=0;i<xyz.length;i++){
+   position[i%3]+=data[cursor++];
+   xyz[i]=position[i%3]/10000;
+  }
+  const vertices=new THREE.BufferAttribute(xyz,3);
+  for(const [layer,length] of Object.entries(groups)){
+   const indices=new Uint16Array(length);
+   let index=0;
+   for(let i=0;i<length;i++){
+    index=(index+data[cursor++])&65535;
+    if(index>=n)throw Error(name);
+    indices[i]=index;
+   }
+   const geometry=new THREE.BufferGeometry();
+   geometry.setAttribute('position',vertices);
+   geometry.setIndex(new THREE.BufferAttribute(indices,1));
+   geometry.computeVertexNormals();
+   const material=new THREE.MeshPhongMaterial({color:new THREE.Color(colors[layer]).convertSRGBToLinear(),side:THREE.DoubleSide,shininess:22,specular:0x202020});
+   const mesh=new THREE.Mesh(geometry,material);
+   mesh.name=layer;
+   mesh.userData.item=item;
+   scene.add(mesh);
+   item.meshes.push(mesh);
+  }
+  items.push(item);
+ }
+ if(cursor!==data.length)throw Error('Unvollständige Geometrie');
+ refresh();
+ search();
+ ui('status').hidden=true;
+}
+load().catch(error=>ui('status').textContent='Ladefehler · '+error.message);

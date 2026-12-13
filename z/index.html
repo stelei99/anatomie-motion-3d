@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anatomie Motion 3D · Z</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1320px;padding:12px;background:#061d30;color:#eaf7fd;font:16px/1.4 system-ui}
+header,nav,.actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:12px}
+h1{font-size:clamp(18px,3vw,24px);margin:0}b{color:#ffcb05}
+a{color:#a2e3ff}header a{font-size:14px}
+main{display:grid;grid-template-columns:1fr 320px;gap:14px}
+section,aside{border:1px solid #335368;border-radius:16px;overflow:hidden}
+section{position:relative;background:radial-gradient(ellipse,#315268,#0b263a)}
+nav{padding:9px 9px 0}
+button,input,select{background:#0b3554;border:1px solid #47728d;color:inherit;font:inherit;border-radius:9px;padding:9px;min-width:0}
+button,select,label{cursor:pointer}
+button:hover,button:focus-visible,select:focus{border-color:#ffcb05}
+button:disabled{opacity:.48;cursor:default}
+button[aria-pressed=true]{color:#052640;background:#ffcb05}
+canvas{display:block;width:100%;height:83vh;height:78svh;touch-action:none}
+aside{padding:14px;background:#0c2b40}
+#status{position:absolute;inset:47% 5% auto;text-align:center;background:#052640;padding:12px;border-radius:12px}
+#selection{margin:0 0 12px;overflow-wrap:anywhere}
+small,footer{font-size:13px;color:#afd1e3;display:block}
+footer{margin:14px 0}
+fieldset{border:0;border-top:1px solid #335368;padding:12px 0;margin:16px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+legend{font-weight:bold;padding-right:9px}
+label{background:#153a51;padding:6px;border-radius:7px}
+input[type=checkbox]{accent-color:#08a9ef;width:16px;height:16px;vertical-align:middle}
+#search,#hits{width:100%}
+#hits{max-height:28vh;overflow:auto}
+#hits button{text-align:left;width:100%;margin-top:5px}
+@media(max-width:800px){main{grid-template-columns:100%;gap:8px}body{padding:8px;font-size:14px}canvas{height:56svh;min-height:360px}aside{padding:10px}nav{gap:4px}nav>*{padding:7px}nav select{flex:1}header{margin-bottom:8px}}
+</style>
+<header><h1>Anatomie Motion 3D <b>· Z</b></h1><a href="../bewegungsanatomie.html">Übungen</a></header>
+<main>
+<section>
+<nav><select id="focus" aria-label="Körperregion"></select><button id="front">Vorne</button><button id="side">Seite</button><button id="back">Hinten</button></nav>
+<canvas id="view" aria-label="Anatomiemodell zum Drehen, Zoomen und Auswählen"></canvas>
+
+<div id="status">3D-Modell wird geladen …</div>
+</section>
+<aside>
+<div id="selection" aria-live="polite">Struktur antippen oder suchen<small>Ziehen zum Drehen · Zwei Finger zum Zoomen und Verschieben</small></div>
+<div class="actions"><button id="solo" disabled>Isolieren</button><button id="hide" disabled>Ausblenden</button><button id="undo" disabled>Zurück</button><button id="reset">Alles zurücksetzen</button></div>
+<fieldset id="layers"><legend>Anatomische Ebenen</legend></fieldset>
+<input type="search" id="search" placeholder="Muskel oder Knochen suchen" aria-label="Struktur suchen">
+<div id="hits"></div>
+</aside>
+</main>
+<footer>Modell für die Webansicht aufbereitet und eingefärbt · <a href="https://github.com/Z-Anatomy/Unity-app_Z-Anatomy/tree/PC-Version/Resources/Models">Z-Anatomy – The open source atlas of anatomy</a> · Bearbeitung unter <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a><br>BodyParts3D – The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a></footer>
+<script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
+<script src="atlas.js"></script>
+</html>
