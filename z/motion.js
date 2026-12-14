@@ -464,9 +464,10 @@ function transform(bind,pose,previous,motion,mode,phase){
   deformPressDeltoid(bind,pose,out);
  }else{
   // During overhead rotation the distal fibres turn later around the deltoid.
-  const sternal=item.name.startsWith('Sternocostal head of pectoralis major');
-  const overheadChest=sternal&&mode==='press';
-  const forwardLift=sternal&&(mode==='front'||mode==='squat') ? .020*smooth(motion.reach,0,.9) : 0;
+  // The abdominal and sternocostal fibres share the same path to the arm.
+  const lowerChest=chest&&!item.name.startsWith('Clavicular');
+  const overheadChest=lowerChest&&mode==='press';
+  const forwardLift=lowerChest&&(mode==='front'||mode==='squat') ? .020*smooth(motion.reach,0,.9) : 0;
   // Taper the anterior offset towards sternum and humeral insertion.
   const chestWrap=item.name.startsWith('Clavicular') ? .029+.013*smooth(motion.raise,1.2,2.7) : .024;
   for(const {from,to,indices,factors} of groups){
