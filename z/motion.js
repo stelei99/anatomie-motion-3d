@@ -239,7 +239,8 @@ const profiles=[
  [/^(Soleus muscle|.*head of gastrocnemius)/i,'calf',.17,.405,.085,.025,-.048],
  [/^(Rectus femoris|Vastus)/i,'quad',.49,.81],
  [/^Gluteus maximus/i,'glute',.76,.96],
- [/^(Semitendinosus|Semimembranosus|.*head of biceps femoris)/i,'hamstring',.45,.79],
+ [/pectoralis major muscle/i,'chest',.022,.154],
+ [/^(Semitendinosus muscle|Semimembranosus muscle|(?:Long|Short) head of biceps femoris)/i,'hamstring',.45,.79],
  [/part of deltoid muscle/i,'deltoid',1.27,1.407],
  [/^Latissimus dorsi muscle\.[lr]$/i,'lat',1.02,1.31]
 ];
@@ -250,8 +251,8 @@ function profileFor(item,position){
  const [,type,low,high,centerX,slope,centerZ]=profile;
  const envelope=new Float32Array(position.count);
  for(let i=0;i<position.count;i++){
-  const y=position.getY(i);
-  if(y>low&&y<high)envelope[i]=Math.sin(Math.PI*(y-low)/(high-low))**2;
+  const along=type==='chest' ? Math.abs(position.getX(i)) : position.getY(i);
+  if(along>low&&along<high)envelope[i]=Math.sin(Math.PI*(along-low)/(high-low))**2;
  }
  return {type,envelope,centerX,slope,centerZ};
 }
@@ -284,9 +285,40 @@ function radialGain(t,travel,span){
  const strain=6*fraction*(1-fraction)*travel/span;
  return 1/Math.sqrt(1-THREE.MathUtils.clamp(strain,0,.4))-1;
 }
+// Approximate fibre excursion from joint angles or moving attachment points.
+// Positive strain means shortening. Limits keep broad, curved muscles stable.
+function fibreStrain(bind,pose,motion,sign){
+ const {type}=bind.profile;
+ const {knee,hip}=motion;
+ const name=bind.item.name;
+ switch(type){
+  case 'quad':return -.105*knee+(name.startsWith('Rectus') ? .045*hip : 0);
+  case 'hamstring':return .085*knee-(name.startsWith('Short') ? 0 : .095*hip);
+  case 'glute':return -.12*hip;
+  case 'chest':
+  case 'lat':
+  case 'deltoid':{
+   const origin=new THREE.Vector3();
+   const insertion=new THREE.Vector3(sign*.184,1.321,-.012);
+   if(type==='lat'){
+    origin.set(sign*.046,1.025,-.087);
+   }else if(type==='chest'){
+    origin.set(sign*.025,1.310,.079);
+   }else{
+    origin.copy(deltoidOrigin(name,sign));
+    insertion.set(sign*.212,1.268,-.029);
+   }
+   const length=origin.distanceTo(insertion);
+   origin.applyMatrix4(pose[bind.groups[0].from]);
+   insertion.applyMatrix4(pose.arm);
+   return .55*(1-origin.distanceTo(insertion)/length);
+  }
+  default:return 0;
+ }
+}
 function deform(bind,pose,motion,out){
  const {rest,profile:{type,envelope,centerX,slope,centerZ}}=bind;
- const {elbow,knee,hip,ankle,raise,reach}=motion;
+ const {elbow,knee,hip,ankle,raise}=motion;
  const [elbowY,elbowZ]=elbowAxis;
  const [kneeY,kneeZ]=kneeAxis(knee);
  const [ankleY,ankleZ]=ankleAxis(ankle);
@@ -301,6 +333,8 @@ function deform(bind,pose,motion,out){
  const legFlex=smooth(knee,0,1.95);
  const calfLift=smooth(ankle,0,.42);
  const sign=bind.side==='l'?1:-1;
+ const strain=THREE.MathUtils.clamp(fibreStrain(bind,pose,motion,sign),-.22,.24);
+ const transverseGain=1/Math.sqrt(1-strain)-1;
  for(let i=0;i<rest.length;i+=3){
   const x=rest[i],y=rest[i+1],z=rest[i+2];
   const belly=envelope[i/3];
@@ -353,30 +387,43 @@ function deform(bind,pose,motion,out){
    for(let j=0;j<3;j++)out[i+j]+=axes[j+8]*lift;
   }
   if(!belly)continue;
+  // Blend longitudinal shortening and transverse expansion into the belly.
+  const expansion=belly*transverseGain;
+  const shortening=belly*strain;
   switch(type){
+   case 'chest':
+    dx=-sign*(Math.abs(x)-.09)*shortening*.35;
+    dz=Math.max(0,z-.045)*expansion;
+    break;
    case 'triceps':
     frame=pose.arm;
     dz=.004*armFlex*belly;
     break;
    case 'quad':
     frame=pose.thigh;
-    dy=-.012*legFlex*belly;
-    dz=-.004*legFlex*belly;
+    dx=(x-sign*.097)*expansion;
+    dy=-.012*legFlex*belly-(y-.65)*shortening;
+    dz=Math.max(0,z-.005)*expansion;
     break;
    case 'hamstring':
     frame=pose.thigh;
-    dz=.006*belly*Math.sin(hip-knee);
+    dx=(x-sign*.094)*expansion;
+    dy=-(y-.62)*shortening;
+    dz=Math.min(0,z+.045)*expansion;
     break;
    case 'glute':
-    dz=-.024*belly*(1-Math.cos(hip*.65));
-    dy=-.008*belly*Math.sin(hip);
+    dx=(x-sign*.085)*expansion;
+    dz=-.024*belly*(1-Math.cos(hip*.65))+Math.min(0,z+.066)*expansion;
+    dy=-.008*belly*Math.sin(hip)-(y-.86)*shortening;
     break;
    case 'deltoid':
-    dx=sign*.012*belly*smooth(raise,0,1.5);
-    dy=.007*belly*smooth(raise,0,1.5);
+    dx=sign*(.012*belly*smooth(raise,0,1.5)+.032*expansion);
+    dy=.007*belly*smooth(raise,0,1.5)-(y-1.34)*shortening*.4;
     break;
    case 'lat':
-    dz=-.009*belly*smooth(-reach,0,.4);
+    dx=sign*.035*expansion;
+    dy=-(y-1.165)*shortening;
+    dz=-.055*expansion;
     break;
   }
   const axes=frame.elements;
@@ -427,12 +474,14 @@ function updateNormals(geometry){
 }
 // Preserve each deltoid head's cross-section as its two attachments approach.
 // The reference points are centres of the attachment regions in the Z mesh.
-function deformPressDeltoid(bind,pose,out){
- const sign=bind.side==='l'?1:-1;
- const name=bind.item.name;
- const origin=name.startsWith('Clavicular')?new THREE.Vector3(sign*.124,1.413,-.014):
+function deltoidOrigin(name,sign){
+ return name.startsWith('Clavicular')?new THREE.Vector3(sign*.124,1.413,-.014):
   name.startsWith('Acromial')?new THREE.Vector3(sign*.175,1.41,-.04):
   new THREE.Vector3(sign*.133,1.383,-.088);
+}
+function deformPressDeltoid(bind,pose,out){
+ const sign=bind.side==='l'?1:-1;
+ const origin=deltoidOrigin(bind.item.name,sign);
  const insertion=new THREE.Vector3(sign*.212,1.268,-.029);
  const base=pose[bind.groups[0].from];
  const start=origin.clone().applyMatrix4(base);
@@ -444,13 +493,14 @@ function deformPressDeltoid(bind,pose,out){
  const swing=new THREE.Quaternion().setFromUnitVectors(axis.clone().applyQuaternion(rotation),span.clone().normalize());
  rotation.premultiply(swing);
  const offset=new THREE.Vector3();
- const shortening=Math.max(0,1-span.length()/length);
+ const shortening=THREE.MathUtils.clamp(1-span.length()/length,0,.42);
+ const gain=1/Math.sqrt(1-shortening)-1;
  for(let i=0;i<bind.rest.length;i+=3){
   offset.fromArray(bind.rest,i).sub(origin);
   const distance=offset.dot(axis);
   const t=distance/length;
   offset.addScaledVector(axis,-distance).applyQuaternion(rotation);
-  offset.multiplyScalar(1+.25*shortening).add(start).addScaledVector(span,t).toArray(out,i);
+  offset.multiplyScalar(1+gain*bind.profile.envelope[i/3]).add(start).addScaledVector(span,t).toArray(out,i);
  }
 }
 function transform(bind,pose,previous,motion,mode,phase){
