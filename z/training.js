@@ -67,7 +67,22 @@ const roles={
  front:[/^Clavicular part/,/^Clavicular head|^Serratus|^Ascending part|^Descending part/,/^Infraspinatus|^Rectus abdominis/],
  calf:[/gastrocnemius|^Soleus/,/^Fibularis longus/,/^Tibialis posterior/]
 };
+roles.incline=roles.decline=roles.chest;
+roles.butterfly=roles.highlow=roles.lowhigh=roles.fly;
+// Qualitative emphasis, ordered by upper, middle and lower chest fibres.
+const chestFocus={
+ chest:[1,2,1],incline:[2,1,0],decline:[0,1,2],
+ butterfly:[1,2,1],fly:[1,2,1],highlow:[0,1,2],lowhigh:[2,1,0]
+};
+const chestReds=[0xffa19b,0xf24448,0xa00623];
+const focusLabels=['gering','mittel','stark'];
 function initTraining(){
+ focusLabels.forEach((label,index)=>{
+  const swatch=document.createElement('span');
+  swatch.style.setProperty('--red','#'+chestReds[index].toString(16));
+  swatch.textContent=label;
+  ui('chestLegend').append(' ',swatch);
+ });
  for(const item of items){
   item.base=item.name.replace(/\.[lr]$/,'');
   item.info=anatomy.get(item.base);
@@ -92,12 +107,16 @@ function selectMuscle(base){
 }
 function renderRoles(mode){
  const rules=roles[mode];
+ const focus=chestFocus[mode];
+ ui('chestLegend').hidden=!focus;
  ui('training').hidden=!rules;
  const buttons=ui('roleList');
  buttons.replaceChildren();
  for(const item of items){
   item.role=rules&&item.info?rules.findIndex(pattern=>pattern.test(item.base)):-1;
-  const color=rules?(roleColors[item.role]??0xb89c99):colors.Muskeln;
+  const part=item.base.startsWith('Clavicular')?0:item.base.startsWith('Sternocostal')?1:2;
+  item.emphasis=focus&&item.role===0?focus[part]:undefined;
+  const color=chestReds[item.emphasis]??(rules?(roleColors[item.role]??0xb89c99):colors.Muskeln);
   for(const mesh of item.meshes){
    if(mesh.name==='Muskeln')mesh.material.color.setHex(color).convertSRGBToLinear();
   }
@@ -113,6 +132,10 @@ function renderRoles(mode){
    if(item.role!==index||!item.name.endsWith('.l'))continue;
    const button=document.createElement('button');
    button.textContent=item.info.title;
+   if(item.emphasis!==undefined){
+    button.style.setProperty('--role','#'+chestReds[item.emphasis].toString(16));
+    button.textContent+=' · '+focusLabels[item.emphasis];
+   }
    button.dataset.base=item.base;
    button.onclick=()=>selectMuscle(item.base);
    group.append(button);

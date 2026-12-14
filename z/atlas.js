@@ -68,7 +68,7 @@ function frame(angle){
   aim(new THREE.Vector3(0,1.05,0),Math.max(2.36,1.25/camera.aspect),angle??.3);
   return;
  }
- if(key==='Ganzkörper' && (mode==='lateral'||mode==='reverse')){
+ if(key==='Ganzkörper' && (['lateral','reverse','butterfly','highlow','lowhigh'].includes(mode))){
   aim(new THREE.Vector3(0,.86,0),Math.max(h,2/camera.aspect),angle??0);
   return;
  }

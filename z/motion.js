@@ -10,6 +10,11 @@ const routines = {
  press:['Schulterdrücken','Von hinten sichtbar: Die unteren Schulterblattwinkel drehen beim Hochdrücken nach außen.'],
  reverse:['Reverse Fly','In der Vorneigung öffnen sich die Arme seitlich. Die Ellenbogen bleiben leicht gebeugt.'],
  chest:['Bankdrücken in Rückenlage','Die Hände starten auf Brustwarzenhöhe und bewegen sich beim Drücken leicht kopfwärts bis über die Augen.'],
+ incline:['Schrägbankdrücken','30° Neigung · Die Hände starten über der oberen Brust und drücken nach oben.'],
+ decline:['Negativbankdrücken','15° Gefälle · Die Hände starten über der unteren Brust und drücken nach oben.'],
+ butterfly:['Butterfly','Führe die Arme auf Brusthöhe zusammen. Die Ellenbogen bleiben leicht gebeugt.'],
+ highlow:['Kabelzug von oben nach unten','Führe die Hände von außen nach unten vor den Oberbauch.'],
+ lowhigh:['Kabelzug von unten nach oben','Führe die Hände von unten im Bogen vor die obere Brust.'],
  fly:['Fliegende in Rückenlage','Die Arme schließen sich im Bogen über der Brust. Der Ellenbogenwinkel bleibt nahezu gleich.'],
  calf:['Wadenheben','Die Fersen heben sich, der Vorfuß bleibt am Boden.'],
  manual:['Gelenke frei bewegen','Winkel lassen sich kombinieren. Die Füße können sich frei bewegen.']
@@ -41,14 +46,24 @@ function exercisePose(mode,t){
   case 'front':return {reach:85*t};
   case 'press':return {overhead:72+85*t,curl:100-94*t};
   case 'reverse':return {shin:6,thigh:-20,lean:62,spread:72,sweep:60-57*t,curl:8};
+  case 'butterfly':return {spread:90,sweep:5+79*t,curl:30};
+  case 'highlow':return {spread:105,sweep:6+84*t,curl:15};
+  case 'lowhigh':return {spread:48,sweep:12+80*t,curl:15};
+  case 'incline':
+  case 'decline':
   case 'chest':return {spread:64,sweep:-12+90*t,curl:104*(1-t)};
   case 'fly':return {spread:82,sweep:4+83*t,curl:9};
   case 'calf':return {heel:21*t};
   default:return {};
  }
 }
+const benchPaths={
+ chest:{tilt:0,start:1.27,end:1.594},
+ incline:{tilt:30,start:1.335,end:1.655},
+ decline:{tilt:-15,start:1.235,end:1.245}
+};
 function lyingDown(mode){
- return mode==='chest'||mode==='fly';
+ return Object.hasOwn(benchPaths,mode)||mode==='fly';
 }
 // Joint centres fitted to the Z bone surfaces, in metres.
 const elbowAxis=[1.100,-.030];
@@ -111,13 +126,13 @@ function shoulderGirdle(torso,arm,sign,a){
 }
 // Match the centre of the third metacarpal to the chest and eye landmarks
 // before rotating into the supine view. Rotate the whole chain at the shoulder.
-function guideBenchPress(sign,t,arm,forearm,hand){
+function guideBenchPress(sign,t,arm,forearm,hand,path){
  const shoulder=shoulderCenter(sign);
  const palm=new THREE.Vector3(sign*.270,.806,.025).applyMatrix4(hand);
  const reach=palm.sub(shoulder);
  const progress=1-(1-t)**2;
  const lateral=sign*.33-shoulder.x;
- const longitudinal=THREE.MathUtils.lerp(1.27,1.594,progress)-shoulder.y;
+ const longitudinal=THREE.MathUtils.lerp(path.start,path.end,progress)-shoulder.y;
  const height=Math.sqrt(Math.max(0,reach.lengthSq()-lateral**2-longitudinal**2));
  const target=new THREE.Vector3(lateral,longitudinal,height);
  const rotation=new THREE.Quaternion().setFromUnitVectors(reach.normalize(),target.normalize());
@@ -162,10 +177,16 @@ function matrices(side,mode,t){
   hand.multiply(turn);
  }
  hand.multiply(pivot('Z',sign*(a.wrist||0),sign*.26,.856,-.006));
- if(mode==='chest')guideBenchPress(sign,t,arm,forearm,hand);
+ const bench=benchPaths[mode];
+ if(bench)guideBenchPress(sign,t,arm,forearm,hand,bench);
+ if(mode==='highlow'){
+  const center=shoulderCenter(sign);
+  const downward=bend(18,center.y,center.z);
+  for(const segment of [arm,forearm,hand])segment.premultiply(downward);
+ }
  const segments={torso,head,clavicle,scapula,arm,forearm,hand,thigh,shin,kneecap,foot};
  if(lyingDown(mode)){
-  const supine=bend(-90,.86,0);
+  const supine=bend(-90+(bench?.tilt??0),.86,0);
   for(const segment of Object.values(segments))segment.premultiply(supine);
  }
  return segments;
