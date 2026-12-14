@@ -9,7 +9,7 @@ const routines = {
  front:['Frontheben','Die Arme heben sich nach vorne.'],
  press:['Schulterdrücken','Von hinten sichtbar: Die unteren Schulterblattwinkel drehen beim Hochdrücken nach außen.'],
  reverse:['Reverse Fly','In der Vorneigung öffnen sich die Arme seitlich. Die Ellenbogen bleiben leicht gebeugt.'],
- chest:['Brustdrücken in Rückenlage','Die Hände bewegen sich über die Brust. Die Ellenbogen strecken sich.'],
+ chest:['Bankdrücken in Rückenlage','Die Hände starten auf Brustwarzenhöhe und bewegen sich beim Drücken leicht kopfwärts bis über die Augen.'],
  fly:['Fliegende in Rückenlage','Die Arme schließen sich im Bogen über der Brust. Der Ellenbogenwinkel bleibt nahezu gleich.'],
  calf:['Wadenheben','Die Fersen heben sich, der Vorfuß bleibt am Boden.'],
  manual:['Gelenke frei bewegen','Winkel lassen sich kombinieren. Die Füße können sich frei bewegen.']
@@ -41,7 +41,7 @@ function exercisePose(mode,t){
   case 'front':return {reach:85*t};
   case 'press':return {overhead:72+85*t,curl:100-94*t};
   case 'reverse':return {shin:6,thigh:-20,lean:62,spread:72,sweep:60-57*t,curl:8};
-  case 'chest':return {spread:58,sweep:4+88*t,curl:83*(1-t)};
+  case 'chest':return {spread:64,sweep:-12+90*t,curl:104*(1-t)};
   case 'fly':return {spread:82,sweep:4+83*t,curl:9};
   case 'calf':return {heel:21*t};
   default:return {};
@@ -109,6 +109,22 @@ function shoulderGirdle(torso,arm,sign,a){
  arm.setPosition(new THREE.Vector3().setFromMatrixPosition(arm).add(displacement));
  return {clavicle,scapula};
 }
+// Match the centre of the third metacarpal to the chest and eye landmarks
+// before rotating into the supine view. Rotate the whole chain at the shoulder.
+function guideBenchPress(sign,t,arm,forearm,hand){
+ const shoulder=shoulderCenter(sign);
+ const palm=new THREE.Vector3(sign*.270,.806,.025).applyMatrix4(hand);
+ const reach=palm.sub(shoulder);
+ const progress=1-(1-t)**2;
+ const lateral=sign*.33-shoulder.x;
+ const longitudinal=THREE.MathUtils.lerp(1.27,1.594,progress)-shoulder.y;
+ const height=Math.sqrt(Math.max(0,reach.lengthSq()-lateral**2-longitudinal**2));
+ const target=new THREE.Vector3(lateral,longitudinal,height);
+ const rotation=new THREE.Quaternion().setFromUnitVectors(reach.normalize(),target.normalize());
+ const correction=new THREE.Matrix4().makeRotationFromQuaternion(rotation);
+ correction.setPosition(shoulder.clone().sub(shoulder.applyMatrix4(correction)));
+ for(const segment of [arm,forearm,hand])segment.premultiply(correction);
+}
 function matrices(side,mode,t){
  const sign=side==='l'?1:-1;
  const free=mode==='manual';
@@ -146,6 +162,7 @@ function matrices(side,mode,t){
   hand.multiply(turn);
  }
  hand.multiply(pivot('Z',sign*(a.wrist||0),sign*.26,.856,-.006));
+ if(mode==='chest')guideBenchPress(sign,t,arm,forearm,hand);
  const segments={torso,head,clavicle,scapula,arm,forearm,hand,thigh,shin,kneecap,foot};
  if(lyingDown(mode)){
   const supine=bend(-90,.86,0);
