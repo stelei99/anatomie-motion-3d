@@ -232,11 +232,11 @@ function weights(kind,x,y,z,name){
 // Profiles are in model metres. The envelope fades before each attachment.
 // Vertices shared by tendon and muscle are displaced only once.
 const profiles=[
- [/head of biceps brachii/i,'biceps',1.125,1.34],
- [/^Brachialis muscle/i,'brachialis',1.105,1.275],
+ [/head of biceps brachii/i,'biceps',1.10,1.32,.200,-.18,-.026],
+ [/^Brachialis muscle/i,'brachialis',1.09,1.28,.210,-.06,-.029],
  [/head of triceps brachii/i,'triceps',1.15,1.32],
  [/^Calcaneal tendon/i,'achilles',0,0],
- [/^(Soleus muscle|.*head of gastrocnemius)/i,'calf',.17,.41],
+ [/^(Soleus muscle|.*head of gastrocnemius)/i,'calf',.17,.405,.085,.025,-.048],
  [/^(Rectus femoris|Vastus)/i,'quad',.49,.81],
  [/^Gluteus maximus/i,'glute',.76,.96],
  [/^(Semitendinosus|Semimembranosus|.*head of biceps femoris)/i,'hamstring',.45,.79],
@@ -246,13 +246,14 @@ const profiles=[
 function profileFor(item,position){
  const profile=profiles.find(([pattern])=>pattern.test(item.name));
  if(!profile)return null;
- const [,type,low,high]=profile;
+ // Shared centres for adjacent heads in the rest mesh, mirrored for the right side.
+ const [,type,low,high,centerX,slope,centerZ]=profile;
  const envelope=new Float32Array(position.count);
  for(let i=0;i<position.count;i++){
   const y=position.getY(i);
   if(y>low&&y<high)envelope[i]=Math.sin(Math.PI*(y-low)/(high-low))**2;
  }
- return {type,envelope};
+ return {type,envelope,centerX,slope,centerZ};
 }
 function relativeX(parent,child){
  const rotation=parent.clone().invert().multiply(child).elements;
@@ -276,8 +277,15 @@ function slide(y,z,anchorY,anchorZ,angle,fadeEnd){
  const c=Math.cos(angle)-1,s=Math.sin(angle);
  return [y+weight*(height*c-depth*s),z+weight*(height*s+depth*c)];
 }
+// slide() shortens the muscle along its axis. Scale both transverse axes
+// by the inverse square root of the local stretch, fading near the tendons.
+function radialGain(t,travel,span){
+ const fraction=THREE.MathUtils.clamp(t/span,0,1);
+ const strain=6*fraction*(1-fraction)*travel/span;
+ return 1/Math.sqrt(1-THREE.MathUtils.clamp(strain,0,.4))-1;
+}
 function deform(bind,pose,motion,out){
- const {rest,profile:{type,envelope}}=bind;
+ const {rest,profile:{type,envelope,centerX,slope,centerZ}}=bind;
  const {elbow,knee,hip,ankle,raise,reach}=motion;
  const [elbowY,elbowZ]=elbowAxis;
  const [kneeY,kneeZ]=kneeAxis(knee);
@@ -285,6 +293,10 @@ function deform(bind,pose,motion,out){
  // Route the proximal rectus over the femur as the hip flexes.
  const rectusLift=bind.item.name.startsWith('Rectus femoris')
   ? .032*Math.sin(Math.max(0,hip)*.75) : 0;
+ const armBelly=type==='biceps'||type==='brachialis';
+ const armAnchor=(type==='biceps'?-.018:-.026)-elbowZ;
+ const armTravel=(1.054-elbowY)*(Math.cos(elbow)-1)+armAnchor*Math.sin(elbow);
+ const calfTravel=(.048-ankleY)*(Math.cos(ankle)-1)+(.084+ankleZ)*Math.sin(ankle);
  const armFlex=smooth(elbow,0,1.95);
  const legFlex=smooth(knee,0,1.95);
  const calfLift=smooth(ankle,0,.42);
@@ -294,16 +306,17 @@ function deform(bind,pose,motion,out){
   const belly=envelope[i/3];
   let dx=0,dy=0,dz=0;
   let frame=pose.torso;
-  if(type==='biceps'||type==='brachialis'){
+  if(armBelly){
    if(y>1.32)continue;
    const biceps=type==='biceps';
-   const [height,depth]=slide(y-elbowY,z-elbowZ,1.054-elbowY,(biceps ? -.018 : -.026)-elbowZ,-elbow,.218);
+   const [height,depth]=slide(y-elbowY,z-elbowZ,1.054-elbowY,armAnchor,-elbow,.218);
    const swelling=belly*armFlex;
    // Ease the change in fibre direction just above the radial attachment.
    const curve=biceps ? .003*armFlex*smooth(y,1.055,1.072)*(1-smooth(y,1.072,1.12)) : 0;
-   dx=(x-sign*(.215-.2*(y-1.1)))*.12*swelling;
+   const gain=belly*radialGain(y-1.054,armTravel,.218+elbowY-1.054);
+   dx=(x-sign*(centerX+slope*(y-1.22)))*gain;
    dy=height+elbowY-y;
-   dz=depth+elbowZ-z+curve+swelling*(biceps ? .013 : .005);
+   dz=depth+elbowZ-z+curve+(z-centerZ)*gain+swelling*(biceps ? .010 : .004);
    // Both heads follow the same distal path. The proximal fibres stay on the shoulder.
    const m=pose.arm.elements;
    for(let j=0;j<3;j++)out[i+j]=m[j]*(x+dx)+m[j+4]*(y+dy)+m[j+8]*(z+dz)+m[j+12];
@@ -314,9 +327,13 @@ function deform(bind,pose,motion,out){
    const [height,depth]=slide(y-ankleY,z-ankleZ,.048-ankleY,-.084-ankleZ,ankle,.32);
    const m=pose.shin.elements;
    const bulge=type==='calf'?belly*calfLift:0;
-   dx=(x-sign*.085)*.08*bulge;
+   if(type==='calf'){
+    const gain=belly*radialGain(y-.048,calfTravel,.32+ankleY-.048);
+    dx=(x-sign*(centerX+slope*(y-.28)))*gain;
+    dz=(z-centerZ)*gain-.005*bulge;
+   }
    for(let j=0;j<3;j++){
-    out[i+j]=m[j]*(x+dx)+m[j+4]*(height+ankleY)+m[j+8]*(depth+ankleZ-.007*bulge)+m[j+12];
+    out[i+j]=m[j]*(x+dx)+m[j+4]*(height+ankleY)+m[j+8]*(depth+ankleZ+dz)+m[j+12];
    }
    continue;
   }
