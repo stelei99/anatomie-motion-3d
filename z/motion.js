@@ -200,9 +200,9 @@ function weights(kind,x,y,z,name){
   return ['torso','scapula',smooth(lateral,.012,name.startsWith('Rhomboid')?.062:.092)];
  }
  if(kind==='shoulder'){
-  if(/deltoid muscle/.test(name))return [name.startsWith('Clavicular')?'clavicle':'scapula','arm',1-smooth(y,1.29,1.392)];
+  if(name.includes('pectoralis major'))return [name.startsWith('Clavicular')?'clavicle':'torso','arm',smooth(Math.abs(x),.115,.175)];
+  if(/deltoid muscle/.test(name))return [name.startsWith('Clavicular')?'clavicle':'scapula','arm',1-smooth(y,1.34,1.41)];
   if(/spinatus|subscapularis|teres (major|minor)/i.test(name))return ['scapula','arm',smooth(Math.abs(x),.137,.18)];
-  if(name.startsWith('Clavicular head'))return ['clavicle','arm',smooth(Math.abs(x),.115,.185)];
  }
  if(kind==='limb'&&y>1.31&&/biceps brachii|Long head of triceps|Coracobrachialis/.test(name)){
   return ['arm','scapula',smooth(y,1.32,1.385)];
@@ -211,6 +211,8 @@ function weights(kind,x,y,z,name){
   case 'neck':return ['torso','head',smooth(y,1.435,1.52)];
   case 'shoulder':return ['torso','arm',smooth(Math.abs(x),.135,.19)*(1-smooth(y,1.35,1.42))];
   case 'limb':
+   if(name.startsWith('Coracobrachialis'))return ['arm','scapula',smooth(y,1.30,1.37)];
+   if(y>1.2&&name.startsWith('Lateral head of triceps'))return ['arm','scapula',smooth(y,1.34,1.41)];
    if(y<1.035)return ['hand','forearm',smooth(y,.835,1.035)];
    if(y>1.31)return ['arm','torso',smooth(y,1.32,1.405)];
    return ['forearm','arm',smooth(y,1.055,1.165)];
@@ -222,6 +224,7 @@ function weights(kind,x,y,z,name){
    if(y<.65)return ['kneecap','thigh',smooth(y,.45,.6)];
    return ['thigh','torso',smooth(y,.78,.9)];
   case 'leg':
+   if(y>.65&&/^(Adductor longus|Gracilis)/.test(name))return ['thigh','torso',smooth(y,.67,.80)];
    if(y<.65)return ['shin','thigh',smooth(y,.405,.49)];
    return ['thigh','torso',smooth(y,.735,.91)];
  }
@@ -435,10 +438,11 @@ function deformPressDeltoid(bind,pose,out){
 }
 function transform(bind,pose,previous,motion,mode,phase){
  const {item,kind,position,rest,groups}=bind;
+ const chest=item.name.includes('pectoralis major');
  const heelCoupled=bind.profile?.type==='calf';
  if(rest&&previous&&(!heelCoupled||pose.foot.equals(previous.foot))&&groups.every(({from,to})=>pose[from].equals(previous[from])&&pose[to].equals(previous[to])))return;
  const rigid=rest?groups[0].from:kind;
- if(!rest||((!heelCoupled||pose.foot.equals(pose.shin))&&groups.every(({from,to})=>pose[rigid].equals(pose[from])&&pose[from].equals(pose[to])))){
+ if(!rest||(!chest&&(!heelCoupled||pose.foot.equals(pose.shin))&&groups.every(({from,to})=>pose[rigid].equals(pose[from])&&pose[from].equals(pose[to])))){
   if(bind.deformed){
    position.array.set(rest);
    position.needsUpdate=true;
@@ -459,23 +463,33 @@ function transform(bind,pose,previous,motion,mode,phase){
  if(mode==='press'&&bind.profile?.type==='deltoid'){
   deformPressDeltoid(bind,pose,out);
  }else{
-  // Route the superficial fibres over pectoralis minor during the press.
+  // During overhead rotation the distal fibres turn later around the deltoid.
+  const sternal=item.name.startsWith('Sternocostal head of pectoralis major');
+  const overheadChest=sternal&&mode==='press';
+  const forwardLift=sternal&&(mode==='front'||mode==='squat') ? .020*smooth(motion.reach,0,.9) : 0;
   // Taper the anterior offset towards sternum and humeral insertion.
-  const chestWrap=mode==='press'&&item.name.includes('pectoralis major')
-   ? (item.name.startsWith('Clavicular')?.029+.013*phase:.024) : 0;
+  const chestWrap=item.name.startsWith('Clavicular') ? .029+.013*smooth(motion.raise,1.2,2.7) : .024;
   for(const {from,to,indices,factors} of groups){
    const a=pose[from].elements,b=pose[to].elements;
    for(let k=0;k<indices.length;k++){
-    const i=indices[k],w=factors[k];
+    const i=indices[k];
     const x=rest[i],y=rest[i+1],z=rest[i+2];
+    const w=overheadChest?smooth(Math.abs(x),.152,.200):factors[k];
     for(let j=0;j<3;j++){
      const start=a[j]*x+a[j+4]*y+a[j+8]*z+a[j+12];
      const end=b[j]*x+b[j+4]*y+b[j+8]*z+b[j+12];
      out[i+j]=start+w*(end-start);
     }
-    if(chestWrap){
+    if(chest){
      const lateral=Math.abs(x);
-     out[i+2]+=chestWrap*smooth(lateral,.035,.086)*(1-smooth(lateral,.14,.192))*smooth(y,1.19,1.28);
+     const lift=chestWrap*smooth(lateral,.035,.086)*(1-smooth(lateral,.14,.192))*smooth(y,1.19,1.28);
+     if(forwardLift){
+      const frame=pose.torso.elements;
+      const shift=forwardLift*smooth(lateral,.09,.15)*(1-smooth(lateral,.17,.192));
+      for(let j=0;j<3;j++)out[i+j]+=shift*(frame[j+4]-Math.sign(x)*frame[j]);
+     }
+     const turn=mode==='press'?w:0;
+     for(let j=0;j<3;j++)out[i+j]+=(pose.torso.elements[j+8]*(1-turn)+pose.arm.elements[j+8]*turn)*lift;
     }
    }
   }
