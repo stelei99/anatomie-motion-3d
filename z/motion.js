@@ -279,6 +279,9 @@ function deform(bind,pose,motion,out){
  const [elbowY,elbowZ]=elbowAxis;
  const [kneeY,kneeZ]=kneeAxis(knee);
  const [ankleY,ankleZ]=ankleAxis(ankle);
+ // Route the proximal rectus over the femur as the hip flexes.
+ const rectusLift=bind.item.name.startsWith('Rectus femoris')
+  ? .032*Math.sin(Math.max(0,hip)*.75) : 0;
  const armFlex=smooth(elbow,0,1.95);
  const legFlex=smooth(knee,0,1.95);
  const calfLift=smooth(ankle,0,.42);
@@ -323,6 +326,11 @@ function deform(bind,pose,motion,out){
    const depth=kneeZ+s*(y-kneeY)+c*(z-kneeZ);
    const m=pose.thigh.elements;
    for(let j=0;j<3;j++)out[i+j]=m[j]*x+m[j+4]*height+m[j+8]*depth+m[j+12];
+  }
+  if(rectusLift&&y>.71){
+   const lift=rectusLift*smooth(y,.71,.83)*(1-smooth(y,.86,.92));
+   const axes=pose.thigh.elements;
+   for(let j=0;j<3;j++)out[i+j]+=axes[j+8]*lift;
   }
   if(!belly)continue;
   switch(type){
@@ -472,6 +480,16 @@ function transform(bind,pose,previous,motion,mode,phase){
    }
   }
   if(bind.profile)deform(bind,pose,motion,out);
+  if(item.name.startsWith('Rhomboid major')){
+   // Limit forward travel in rib-cage coordinates. Fade at the scapular border.
+   const back=pose.torso.clone().invert();
+   const point=new THREE.Vector3();
+   for(let i=0;i<rest.length;i+=3){
+    point.fromArray(out,i).applyMatrix4(back);
+    point.z-=Math.max(0,point.z-rest[i+2])*(1-smooth(Math.abs(rest[i]),.035,.078));
+    point.applyMatrix4(pose.torso).toArray(out,i);
+   }
+  }
  }
  position.needsUpdate=true;
  for(const mesh of item.meshes){
