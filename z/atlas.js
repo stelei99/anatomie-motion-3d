@@ -112,6 +112,7 @@ function refresh(){
  const detail=document.createElement('small');
  detail.textContent=selected?[selected.latin,selected.hit].filter(Boolean).join(' · '):'Ziehen zum Drehen · Zwei Finger zum Zoomen und Verschieben';
  if(selected?.hipPart)detail.textContent+=' · Hüftbein · Grenzen schematisch';
+ if(selected?.scapulaPart)detail.textContent+=' · Schulterblatt · Grenzen schematisch';
  ui('selection').append(detail);
  muscleDetails();
  ui('hide').disabled=ui('solo').disabled=!selected;
@@ -268,6 +269,64 @@ function splitHip(item,side){
   return region;
  });
 }
+const scapulaParts={
+ body:['Schulterblattkörper','Corpus scapulae'],
+ acromion:['Schulterdach','Acromion'],
+ spine:['Schulterblattgräte','Spina scapulae'],
+ coracoid:['Rabenschnabelfortsatz','Processus coracoideus'],
+ glenoid:['Schultergelenkpfanne','Cavitas glenoidalis']
+};
+// Approximate landmarks on the Z mesh in millimetres, mirrored across
+// the midline. The acromion turns forward above the coracoid.
+function scapulaRegion(x,y,z){
+ if(x>=142 && y>1391 && (z< -51 || y>1401))return 'acromion';
+ if(z<.5*x-132 && y>1368+.22*(x-90))return 'spine';
+ if(y>1383 && (z> -24 || (z> -46 && x<141) || (y>1390 && z> -49)))return 'coracoid';
+ if(x+.40*(z+40)>139 && z> -54 && y>1357)return 'glenoid';
+ return 'body';
+}
+function splitScapula(item,side){
+ const source=item.meshes[0];
+ const {position,normal}=source.geometry.attributes;
+ const indices=source.geometry.index.array;
+ const regions=new Map();
+ const center=new THREE.Vector3();
+ const vertex=new THREE.Vector3();
+ for(let i=0;i<indices.length;i+=3){
+  center.set(0,0,0);
+  for(let j=0;j<3;j++)center.add(vertex.fromBufferAttribute(position,indices[i+j]));
+  center.multiplyScalar(1000/3);
+  const key=scapulaRegion(Math.abs(center.x),center.y,center.z);
+  if(!regions.has(key))regions.set(key,[]);
+  regions.get(key).push(indices[i],indices[i+1],indices[i+2]);
+ }
+ return Array.from(regions,([key,faces])=>{
+  // Keep the original normals at shared edges and use local bounds for zoom.
+  const geometry=new THREE.BufferGeometry();
+  const local=new Map();
+  const points=[],normals=[];
+  geometry.setIndex(faces.map(i=>{
+   if(!local.has(i)){
+    local.set(i,local.size);
+    points.push(position.getX(i),position.getY(i),position.getZ(i));
+    normals.push(normal.getX(i),normal.getY(i),normal.getZ(i));
+   }
+   return local.get(i);
+  }));
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+  geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+  const mesh=new THREE.Mesh(geometry,source.material.clone());
+  mesh.name=source.name;
+  const [title,latin]=scapulaParts[key];
+  const label=title+side;
+  const name='Scapula.'+key+item.name.slice(-2);
+  const aliases=key==='acromion'?'Akromion Acromium':key==='glenoid'?'Glenoid Gelenkpfanne':'';
+  const region={name,label,latin,meshes:[mesh],scapulaPart:key,
+   key:[item.key,label,latin,aliases].join(' ').toLowerCase()};
+  mesh.userData.item=region;
+  return region;
+ });
+}
 async function load(){
  const meta=await (await fetchFile('meta.json')).json();
  let count=0;
@@ -319,7 +378,9 @@ async function load(){
 
    item.meshes.push(mesh);
   }
-  const structures=base==='Hip bone'?splitHip(item,side):[item];
+  let structures=[item];
+  if(base==='Hip bone')structures=splitHip(item,side);
+  if(base==='Scapula')structures=splitScapula(item,side);
   for(const structure of structures){
    if(['Sacrum','Coccyx'].includes(structure.name))structure.key+=' becken';
    scene.add(...structure.meshes);
@@ -331,7 +392,14 @@ async function load(){
  initMotion();
  const query=new URLSearchParams(location.search);
  const focus=query.get('fokus');
- if(focus==='schulterguertel'||focus==='becken'){
+ if(focus==='acromion'){
+  ui('focus').value='Schulter';
+  if(query.get('ebene')==='knochen')layers=new Set(['Knochen']);
+  selected=items.find(item=>item.name==='Scapula.acromion.l');
+  if(selected)selected.hit='Knochen';
+  followPoint=new THREE.Vector3(.14,1.386,-.04);
+  aim(posedPoint('Schulter',followPoint),Math.max(.24,.25/camera.aspect),2.48,.52);
+ }else if(focus==='schulterguertel'||focus==='becken'){
   ui('focus').value=focus==='becken'?'Becken':'Schultergürtel';
   if(query.get('ebene')==='knochen')layers=new Set(['Knochen']);
   frame();
