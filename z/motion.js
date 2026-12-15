@@ -594,6 +594,10 @@ function transform(bind,pose,previous,motion,mode,phase){
   const forwardLift=lowerChest&&(mode==='front'||mode==='squat') ? .020*smooth(motion.reach,0,.9) : 0;
   // Taper the anterior offset towards sternum and humeral insertion.
   const chestWrap=item.name.startsWith('Clavicular') ? .029+.013*smooth(motion.raise,1.2,2.7) : .024;
+  const lat=bind.profile?.type==='lat';
+  const bladeTurn=lat?pose.torso.clone().invert().multiply(pose.scapula).elements[8]:0;
+  const wrap=lat?smooth(motion.raise+2*Math.abs(bladeTurn),0,.22):0;
+  const overhead=lat?smooth(motion.raise,1.65,2.52):0;
   for(const {from,to,indices,factors} of groups){
    const a=pose[from].elements,b=pose[to].elements;
    for(let k=0;k<indices.length;k++){
@@ -604,6 +608,22 @@ function transform(bind,pose,previous,motion,mode,phase){
      const start=a[j]*x+a[j+4]*y+a[j+8]*z+a[j+12];
      const end=b[j]*x+b[j+4]*y+b[j+8]*z+b[j+12];
      out[i+j]=start+w*(end-start);
+    }
+    if(lat){
+     // Carry the sheet over the inferior scapular angle. Fade towards the
+     // spine, the lumbar origin and the tendon attached to the upper arm.
+     const lateral=Math.abs(x);
+     const coverage=smooth(lateral,.028,.087)*(1-smooth(lateral,.124,.177))
+       *smooth(y,1.105,1.235)*(1-w);
+     const blade=pose.scapula.elements;
+     const clearance=(.012+.014*overhead)*wrap*smooth(-z,.035,.080)*smooth(y,1.095,1.18);
+     const flank=(.016+.009*overhead)*wrap*smooth(lateral,.070,.121)*(1-smooth(lateral,.15,.18))
+       *smooth(y,1.06,1.145)*(1-smooth(y,1.24,1.31))*Math.sign(x);
+     for(let j=0;j<3;j++){
+      const delta=(blade[j]-a[j])*x+(blade[j+4]-a[j+4])*y
+       +(blade[j+8]-a[j+8])*z+blade[j+12]-a[j+12];
+      out[i+j]+=coverage*(delta-clearance*a[j+8])+flank*a[j];
+     }
     }
     if(chest){
      const lateral=Math.abs(x);
