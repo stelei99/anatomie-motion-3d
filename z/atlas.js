@@ -60,19 +60,19 @@ function frame(angle){
  const mode=ui('exercise').value;
  if(lyingDown(mode)){
   const target=followPoint?posedPoint(key,followPoint):new THREE.Vector3(0,1.09,-.06);
-  const height=followPoint?Math.max(h,h*.8/camera.aspect):Math.max(2.12,(mode==='fly'?2.1:1.55)/camera.aspect);
+  const height=followPoint?Math.max(h,h*.8/camera.aspect):Math.max(mode==='pullover'?2.55:2.12,(mode==='fly'?2.1:1.55)/camera.aspect);
   aim(target,height,angle??.68,.64);
   return;
  }
- if(key==='Ganzkörper'&&mode==='press'){
+ if(key==='Ganzkörper'&&['press','latwide','latclose'].includes(mode)){
   aim(new THREE.Vector3(0,1.05,0),Math.max(2.36,1.25/camera.aspect),angle??.3);
   return;
  }
- if(key==='Ganzkörper' && (['lateral','reverse','butterfly','highlow','lowhigh'].includes(mode))){
+ if(key==='Ganzkörper' && (['lateral','reverse','reversefly','facepull','rowwide','butterfly','highlow','lowhigh'].includes(mode))){
   aim(new THREE.Vector3(0,.86,0),Math.max(h,2/camera.aspect),angle??0);
   return;
  }
- const width = key==='Ganzkörper'?.78:h*.8;
+ const width = key==='Ganzkörper'?(mode==='rowone'?1.32:.78):h*.8;
  aim(followPoint?posedPoint(key,followPoint):new THREE.Vector3(x,y,0),Math.max(h,width/camera.aspect),angle??(['Schultergürtel','Rücken','Hüfte und Gesäß'].includes(key)?Math.PI:0));
 }
 ui('focus').onchange=()=>frame();

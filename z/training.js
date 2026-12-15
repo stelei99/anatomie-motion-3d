@@ -52,17 +52,19 @@ muscle('Long head of triceps brachii','Trizeps · langer Kopf','Schulterblatt un
 muscle('Medial head of triceps brachii','Trizeps · innerer Kopf','Oberarmrückseite unterhalb der Speichennervenrinne',elbowTip,'Streckt den Ellenbogen.');
 muscle('Lateral head of triceps brachii','Trizeps · äußerer Kopf','Oberarmrückseite oberhalb der Speichennervenrinne',elbowTip,'Streckt den Ellenbogen.');
 muscle('Rhomboid major muscle','Großer Rautenmuskel','Dornfortsätze der Brustwirbel 2 bis 5','Innerer Schulterblattrand unterhalb der Schulterblattgräte','Zieht das Schulterblatt zur Wirbelsäule.');
+muscle('Rhomboid minor muscle','Kleiner Rautenmuskel','Nackenband und Dornfortsätze von C7 und Th1','Innerer Schulterblattrand auf Höhe der Schulterblattgräte','Zieht das Schulterblatt zur Wirbelsäule und hilft, es am Brustkorb zu halten.');
+const backMuscles=/^Latissimus|^Rhomboid|^Scapular spinal|^Transverse part|^Ascending part/;
 const roleNames=['Hauptmuskeln','Hilfsmuskeln','Stabilisatoren'];
 const roleColors=[0xe01939,0xff9637,0x24b9d1];
 const roles={
  press:[/^Clavicular part|^Acromial|triceps brachii/,/^Serratus|^Ascending part|^Descending part|^Supraspinatus/,/^Infraspinatus|^Rectus abdominis/],
- reverse:[/^Scapular spinal|^Transverse part|^Rhomboid major/,/^Infraspinatus/,/^Longissimus|^Rectus abdominis/],
+ reverse:[backMuscles,/^Infraspinatus/,/^Longissimus|^Rectus abdominis/],
  chest:[/pectoralis major/,/^Clavicular part|triceps brachii/,/^Infraspinatus|^Serratus/],
  fly:[/pectoralis major/,/^Clavicular part/,/^Infraspinatus|^Serratus|biceps brachii/],
  curl:[/biceps brachii|^Brachialis/,/^Brachioradialis/,/^Infraspinatus|^Rectus abdominis/],
  squat:[/^Vastus|^Rectus femoris|^Gluteus maximus/,/^Adductor magnus|^Soleus/,/^Longissimus|^Gluteus medius|^Rectus abdominis/],
  hinge:[/^Gluteus maximus|^Semi|biceps femoris/,/^Adductor magnus/,/^Longissimus|^Rectus abdominis/],
- row:[/^Latissimus|^Scapular spinal|^Transverse part/,/biceps brachii|^Brachialis|^Brachioradialis/,/^Longissimus|^Rectus abdominis|^Infraspinatus/],
+ row:[backMuscles,/biceps brachii|^Brachialis|^Brachioradialis/,/^Longissimus|^Rectus abdominis|^Infraspinatus/],
  lateral:[/^Acromial|^Supraspinatus/,/^Serratus|^Ascending part|^Descending part/,/^Infraspinatus|^Rectus abdominis/],
  front:[/^Clavicular part/,/^Clavicular head|^Serratus|^Ascending part|^Descending part/,/^Infraspinatus|^Rectus abdominis/],
  calf:[/gastrocnemius|^Soleus/,/^Fibularis longus/,/^Tibialis posterior/]
@@ -70,18 +72,36 @@ const roles={
 roles.incline=roles.decline=roles.chest;
 roles.butterfly=roles.highlow=roles.lowhigh=roles.fly;
 // Qualitative emphasis, ordered by upper, middle and lower chest fibres.
+// Relative emphasis within each exercise. Both rhomboids share one rating.
+const backParts=[/^Latissimus/,/^Transverse part/,/^Ascending part/,/^Rhomboid/,/^Scapular spinal/,/^Infraspinatus/];
+const backFocus={
+ latwide:   [2,0,1,1,0],
+ latclose:  [2,0,1,1,0],
+ row:       [2,1,0,1,1],
+ rowclose:  [2,1,0,1,0],
+ rowone:    [2,1,0,1,1],
+ rowwide:   [0,2,1,2,2],
+ pullover:  [2],
+ facepull:  [undefined,2,1,1,2,2],
+ reversefly:[0,2,1,1,2],
+ reverse:   [0,2,1,1,2]
+};
+for(const mode of ['latwide','latclose','rowclose','rowone','rowwide'])roles[mode]=roles.row;
+roles.reversefly=roles.reverse;
+roles.facepull=[/^Rhomboid|^Scapular spinal|^Transverse part|^Ascending part|^Infraspinatus/,roles.row[1],/^Rectus abdominis|^Longissimus/];
+roles.pullover=[/^Latissimus/,/pectoralis major|^Long head of triceps/,/^Infraspinatus|^Rectus abdominis/];
 const chestFocus={
  chest:[1,2,1],incline:[2,1,0],decline:[0,1,2],
  butterfly:[1,2,1],fly:[1,2,1],highlow:[0,1,2],lowhigh:[2,1,0]
 };
-const chestReds=[0xffa19b,0xf24448,0xa00623];
+const focusReds=[0xffa19b,0xf24448,0xa00623];
 const focusLabels=['gering','mittel','stark'];
 function initTraining(){
  focusLabels.forEach((label,index)=>{
   const swatch=document.createElement('span');
-  swatch.style.setProperty('--red','#'+chestReds[index].toString(16));
+  swatch.style.setProperty('--red','#'+focusReds[index].toString(16));
   swatch.textContent=label;
-  ui('chestLegend').append(' ',swatch);
+  ui('focusLegend').append(' ',swatch);
  });
  for(const item of items){
   item.base=item.name.replace(/\.[lr]$/,'');
@@ -107,16 +127,20 @@ function selectMuscle(base){
 }
 function renderRoles(mode){
  const rules=roles[mode];
- const focus=chestFocus[mode];
- ui('chestLegend').hidden=!focus;
+ const back=backFocus[mode];
+ const focus=back||chestFocus[mode];
+ const workingSide=mode==='rowone'?ui('rowSide').value:'l';
+ ui('focusLegend').querySelector('b').textContent=back?'Rückenfokus':'Brustfokus';
+ ui('focusLegend').hidden=!focus;
  ui('training').hidden=!rules;
  const buttons=ui('roleList');
  buttons.replaceChildren();
  for(const item of items){
   item.role=rules&&item.info?rules.findIndex(pattern=>pattern.test(item.base)):-1;
-  const part=item.base.startsWith('Clavicular')?0:item.base.startsWith('Sternocostal')?1:2;
+  if(mode==='rowone'&&item.role>=0&&item.role<2&&!item.name.endsWith('.'+workingSide))item.role=-1;
+  const part=back?backParts.findIndex(pattern=>pattern.test(item.base)):item.base.startsWith('Clavicular')?0:item.base.startsWith('Sternocostal')?1:2;
   item.emphasis=focus&&item.role===0?focus[part]:undefined;
-  const color=chestReds[item.emphasis]??(rules?(roleColors[item.role]??0xb89c99):colors.Muskeln);
+  const color=focusReds[item.emphasis]??(rules?(roleColors[item.role]??0xb89c99):colors.Muskeln);
   for(const mesh of item.meshes){
    if(mesh.name==='Muskeln')mesh.material.color.setHex(color).convertSRGBToLinear();
   }
@@ -125,15 +149,15 @@ function renderRoles(mode){
  roleNames.forEach((label,index)=>{
   const group=document.createElement('div');
   const heading=document.createElement('strong');
-  heading.textContent=label;
+  heading.textContent=back&&index===0?'Trainingsfokus':label;
   group.style.setProperty('--role','#'+roleColors[index].toString(16).padStart(6,'0'));
   group.append(heading);
   for(const item of items){
-   if(item.role!==index||!item.name.endsWith('.l'))continue;
+   if(item.role!==index||!item.name.endsWith('.'+workingSide))continue;
    const button=document.createElement('button');
    button.textContent=item.info.title;
    if(item.emphasis!==undefined){
-    button.style.setProperty('--role','#'+chestReds[item.emphasis].toString(16));
+    button.style.setProperty('--role','#'+focusReds[item.emphasis].toString(16));
     button.textContent+=' · '+focusLabels[item.emphasis];
    }
    button.dataset.base=item.base;
@@ -142,6 +166,8 @@ function renderRoles(mode){
   }
   buttons.append(group);
  });
+ ui('muscleSide').disabled=mode==='rowone';
+ if(mode==='rowone')ui('muscleSide').value=workingSide;
  ui('muscleSide').onchange=()=>{
   if(selected?.role>=0)selectMuscle(selected.base);
  };
@@ -153,9 +179,9 @@ function muscleDetails(){
   button.setAttribute('aria-pressed',String(selected?.base===button.dataset.base));
  }
  if(!selected?.info)return;
- ui('muscleSide').value=selected.name.endsWith('.r')?'r':'l';
+ if(!ui('muscleSide').disabled)ui('muscleSide').value=selected.name.endsWith('.r')?'r':'l';
  const {action,origin,insertion}=selected.info;
- for(const [title,value] of [['Rolle',['Hauptmuskel','Hilfsmuskel','Stabilisator'][selected.role]],['Funktion',action],['Ursprung',origin],['Ansatz',insertion]]){
+ for(const [title,value] of [['Rolle',selected.emphasis===undefined?['Hauptmuskel','Hilfsmuskel','Stabilisator'][selected.role]:'Trainingsfokus · '+focusLabels[selected.emphasis]],['Funktion',action],['Ursprung',origin],['Ansatz',insertion]]){
   if(!value)continue;
   const term=document.createElement('dt');
   const description=document.createElement('dd');

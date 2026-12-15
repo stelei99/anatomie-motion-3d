@@ -4,6 +4,14 @@ const routines = {
  curl:['Bizeps-Curl','Beobachte, wie der Unterarm zum Oberarm schwingt.'],
  squat:['Kniebeuge','Beim Aufstehen strecken sich Knie und Hüfte gemeinsam.'],
  hinge:['Hüftbeuge','Beim Aufrichten streckt sich die Hüfte. Der Rücken bleibt stabil.'],
+ latwide:['Latzug · breit','Ziehe die Ellenbogen seitlich nach unten. Die Hände bleiben weit auseinander.'],
+ latclose:['Latzug · eng','Führe die Ellenbogen eng am Körper nach unten.'],
+ rowclose:['Rudern · eng','Ziehe die Hände zum Bauch und führe die Ellenbogen dicht am Rumpf vorbei.'],
+ rowwide:['Rudern · breit','Ziehe mit ausgestellten Ellenbogen zur Brust. Die Schulterblätter nähern sich einander.'],
+ rowone:['Einarmiges Rudern','Ziehe den Ellenbogen zur Hüfte. Die andere Seite bleibt ruhig.'],
+ pullover:['Überzüge in Rückenlage','Führe die Hände im Bogen von hinter dem Kopf über die Brust.'],
+ facepull:['Face Pulls','Ziehe die Hände neben das Gesicht und drehe die Oberarme nach außen.'],
+ reversefly:['Reverse Butterfly','Öffne die Arme auf Schulterhöhe und führe die Schulterblätter zusammen.'],
  row:['Vorgebeugtes Rudern','Die Oberarme ziehen nach hinten, die Ellenbogen beugen sich.'],
  lateral:['Seitheben','Die Oberarme heben sich seitlich an.'],
  front:['Frontheben','Die Arme heben sich nach vorne.'],
@@ -40,6 +48,14 @@ function exercisePose(mode,t){
  switch(mode){
   case 'squat':return {shin:28*t,thigh:-60*t,lean:36*t,reach:112*t,curl:8*t};
   case 'hinge':return {shin:4*t,thigh:-22*t,lean:56*t,reach:56*t};
+  case 'latwide':return {overhead:156-105*t,curl:6+106*t,retract:t};
+  case 'latclose':return {reach:155-133*t,curl:5+107*t,retract:t};
+  case 'rowclose':return {reach:78-104*t,curl:4+106*t,retract:t};
+  case 'rowwide':return {spread:78,sweep:82-85*t,curl:5+87*t,retract:t};
+  case 'rowone':return {shin:6,thigh:-20,lean:60,reach:60-86*t,curl:90*t,retract:t};
+  case 'pullover':return {reach:152-73*t,curl:10};
+  case 'facepull':return {spread:90,sweep:83-67*t,curl:6+108*t,twist:48*t,retract:t};
+  case 'reversefly':return {spread:90,sweep:81-79*t,curl:10,retract:t};
   case 'row':return {shin:6,thigh:-20,lean:56,reach:56-76*t,curl:78*t};
   case 'curl':return {curl:105*t};
   case 'lateral':return {raise:78*t};
@@ -63,7 +79,7 @@ const benchPaths={
  decline:{tilt:-15,start:1.235,end:1.245}
 };
 function lyingDown(mode){
- return Object.hasOwn(benchPaths,mode)||mode==='fly';
+ return Object.hasOwn(benchPaths,mode)||mode==='fly'||mode==='pullover';
 }
 // Joint centres fitted to the Z bone surfaces, in metres.
 const elbowAxis=[1.100,-.030];
@@ -92,6 +108,7 @@ function upperArm(torso,sign,a){
   // Rotate the elbow hinge into the plane of the press or fly.
   rotate('Z',sign*a.spread);
   rotate('X',-a.sweep);
+  if(a.twist)rotate('Y',sign*a.twist);
   rotate('Z',-sign*9);
  }else{
   rotate('Z',sign*(a.raise||0));
@@ -106,16 +123,17 @@ function shoulderGirdle(torso,arm,sign,a){
  const lift=THREE.MathUtils.clamp((elevation-10)/147,0,1);
  const clavicle=torso.clone();
  const scapula=torso.clone();
- if(!lift)return {clavicle,scapula};
+ const retract=a.retract||0;
+ if(!lift&&!retract)return {clavicle,scapula};
  const sc=new THREE.Vector3(sign*.016,1.399,.036);
  const ac=new THREE.Vector3(sign*.15,1.414,-.042);
  const socket=shoulderCenter(sign);
- clavicle.multiply(pivot('Y',sign*14*lift,sc.x,sc.y,sc.z))
+ clavicle.multiply(pivot('Y',sign*(14*lift+7*retract),sc.x,sc.y,sc.z))
   .multiply(pivot('Z',sign*12*lift,sc.x,sc.y,sc.z));
  // Couple upward rotation to external rotation around the AC joint.
  // The medial edge must clear the curved posterior ribs throughout elevation.
  const axis=new THREE.Vector3(-.55,0,sign*.835).normalize();
- scapula.multiply(new THREE.Matrix4().makeRotationY(-sign*12*lift*rad))
+ scapula.multiply(new THREE.Matrix4().makeRotationY(-sign*(12*lift+5*retract)*rad))
   .multiply(new THREE.Matrix4().makeRotationAxis(axis,44*lift*rad))
   .multiply(new THREE.Matrix4().makeRotationX(-5*lift*rad));
  const translation=ac.clone().applyMatrix4(clavicle).sub(ac.clone().applyMatrix3(new THREE.Matrix3().setFromMatrix4(scapula)));
@@ -140,7 +158,8 @@ function guideBenchPress(sign,t,arm,forearm,hand,path){
  correction.setPosition(shoulder.clone().sub(shoulder.applyMatrix4(correction)));
  for(const segment of [arm,forearm,hand])segment.premultiply(correction);
 }
-function matrices(side,mode,t){
+function matrices(side,mode,t,workingSide='l'){
+ if(mode==='rowone'&&side!==workingSide)t=0;
  const sign=side==='l'?1:-1;
  const free=mode==='manual';
  const a=free?manualAngles[side]:exercisePose(mode,t);
@@ -626,7 +645,8 @@ function applyMotion(){
  ui('percent').textContent=Math.round(t*100)+' %';
  const before=followPoint&&posedPoint(ui('focus').value,followPoint);
  const previous=poses;
- poses={l:matrices('l',mode,t),r:matrices('r',mode,t)};
+ const workingSide=ui('rowSide').value;
+ poses={l:matrices('l',mode,t,workingSide),r:matrices('r',mode,t,workingSide)};
  const motion={l:jointMotion(poses.l),r:jointMotion(poses.r)};
  for(const bind of binds)transform(bind,poses[bind.side],previous[bind.side],motion[bind.side],mode,t);
  if(before){
@@ -675,7 +695,10 @@ function changeMode(){
  renderRoles(mode);
  refresh();
  applyMotion();
- frame(mode==='reverse'?2.8:['squat','hinge','row','calf'].includes(mode)?1.2:undefined);
+ ui('rowSide').hidden=mode!=='rowone';
+
+ if(backFocus[mode])return frame(mode==='pullover'?1.4:2.86);
+ frame(['squat','hinge','row','calf'].includes(mode)?1.2:undefined);
 }
 function initMotion(){
  for(const item of items)bindItem(item);
@@ -683,6 +706,14 @@ function initMotion(){
  for(const [key,[label]] of Object.entries(joints))ui('joint').add(new Option(label,key));
  ui('exercise').disabled=ui('play').disabled=false;
  ui('exercise').onchange=changeMode;
+ ui('rowSide').onchange=()=>{
+  ui('muscleSide').value=ui('rowSide').value;
+  const activeMuscle=selected?.role>=0?selected.base:null;
+  renderRoles('rowone');
+  if(activeMuscle)selectMuscle(activeMuscle);
+  refresh();
+  applyMotion();
+ };
  ui('play').onclick=()=>{
   if(playing)return pause();
   cycle=Math.acos(1-Number(ui('phase').value)/50);
