@@ -302,10 +302,49 @@ function humerusRegion(x,y,z){
  if(x>179 && x+.30*(z+29)>179+.27*(y-1380))return 'greater';
  return 'head';
 }
+// Z mesh landmarks in millimetres. Use the same coordinates on both sides.
+const iliumParts={
+ body:['Darmbein','Os ilium'],
+ asis:['Vorderer oberer Darmbeinstachel','Spina iliaca anterior superior','ASIS SIAS'],
+ aiis:['Vorderer unterer Darmbeinstachel','Spina iliaca anterior inferior','AIIS SIAI'],
+ psis:['Hinterer oberer Darmbeinstachel','Spina iliaca posterior superior','PSIS SIPS'],
+ piis:['Hinterer unterer Darmbeinstachel','Spina iliaca posterior inferior','PIIS SIPI']
+};
+function iliumRegion(x,y,z){
+ if(z>43 && y<965 && y>925)return 'asis';
+ if(z>18 && y>887 && y<916 && x>87)return 'aiis';
+ if(z< -74 && y>=943 && y<975)return 'psis';
+ if(z< -61 && y>=918 && y<943)return 'piis';
+ return 'body';
+}
+const ischiumParts={
+ body:['Sitzbein','Os ischii'],
+ sitzbein:['Sitzbeinhöcker','Tuber ischiadicum','Sitzhöcker']
+};
+function ischiumRegion(x,y,z){
+ return y<838 && z< -25 && y-.45*z<854?'sitzbein':'body';
+}
+const femurParts={
+ body:['Übriger Oberschenkelknochen','Femur'],
+ major:['Großer Rollhügel','Trochanter major'],
+ minor:['Kleiner Rollhügel','Trochanter minor']
+};
+function femurRegion(x,y,z){
+ if(y>804 && x+.29*(y-834)>116)return 'major';
+ if(y>778 && y<811 && x-.46*z<111 && z< -13 && x<103)return 'minor';
+ return 'body';
+}
+function pelvicRegions(item,side){
+ return splitHip(item,side).flatMap(part=>{
+  if(part.name.startsWith('Ilium.'))return splitBone(part,side,iliumParts,iliumRegion);
+  if(part.name.startsWith('Ischium.'))return splitBone(part,side,ischiumParts,ischiumRegion);
+  return part;
+ });
+}
 function splitBone(item,side,parts,classify){
  const source=item.meshes[0];
  const {position,normal}=source.geometry.attributes;
- const indices=source.geometry.index.array;
+ const indices=source.geometry.index?.array??Array.from({length:position.count},(_,i)=>i);
  const regions=new Map();
  const center=new THREE.Vector3();
  const vertex=new THREE.Vector3();
@@ -395,7 +434,8 @@ async function load(){
    item.meshes.push(mesh);
   }
   let structures=[item];
-  if(base==='Hip bone')structures=splitHip(item,side);
+  if(base==='Hip bone')structures=pelvicRegions(item,side);
+  if(base==='Femur')structures=splitBone(item,side,femurParts,femurRegion);
   if(base==='Scapula')structures=splitBone(item,side,scapulaParts,scapulaRegion);
   if(base==='Humerus')structures=splitBone(item,side,humerusParts,humerusRegion);
   for(const structure of structures){
@@ -410,7 +450,17 @@ async function load(){
  const query=new URLSearchParams(location.search);
  const focus=query.get('fokus');
  const upperArm=Object.hasOwn(humerusParts,focus);
- if(focus==='acromion'||upperArm){
+ const landmark=items.find(item=>item.bonePart===focus&&focus!=='body'&&
+  /^(Ilium|Ischium|Femur)\./.test(item.name)&&item.name.endsWith('.l'));
+ if(landmark){
+  ui('focus').value='Becken';
+  if(query.get('ebene')==='knochen')layers=new Set(['Knochen']);
+  selected=landmark;
+  selected.hit='Knochen';
+  followPoint=new THREE.Vector3(.055,.885,-.015);
+  const views={asis:.65,aiis:.65,psis:2.9,piis:2.9,sitzbein:2.8,major:2.12,minor:3.38};
+  aim(posedPoint('Becken',followPoint),Math.max(.35,.34/camera.aspect),views[focus]);
+ }else if(focus==='acromion'||upperArm){
   ui('focus').value='Schulter';
   if(query.get('ebene')==='knochen')layers=new Set(['Knochen']);
   const target=upperArm?'Humerus.'+focus+'.l':'Scapula.acromion.l';

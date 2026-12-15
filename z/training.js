@@ -30,6 +30,14 @@ muscle('Rectus abdominis muscle','Gerader Bauchmuskel','Schambein','Schwertforts
 muscle('Gluteus maximus muscle','Großer Gesäßmuskel','Hinteres Darmbein, Kreuzbein und Steißbein','Äußerer Faszienzug des Oberschenkels und Gesäßrauigkeit am Oberschenkelknochen','Streckt die Hüfte und dreht den Oberschenkel nach außen.');
 muscle('Gluteus medius muscle','Mittlerer Gesäßmuskel','Außenseite des Darmbeins','Großer Rollhügel am Oberschenkel','Spreizt das Bein ab und stabilisiert das Becken.');
 muscle('Adductor magnus','Großer Adduktor','Scham- und Sitzbein einschließlich Sitzbeinhöcker','Hintere Oberschenkelleiste und Adduktorenhöcker','Führt das Bein heran. Die hinteren Fasern unterstützen die Hüftstreckung.');
+muscle('Sartorius muscle','Schneidermuskel','Vorderer oberer Darmbeinstachel','Innenseite des oberen Schienbeins am Gänsefuß','Beugt, spreizt und dreht den Oberschenkel nach außen. Beugt das Knie.');
+muscle('Tensor fasciae latae','Schenkelbindenspanner','Vorderer oberer Darmbeinstachel und vorderer Beckenkamm','Über den Tractus iliotibialis an der Außenseite des Schienbeins','Beugt die Hüfte, spreizt das Bein ab und dreht es nach innen.');
+muscle('Multifidus lumborum muscle','Vielgefiederter Muskel · Lendenbereich','Unter anderem Kreuzbein und hinterer oberer Darmbeinstachel','Dornfortsätze mehrerer darüberliegender Wirbel','Stabilisiert die Lendenwirbelsäule und unterstützt ihre Streckung.');
+muscle('Gluteus minimus muscle','Kleiner Gesäßmuskel','Außenseite des Darmbeins','Vorderfläche des großen Rollhügels','Spreizt das Bein ab und stabilisiert das Becken im Einbeinstand.');
+muscle('Piriformis muscle','Birnenförmiger Muskel','Vorderfläche des Kreuzbeins','Oberer Rand des großen Rollhügels','Dreht den gestreckten Oberschenkel nach außen und unterstützt bei gebeugter Hüfte das Abspreizen.');
+const hipFlexorInsertion='Kleiner Rollhügel über die gemeinsame Sehne des Iliopsoas';
+muscle('Iliacus muscle','Darmbeinmuskel','Darmbeingrube an der Innenseite des Beckens',hipFlexorInsertion,'Beugt die Hüfte und hebt den Oberschenkel an.');
+muscle('Psoas major','Großer Lendenmuskel','Unterster Brustwirbel und Lendenwirbelsäule',hipFlexorInsertion,'Beugt die Hüfte und unterstützt die Stabilisierung der Lendenwirbelsäule.');
 const shin='Kniescheibe und über das Kniescheibenband zur Schienbeinrauigkeit';
 muscle('Rectus femoris muscle','Gerader Oberschenkelmuskel','Vorderer unterer Darmbeinstachel und oberer Hüftpfannenrand',shin,'Streckt das Knie und beugt die Hüfte.');
 muscle('Vastus lateralis muscle','Äußerer breiter Oberschenkelmuskel','Großer Rollhügel und äußere Lippe der rauen Linie am Oberschenkel',shin,'Streckt das Knie.');
@@ -176,7 +184,21 @@ function renderRoles(mode){
  };
 }
 // Links refer to anatomical regions, not individual insertion footprints.
-const shoulderLinks=[
+const attachmentLinks=[
+ ['Ilium.asis','Ursprung','Sartorius muscle'],
+ ['Ilium.asis','Ursprung','Tensor fasciae latae'],
+ ['Ilium.aiis','Ursprung des geraden Kopfes','Rectus femoris muscle'],
+ ['Ilium.psis','Ursprung','Multifidus lumborum muscle'],
+ ['Ischium.sitzbein','Ursprung','Long head of biceps femoris'],
+ ['Ischium.sitzbein','Ursprung','Semitendinosus muscle'],
+ ['Ischium.sitzbein','Ursprung','Semimembranosus muscle'],
+ ['Ischium.sitzbein','Ursprung des hinteren Anteils','Adductor magnus'],
+ ['Femur.major','Ansatz','Gluteus medius muscle'],
+ ['Femur.major','Ansatz','Gluteus minimus muscle'],
+ ['Femur.major','Ansatz','Piriformis muscle'],
+ ['Femur.major','Ursprung','Vastus lateralis muscle'],
+ ['Femur.minor','Ansatz','Iliacus muscle'],
+ ['Femur.minor','Ansatz','Psoas major'],
  ['Scapula.acromion','Ursprung','Acromial part of deltoid muscle'],
  ['Scapula.spine','Ursprung','Scapular spinal part of deltoid muscle'],
  ['Scapula.coracoid','Ursprung','Short head of biceps brachii'],
@@ -192,7 +214,7 @@ const shoulderLinks=[
  ['Humerus.groove','Ansatz am äußeren Rand','Sternocostal head of pectoralis major muscle'],
  ['Humerus.groove','Ansatz am äußeren Rand','(Abdominal part of pectoralis major muscle)']
 ];
-function showShoulderPair(bone,muscle,target){
+function showAttachment(bone,muscle,target){
  remember();
  isolated=null;
  layers=new Set(['Knochen','Muskeln','Sehnen']);
@@ -204,7 +226,14 @@ function showShoulderPair(bone,muscle,target){
  document.querySelector('aside').scrollTop=0;
  ui('selection').scrollIntoView({block:'nearest'});
 }
-function shoulderDetails(panel){
+function attachmentDetails(panel){
+ if(selected.base==='Ilium.piis'){
+  const title=document.createElement('dt');
+  title.textContent='Bandverbindung';
+  const text=document.createElement('dd');
+  text.textContent='Hier befestigt sich ein Teil des Kreuzbein-Sitzbeinhöcker-Bands (Ligamentum sacrotuberale).';
+  panel.append(title,text);
+ }
  if(selected.base==='Humerus.head'){
   const title=document.createElement('dt');
   title.textContent='Gelenkfläche';
@@ -213,7 +242,7 @@ function shoulderDetails(panel){
   panel.append(title,text);
  }
  const groups=new Map();
- for(const [boneBase,relation,muscleBase] of shoulderLinks){
+ for(const [boneBase,relation,muscleBase] of attachmentLinks){
   if(selected.base!==boneBase&&selected.base!==muscleBase)continue;
   const fromBone=selected.base===boneBase;
   const side=selected.name.slice(-2);
@@ -231,7 +260,7 @@ function shoulderDetails(panel){
   }
   const button=document.createElement('button');
   button.textContent=target.label.replace(/ · (links|rechts)$/,'');
-  button.onclick=()=>showShoulderPair(bone,muscle,target);
+  button.onclick=()=>showAttachment(bone,muscle,target);
   groups.get(label).append(button);
  }
 }
@@ -243,7 +272,7 @@ function muscleDetails(){
  }
  if(!selected)return;
  if(!selected.info){
-  shoulderDetails(panel);
+  attachmentDetails(panel);
   return;
  }
  if(!ui('muscleSide').disabled)ui('muscleSide').value=selected.name.endsWith('.r')?'r':'l';
@@ -256,5 +285,5 @@ function muscleDetails(){
   description.textContent=value;
   panel.append(term,description);
  }
- shoulderDetails(panel);
+ attachmentDetails(panel);
 }
