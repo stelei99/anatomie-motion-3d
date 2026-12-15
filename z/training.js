@@ -10,6 +10,9 @@ muscle('Long head of biceps brachii','Bizeps · langer Kopf','Schulterblatt ober
 muscle('Short head of biceps brachii','Bizeps · kurzer Kopf','Rabenschnabelfortsatz des Schulterblatts',radius,curlAction);
 muscle('Brachialis muscle','Oberarmmuskel','Untere Hälfte der Oberarmvorderseite','Elle unterhalb des Ellenbogens','Beugt den Ellenbogen bei jeder Unterarmstellung.');
 muscle('Brachioradialis muscle','Oberarmspeichenmuskel','Äußerer Oberarmrand oberhalb des Ellenbogens','Speiche nahe dem Handgelenk','Unterstützt die Ellenbogenbeugung besonders im neutralen Griff.');
+muscle('Subscapularis muscle','Unterschulterblattmuskel','Vorderfläche des Schulterblatts in der Fossa subscapularis','Kleiner Oberarmhöcker','Dreht den Oberarm nach innen und stabilisiert den Oberarmkopf.');
+muscle('Teres minor muscle','Kleiner Rundmuskel','Äußerer Rand des Schulterblatts','Großer Oberarmhöcker, untere Fläche','Dreht den Oberarm nach außen und stabilisiert den Oberarmkopf.');
+muscle('Teres major muscle','Großer Rundmuskel','Rückseite des unteren Schulterblattwinkels','Leiste des kleinen Oberarmhöckers am inneren Rand der Bizepssehnenrinne','Zieht den Oberarm nach hinten und zum Rumpf und dreht ihn nach innen.');
 muscle('Infraspinatus muscle','Untergrätenmuskel','Schulterblatt unterhalb der Schulterblattgräte','Großer Oberarmhöcker, mittlere Fläche','Dreht den Arm nach außen und zentriert den Oberarmkopf.');
 muscle('Supraspinatus muscle','Obergrätenmuskel','Schulterblatt oberhalb der Schulterblattgräte','Großer Oberarmhöcker, obere Fläche','Hilft beim seitlichen Armheben und stabilisiert die Schulter.');
 const delta='Deltarauigkeit am Oberarmschaft';
@@ -18,7 +21,7 @@ muscle('Acromial part of deltoid muscle','Mittlerer Deltamuskel','Schulterdach',
 muscle('Scapular spinal part of deltoid muscle','Hinterer Deltamuskel','Schulterblattgräte',delta,'Zieht den Oberarm nach hinten.');
 muscle('Clavicular head of pectoralis major muscle','Großer Brustmuskel · oben','Innere Schlüsselbeinhälfte','Leiste am großen Oberarmhöcker','Unterstützt das Vorheben und Heranführen des Arms.');
 muscle('Serratus anterior muscle','Vorderer Sägemuskel','Außenseite der oberen acht bis neun Rippen','Innenseite des inneren Schulterblattrands','Hält das Schulterblatt am Brustkorb und dreht es beim Armheben aufwärts.');
-muscle('Latissimus dorsi muscle','Breiter Rückenmuskel','Untere Brustwirbelsäule, Rückenfaszie, Beckenkamm und untere Rippen','Rinne zwischen den Oberarmhöckern','Zieht den Oberarm nach hinten und zum Rumpf.');
+muscle('Latissimus dorsi muscle','Breiter Rückenmuskel','Untere Brustwirbelsäule, Rückenfaszie, Beckenkamm und untere Rippen','Boden der Bizepssehnenrinne','Zieht den Oberarm nach hinten und zum Rumpf.');
 muscle('Transverse part of trapezius muscle','Mittlerer Trapezmuskel','Dornfortsätze am Hals-Brust-Übergang und der oberen Brustwirbel','Schulterdach und Schulterblattgräte','Zieht die Schulterblätter zur Wirbelsäule.');
 muscle('Descending part of trapezius muscle','Oberer Trapezmuskel','Hinterhauptbein und Nackenband','Äußeres Drittel des Schlüsselbeins','Hebt den Schultergürtel und unterstützt die Aufwärtsdrehung des Schulterblatts.');
 muscle('Ascending part of trapezius muscle','Unterer Trapezmuskel','Dornfortsätze der mittleren und unteren Brustwirbel','Inneres Ende der Schulterblattgräte','Unterstützt die Aufwärtsdrehung und das Senken des Schulterblatts.');
@@ -172,13 +175,77 @@ function renderRoles(mode){
   if(selected?.role>=0)selectMuscle(selected.base);
  };
 }
+// Links refer to anatomical regions, not individual insertion footprints.
+const shoulderLinks=[
+ ['Scapula.acromion','Ursprung','Acromial part of deltoid muscle'],
+ ['Scapula.spine','Ursprung','Scapular spinal part of deltoid muscle'],
+ ['Scapula.coracoid','Ursprung','Short head of biceps brachii'],
+ ['Scapula.glenoid','Ursprung am oberen Pfannenrand','Long head of biceps brachii'],
+ ['Humerus.greater','Ansatz','Supraspinatus muscle'],
+ ['Humerus.greater','Ansatz','Infraspinatus muscle'],
+ ['Humerus.greater','Ansatz','Teres minor muscle'],
+ ['Humerus.lesser','Ansatz','Subscapularis muscle'],
+ ['Humerus.groove','Sehnenverlauf','Long head of biceps brachii'],
+ ['Humerus.groove','Ansatz am Boden','Latissimus dorsi muscle'],
+ ['Humerus.groove','Ansatz am inneren Rand','Teres major muscle'],
+ ['Humerus.groove','Ansatz am äußeren Rand','Clavicular head of pectoralis major muscle'],
+ ['Humerus.groove','Ansatz am äußeren Rand','Sternocostal head of pectoralis major muscle'],
+ ['Humerus.groove','Ansatz am äußeren Rand','(Abdominal part of pectoralis major muscle)']
+];
+function showShoulderPair(bone,muscle,target){
+ remember();
+ isolated=null;
+ layers=new Set(['Knochen','Muskeln','Sehnen']);
+ hidden=new Set(items.filter(item=>item!==muscle&&item!==bone&&
+  (hidden.has(item)||!item.meshes.some(mesh=>mesh.name==='Knochen'))));
+ selected=target;
+ target.hit=target===bone?'Knochen':'Muskeln';
+ refresh();
+ document.querySelector('aside').scrollTop=0;
+ ui('selection').scrollIntoView({block:'nearest'});
+}
+function shoulderDetails(panel){
+ if(selected.base==='Humerus.head'){
+  const title=document.createElement('dt');
+  title.textContent='Gelenkfläche';
+  const text=document.createElement('dd');
+  text.textContent='Der Oberarmkopf bewegt sich in der Schultergelenkpfanne. Die Rotatorenmanschette hält ihn dabei zentriert.';
+  panel.append(title,text);
+ }
+ const groups=new Map();
+ for(const [boneBase,relation,muscleBase] of shoulderLinks){
+  if(selected.base!==boneBase&&selected.base!==muscleBase)continue;
+  const fromBone=selected.base===boneBase;
+  const side=selected.name.slice(-2);
+  const target=items.find(item=>item.name===(fromBone?muscleBase:boneBase)+side);
+  if(!target)continue;
+  const bone=fromBone?selected:target;
+  const muscle=fromBone?target:selected;
+  const label=fromBone?relation:relation+' am Knochen zeigen';
+  if(!groups.has(label)){
+   const title=document.createElement('dt');
+   title.textContent=label;
+   const buttons=document.createElement('dd');
+   groups.set(label,buttons);
+   panel.append(title,buttons);
+  }
+  const button=document.createElement('button');
+  button.textContent=target.label.replace(/ · (links|rechts)$/,'');
+  button.onclick=()=>showShoulderPair(bone,muscle,target);
+  groups.get(label).append(button);
+ }
+}
 function muscleDetails(){
  const panel=ui('muscleDetails');
  panel.replaceChildren();
  for(const button of ui('roleList').querySelectorAll('button')){
   button.setAttribute('aria-pressed',String(selected?.base===button.dataset.base));
  }
- if(!selected?.info)return;
+ if(!selected)return;
+ if(!selected.info){
+  shoulderDetails(panel);
+  return;
+ }
  if(!ui('muscleSide').disabled)ui('muscleSide').value=selected.name.endsWith('.r')?'r':'l';
  const {action,origin,insertion}=selected.info;
  for(const [title,value] of [['Rolle',selected.emphasis===undefined?['Hauptmuskel','Hilfsmuskel','Stabilisator'][selected.role]:'Trainingsfokus · '+focusLabels[selected.emphasis]],['Funktion',action],['Ursprung',origin],['Ansatz',insertion]]){
@@ -189,4 +256,5 @@ function muscleDetails(){
   description.textContent=value;
   panel.append(term,description);
  }
+ shoulderDetails(panel);
 }

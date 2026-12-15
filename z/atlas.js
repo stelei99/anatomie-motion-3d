@@ -112,7 +112,7 @@ function refresh(){
  const detail=document.createElement('small');
  detail.textContent=selected?[selected.latin,selected.hit].filter(Boolean).join(' · '):'Ziehen zum Drehen · Zwei Finger zum Zoomen und Verschieben';
  if(selected?.hipPart)detail.textContent+=' · Hüftbein · Grenzen schematisch';
- if(selected?.scapulaPart)detail.textContent+=' · Schulterblatt · Grenzen schematisch';
+ if(selected?.bonePart)detail.textContent+=' · Grenzen schematisch';
  ui('selection').append(detail);
  muscleDetails();
  ui('hide').disabled=ui('solo').disabled=!selected;
@@ -271,10 +271,10 @@ function splitHip(item,side){
 }
 const scapulaParts={
  body:['Schulterblattkörper','Corpus scapulae'],
- acromion:['Schulterdach','Acromion'],
+ acromion:['Schulterdach','Acromion','Akromion Acromium'],
  spine:['Schulterblattgräte','Spina scapulae'],
  coracoid:['Rabenschnabelfortsatz','Processus coracoideus'],
- glenoid:['Schultergelenkpfanne','Cavitas glenoidalis']
+ glenoid:['Schultergelenkpfanne','Cavitas glenoidalis','Glenoid Gelenkpfanne']
 };
 // Approximate landmarks on the Z mesh in millimetres, mirrored across
 // the midline. The acromion turns forward above the coracoid.
@@ -285,7 +285,24 @@ function scapulaRegion(x,y,z){
  if(x+.40*(z+40)>139 && z> -54 && y>1357)return 'glenoid';
  return 'body';
 }
-function splitScapula(item,side){
+const humerusParts={
+ head:['Oberarmkopf','Caput humeri'],
+ greater:['Großer Oberarmhöcker','Tuberculum majus','Großer Höcker'],
+ lesser:['Kleiner Oberarmhöcker','Tuberculum minus','Kleiner Höcker'],
+ groove:['Bizepssehnenrinne','Sulcus intertubercularis','Bizepsrinne'],
+ body:['Übriger Oberarmknochen','Humerus']
+};
+// Approximate the proximal surface on the Z mesh in millimetres. The
+// anterior groove runs slightly laterally as it descends towards the shaft.
+function humerusRegion(x,y,z){
+ const grooveX=179+.15*(1380-y);
+ if(y>1328 && y<1396 && z> -19 && Math.abs(x-grooveX)<4.2)return 'groove';
+ if(y<=1361)return 'body';
+ if(y>1365 && y<1396 && x<180 && x>159 && z> -12.5)return 'lesser';
+ if(x>179 && x+.30*(z+29)>179+.27*(y-1380))return 'greater';
+ return 'head';
+}
+function splitBone(item,side,parts,classify){
  const source=item.meshes[0];
  const {position,normal}=source.geometry.attributes;
  const indices=source.geometry.index.array;
@@ -296,7 +313,7 @@ function splitScapula(item,side){
   center.set(0,0,0);
   for(let j=0;j<3;j++)center.add(vertex.fromBufferAttribute(position,indices[i+j]));
   center.multiplyScalar(1000/3);
-  const key=scapulaRegion(Math.abs(center.x),center.y,center.z);
+  const key=classify(Math.abs(center.x),center.y,center.z);
   if(!regions.has(key))regions.set(key,[]);
   regions.get(key).push(indices[i],indices[i+1],indices[i+2]);
  }
@@ -317,11 +334,10 @@ function splitScapula(item,side){
   geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
   const mesh=new THREE.Mesh(geometry,source.material.clone());
   mesh.name=source.name;
-  const [title,latin]=scapulaParts[key];
+  const [title,latin,aliases='']=parts[key];
   const label=title+side;
-  const name='Scapula.'+key+item.name.slice(-2);
-  const aliases=key==='acromion'?'Akromion Acromium':key==='glenoid'?'Glenoid Gelenkpfanne':'';
-  const region={name,label,latin,meshes:[mesh],scapulaPart:key,
+  const name=item.name.slice(0,-2)+'.'+key+item.name.slice(-2);
+  const region={name,label,latin,meshes:[mesh],bonePart:key,
    key:[item.key,label,latin,aliases].join(' ').toLowerCase()};
   mesh.userData.item=region;
   return region;
@@ -380,7 +396,8 @@ async function load(){
   }
   let structures=[item];
   if(base==='Hip bone')structures=splitHip(item,side);
-  if(base==='Scapula')structures=splitScapula(item,side);
+  if(base==='Scapula')structures=splitBone(item,side,scapulaParts,scapulaRegion);
+  if(base==='Humerus')structures=splitBone(item,side,humerusParts,humerusRegion);
   for(const structure of structures){
    if(['Sacrum','Coccyx'].includes(structure.name))structure.key+=' becken';
    scene.add(...structure.meshes);
@@ -392,13 +409,16 @@ async function load(){
  initMotion();
  const query=new URLSearchParams(location.search);
  const focus=query.get('fokus');
- if(focus==='acromion'){
+ const upperArm=Object.hasOwn(humerusParts,focus);
+ if(focus==='acromion'||upperArm){
   ui('focus').value='Schulter';
   if(query.get('ebene')==='knochen')layers=new Set(['Knochen']);
-  selected=items.find(item=>item.name==='Scapula.acromion.l');
+  const target=upperArm?'Humerus.'+focus+'.l':'Scapula.acromion.l';
+  selected=items.find(item=>item.name===target);
   if(selected)selected.hit='Knochen';
-  followPoint=new THREE.Vector3(.14,1.386,-.04);
-  aim(posedPoint('Schulter',followPoint),Math.max(.24,.25/camera.aspect),2.48,.52);
+  followPoint=upperArm?new THREE.Vector3(.175,1.365,-.025):new THREE.Vector3(.14,1.386,-.04);
+  aim(posedPoint('Schulter',followPoint),upperArm?Math.max(.18,.17/camera.aspect):Math.max(.24,.25/camera.aspect),
+   upperArm?(focus==='greater'?1.1:.18):2.48,upperArm?.12:.52);
  }else if(focus==='schulterguertel'||focus==='becken'){
   ui('focus').value=focus==='becken'?'Becken':'Schultergürtel';
   if(query.get('ebene')==='knochen')layers=new Set(['Knochen']);
