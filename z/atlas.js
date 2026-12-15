@@ -206,9 +206,9 @@ async function fetchFile(path){
 // The adult Z mesh has no seams. Approximate the three territories around
 // the acetabulum in rest coordinates and mirror the same landmarks bilaterally.
 const hipParts=[
- {name:'Ilium',label:'Darmbein',latin:'Os ilium',color:0xf0dfbb,score:(y,z)=>y+.24*z},
- {name:'Ischium',label:'Sitzbein',latin:'Os ischii',color:0x84bccc,score:(y,z)=>-y-.62*z},
- {name:'Pubis',label:'Schambein',latin:'Os pubis',color:0xe9a583,score:(y,z)=>.98*z-.28*y}
+ {name:'Ilium',label:'Darmbein',latin:'Os ilium',score:(y,z)=>y+.24*z},
+ {name:'Ischium',label:'Sitzbein',latin:'Os ischii',score:(y,z)=>-y-.62*z},
+ {name:'Pubis',label:'Schambein',latin:'Os pubis',score:(y,z)=>.98*z-.28*y}
 ];
 function hipVertex(point,normal){
  const y=point.y-.867;
@@ -258,7 +258,6 @@ function splitHip(item,side){
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
   geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
   const material=source.material.clone();
-  material.color.setHex(part.color).convertSRGBToLinear();
   const mesh=new THREE.Mesh(geometry,material);
   mesh.name=source.name;
   const name=part.name+item.name.slice(-2);
