@@ -594,9 +594,11 @@ function transform(bind,pose,previous,motion,mode,phase){
   const forwardLift=lowerChest&&(mode==='front'||mode==='squat') ? .020*smooth(motion.reach,0,.9) : 0;
   // Taper the anterior offset towards sternum and humeral insertion.
   const chestWrap=item.name.startsWith('Clavicular') ? .029+.013*smooth(motion.raise,1.2,2.7) : .024;
+  const lowerTrap=item.name.startsWith('Ascending part of trapezius');
   const lat=bind.profile?.type==='lat';
-  const bladeTurn=lat?pose.torso.clone().invert().multiply(pose.scapula).elements[8]:0;
+  const bladeTurn=lat||lowerTrap?pose.torso.clone().invert().multiply(pose.scapula).elements[8]:0;
   const wrap=lat?smooth(motion.raise+2*Math.abs(bladeTurn),0,.22):0;
+  const glide=smooth(Math.abs(bladeTurn),.09,.185);
   const overhead=lat?smooth(motion.raise,1.65,2.52):0;
   for(const {from,to,indices,factors} of groups){
    const a=pose[from].elements,b=pose[to].elements;
@@ -609,20 +611,29 @@ function transform(bind,pose,previous,motion,mode,phase){
      const end=b[j]*x+b[j+4]*y+b[j+8]*z+b[j+12];
      out[i+j]=start+w*(end-start);
     }
+    if(lowerTrap){
+     // Keep the superficial trapezius above the medial lat and rhomboids.
+     const offset=(.015*glide+.019*smooth(Math.abs(bladeTurn),.16,.33))
+      *smooth(Math.abs(x),.001,.023)*(1-smooth(Math.abs(x),.052,.105))
+      *smooth(y,1.10,1.22)*(1-smooth(y,1.30,1.39));
+     for(let j=0;j<3;j++)out[i+j]-=a[j+8]*offset;
+    }
     if(lat){
      // Carry the sheet over the inferior scapular angle. Fade towards the
      // spine, the lumbar origin and the tendon attached to the upper arm.
      const lateral=Math.abs(x);
-     const coverage=smooth(lateral,.028,.087)*(1-smooth(lateral,.124,.177))
-       *smooth(y,1.105,1.235)*(1-w);
+     const coverage=smooth(lateral,.002,.063)*(1-smooth(lateral,.124,.177))
+       *smooth(y,1.06,1.19)*(1-w);
      const blade=pose.scapula.elements;
-     const clearance=(.012+.014*overhead)*wrap*smooth(-z,.035,.080)*smooth(y,1.095,1.18);
+     // Reduce scapular drag near the spine and lower ribs during elevation.
+     const anchor=glide*(1-smooth(lateral,.078,.14)*smooth(y,1.115,1.275));
+     const clearance=(.012+.008*overhead+.004*glide)*wrap*smooth(-z,.035,.080)*smooth(y,1.055,1.14);
      const flank=(.016+.009*overhead)*wrap*smooth(lateral,.070,.121)*(1-smooth(lateral,.15,.18))
        *smooth(y,1.06,1.145)*(1-smooth(y,1.24,1.31))*Math.sign(x);
      for(let j=0;j<3;j++){
       const delta=(blade[j]-a[j])*x+(blade[j+4]-a[j+4])*y
        +(blade[j+8]-a[j+8])*z+blade[j+12]-a[j+12];
-      out[i+j]+=coverage*(delta-clearance*a[j+8])+flank*a[j];
+      out[i+j]+=coverage*((1-anchor)*delta-clearance*a[j+8])+flank*a[j];
      }
     }
     if(chest){
