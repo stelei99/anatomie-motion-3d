@@ -325,15 +325,43 @@ function ischiumRegion(x,y,z){
  return y<838 && z< -25 && y-.45*z<854?'sitzbein':'body';
 }
 const femurParts={
+ femurmedial:['Innerer Oberschenkelknorren','Condylus medialis femoris','medialer Gelenkknorren'],
+ femurlateral:['Äußerer Oberschenkelknorren','Condylus lateralis femoris','lateraler Gelenkknorren'],
  body:['Übriger Oberschenkelknochen','Femur'],
  major:['Großer Rollhügel','Trochanter major'],
  minor:['Kleiner Rollhügel','Trochanter minor']
 };
 function femurRegion(x,y,z){
+ if(y<479 && (z< -17 || y<443))return x<76?'femurmedial':'femurlateral';
  if(y>804 && x+.29*(y-834)>116)return 'major';
  if(y>778 && y<811 && x-.46*z<111 && z< -13 && x<103)return 'minor';
  return 'body';
 }
+const tibiaParts={
+ body:['Übriges Schienbein','Tibia'],
+ tibiamedial:['Innerer Schienbeinknorren','Condylus medialis tibiae','medialer Gelenkknorren'],
+ tibialateral:['Äußerer Schienbeinknorren','Condylus lateralis tibiae','lateraler Gelenkknorren'],
+ tuberositas:['Schienbeinrauigkeit','Tuberositas tibiae','Schienbeinhöcker'],
+ pes:['Gänsefuß · Ansatzregion','Pes anserinus superficialis','Gänsefuss']
+};
+function tibiaRegion(x,y,z){
+ // The pes is a tendon footprint on the anteromedial tibia.
+ if(y>347 && y<389 && x<75 && z> -28)return 'pes';
+ if(y>368 && y<409 && z> -6 && x>=75 && x<99)return 'tuberositas';
+ if(y>400)return x<77?'tibiamedial':'tibialateral';
+ return 'body';
+}
+const fibulaParts={
+ body:['Übriges Wadenbein','Fibula'],
+ fibulakopf:['Wadenbeinköpfchen','Caput fibulae','Wadenbeinkopf Fibulaköpfchen']
+};
+function fibulaRegion(x,y){
+ return y>390?'fibulakopf':'body';
+}
+const kneeViews={
+ femurmedial:3.55,femurlateral:2.72,tibiamedial:3.55,tibialateral:.68,
+ tuberositas:.15,pes:-.4,fibulakopf:2.17
+};
 function pelvicRegions(item,side){
  return splitHip(item,side).flatMap(part=>{
   if(part.name.startsWith('Ilium.'))return splitBone(part,side,iliumParts,iliumRegion);
@@ -435,10 +463,13 @@ async function load(){
   }
   let structures=[item];
   if(base==='Hip bone')structures=pelvicRegions(item,side);
+  if(base==='Tibia')structures=splitBone(item,side,tibiaParts,tibiaRegion);
+  if(base==='Fibula')structures=splitBone(item,side,fibulaParts,fibulaRegion);
   if(base==='Femur')structures=splitBone(item,side,femurParts,femurRegion);
   if(base==='Scapula')structures=splitBone(item,side,scapulaParts,scapulaRegion);
   if(base==='Humerus')structures=splitBone(item,side,humerusParts,humerusRegion);
   for(const structure of structures){
+   if(Object.hasOwn(kneeViews,structure.bonePart))structure.key+=' knie';
    if(['Sacrum','Coccyx'].includes(structure.name))structure.key+=' becken';
    scene.add(...structure.meshes);
    items.push(structure);
@@ -451,15 +482,17 @@ async function load(){
  const focus=query.get('fokus');
  const upperArm=Object.hasOwn(humerusParts,focus);
  const landmark=items.find(item=>item.bonePart===focus&&focus!=='body'&&
-  /^(Ilium|Ischium|Femur)\./.test(item.name)&&item.name.endsWith('.l'));
+  /^(Ilium|Ischium|Femur|Tibia|Fibula)\./.test(item.name)&&item.name.endsWith('.l'));
  if(landmark){
-  ui('focus').value='Becken';
+  const knee=Object.hasOwn(kneeViews,focus);
+  ui('focus').value=knee?'Knie':'Becken';
   if(query.get('ebene')==='knochen')layers=new Set(['Knochen']);
   selected=landmark;
   selected.hit='Knochen';
-  followPoint=new THREE.Vector3(.055,.885,-.015);
+  followPoint=knee?new THREE.Vector3(.08,.417,-.025):new THREE.Vector3(.055,.885,-.015);
   const views={asis:.65,aiis:.65,psis:2.9,piis:2.9,sitzbein:2.8,major:2.12,minor:3.38};
-  aim(posedPoint('Becken',followPoint),Math.max(.35,.34/camera.aspect),views[focus]);
+  if(knee)aim(posedPoint('Knie',followPoint),Math.max(.23,.18/camera.aspect),kneeViews[focus]);
+  else aim(posedPoint('Becken',followPoint),Math.max(.35,.34/camera.aspect),views[focus]);
  }else if(focus==='acromion'||upperArm){
   ui('focus').value='Schulter';
   if(query.get('ebene')==='knochen')layers=new Set(['Knochen']);

@@ -43,6 +43,10 @@ muscle('Rectus femoris muscle','Gerader Oberschenkelmuskel','Vorderer unterer Da
 muscle('Vastus lateralis muscle','Äußerer breiter Oberschenkelmuskel','Großer Rollhügel und äußere Lippe der rauen Linie am Oberschenkel',shin,'Streckt das Knie.');
 muscle('Vastus medialis muscle','Innerer breiter Oberschenkelmuskel','Innere Lippe der rauen Linie und Linie zwischen den Rollhügeln',shin,'Streckt das Knie und unterstützt die Führung der Kniescheibe.');
 muscle('Vastus intermedius muscle','Mittlerer breiter Oberschenkelmuskel','Vorder- und Außenseite des Oberschenkelschafts',shin,'Streckt das Knie.');
+muscle('Gracilis muscle','Schlanker Muskel','Schambeinkörper und unterer Schambeinast','Innenseite des oberen Schienbeins am Gänsefuß','Führt den Oberschenkel heran, beugt das Knie und dreht den gebeugten Unterschenkel nach innen.');
+muscle('Short head of biceps femoris','Beinbeuger · kurzer Bizepskopf','Äußere Lippe der rauen Linie und äußere Leiste oberhalb des Kniegelenks am Oberschenkelknochen','Wadenbeinköpfchen','Beugt das Knie und dreht den gebeugten Unterschenkel nach außen.');
+muscle('Popliteus muscle','Kniekehlenmuskel','Äußerer Oberschenkelknorren','Rückseite des Schienbeins oberhalb der Schollenmuskellinie','Hilft, das gestreckte Knie für die Beugung zu entriegeln.');
+muscle('Tibialis anterior muscle','Vorderer Schienbeinmuskel','Äußerer Schienbeinknorren und obere Außenseite des Schienbeins','Inneres Keilbein und Basis des ersten Mittelfußknochens','Hebt den Vorfuß und den inneren Fußrand.');
 const ham='Streckt die Hüfte und beugt das Knie.';
 muscle('Long head of biceps femoris','Beinbeuger · langer Bizepskopf','Sitzbeinhöcker','Wadenbeinköpfchen',ham);
 muscle('Semitendinosus muscle','Halbsehnenmuskel','Sitzbeinhöcker','Innenseite des oberen Schienbeins am Gänsefuß',ham);
@@ -51,7 +55,7 @@ const heel='Über die Achillessehne am Fersenbein';
 for(const [head,side] of [['Medial','innerer'],['Lateral','äußerer']]){
  muscle(head+' head of gastrocnemius','Wadenmuskel · '+side+' Kopf','Oberschenkelknochen, '+side+' Gelenkknorren',heel,'Hebt die Ferse und unterstützt die Kniebeugung.');
 }
-muscle('Soleus muscle','Schollenmuskel','Rückseite von Schien- und Wadenbein',heel,'Hebt die Ferse auch bei gebeugtem Knie.');
+muscle('Soleus muscle','Schollenmuskel','Rückseite von Schien- und Wadenbein einschließlich Wadenbeinköpfchen',heel,'Hebt die Ferse auch bei gebeugtem Knie.');
 muscle('Fibularis longus muscle','Langer Wadenbeinmuskel','Wadenbeinkopf und obere Außenseite des Wadenbeins','Fußsohle am ersten Mittelfußknochen und inneren Keilbein','Unterstützt das Heben der Ferse und stabilisiert den Vorfuß.');
 muscle('Tibialis posterior muscle','Hinterer Schienbeinmuskel','Schienbein, Wadenbein und Zwischenknochenmembran','Vor allem am Kahnbein sowie weiteren Fußwurzel- und Mittelfußknochen','Stützt das innere Fußgewölbe und unterstützt die Bewegung in den Zehenstand.');
 
@@ -74,7 +78,7 @@ const roles={
  fly:[/pectoralis major/,/^Clavicular part/,/^Infraspinatus|^Serratus|biceps brachii/],
  curl:[/biceps brachii|^Brachialis/,/^Brachioradialis/,/^Infraspinatus|^Rectus abdominis/],
  squat:[/^Vastus|^Rectus femoris|^Gluteus maximus/,/^Adductor magnus|^Soleus/,/^Longissimus|^Gluteus medius|^Rectus abdominis/],
- hinge:[/^Gluteus maximus|^Semi|biceps femoris/,/^Adductor magnus/,/^Longissimus|^Rectus abdominis/],
+ hinge:[/^Gluteus maximus|^Semi|^Long head of biceps femoris/,/^Adductor magnus/,/^Longissimus|^Rectus abdominis/],
  row:[backMuscles,/biceps brachii|^Brachialis|^Brachioradialis/,/^Longissimus|^Rectus abdominis|^Infraspinatus/],
  lateral:[/^Acromial|^Supraspinatus/,/^Serratus|^Ascending part|^Descending part/,/^Infraspinatus|^Rectus abdominis/],
  front:[/^Clavicular part/,/^Clavicular head|^Serratus|^Ascending part|^Descending part/,/^Infraspinatus|^Rectus abdominis/],
@@ -184,7 +188,23 @@ function renderRoles(mode){
  };
 }
 // Links refer to anatomical regions, not individual insertion footprints.
+const quadriceps=['Rectus femoris muscle','Vastus lateralis muscle','Vastus medialis muscle','Vastus intermedius muscle'];
 const attachmentLinks=[
+ ...quadriceps.map(name=>['Patella','Ansatz über die Quadrizepssehne',name]),
+ ...quadriceps.map(name=>['Tibia.tuberositas','Indirekter Ansatz über das Kniescheibenband',name]),
+ ['Femur.femurmedial','Ursprung oberhalb des Knorrens','Medial head of gastrocnemius'],
+ ['Femur.femurlateral','Ursprung','Lateral head of gastrocnemius'],
+ ['Femur.femurlateral','Ursprung','Popliteus muscle'],
+ ['Tibia.tibiamedial','Ansatz hinten','Semimembranosus muscle'],
+ ['Tibia.tibialateral','Ursprung','Tibialis anterior muscle'],
+ ['Tibia.pes','Gemeinsame Ansatzregion','Sartorius muscle'],
+ ['Tibia.pes','Gemeinsame Ansatzregion','Gracilis muscle'],
+ ['Tibia.pes','Gemeinsame Ansatzregion','Semitendinosus muscle'],
+ ['Fibula.fibulakopf','Ansatz','Long head of biceps femoris'],
+ ['Fibula.fibulakopf','Ansatz','Short head of biceps femoris'],
+ ['Fibula.fibulakopf','Ursprung','Fibularis longus muscle'],
+ ['Fibula.fibulakopf','Ursprung','Soleus muscle'],
+
  ['Ilium.asis','Ursprung','Sartorius muscle'],
  ['Ilium.asis','Ursprung','Tensor fasciae latae'],
  ['Ilium.aiis','Ursprung des geraden Kopfes','Rectus femoris muscle'],
@@ -226,7 +246,24 @@ function showAttachment(bone,muscle,target){
  document.querySelector('aside').scrollTop=0;
  ui('selection').scrollIntoView({block:'nearest'});
 }
+const kneeNotes={
+ 'Tibia.pes':['Drei Sehnen','Schneidermuskel, schlanker Muskel und Halbsehnenmuskel setzen hier an der vorderen Innenseite des Schienbeins an. Markiert ist die gemeinsame Ansatzregion.'],
+ 'Tibia.tuberositas':['Kniescheibenband','Das Ligamentum patellae verbindet die Spitze der Kniescheibe mit der Schienbeinrauigkeit. Es überträgt die Kraft des Quadrizeps auf das Schienbein.'],
+ 'Patella':['Kniestreckung','Oben setzt die Quadrizepssehne an. Unten zieht das Kniescheibenband zur Schienbeinrauigkeit.'],
+ 'Femur.femurmedial':['Hinteres Kreuzband','Es verbindet die dem Gelenkzentrum zugewandte Fläche dieses Knorrens mit dem hinteren Bereich zwischen den Schienbeinknorren.'],
+ 'Femur.femurlateral':['Vorderes Kreuzband','Es verbindet die dem Gelenkzentrum zugewandte Fläche dieses Knorrens mit dem vorderen Bereich zwischen den Schienbeinknorren.'],
+ 'Fibula.fibulakopf':['Äußeres Seitenband','Das Außenband verläuft vom äußeren Knochenvorsprung oberhalb des Oberschenkelknorrens zum Wadenbeinköpfchen.'],
+ 'Tibia.tibiamedial':['Inneres Seitenband','Das Innenband zieht vom inneren Knochenvorsprung oberhalb des Oberschenkelknorrens zur Innenseite des oberen Schienbeins.']
+};
 function attachmentDetails(panel){
+ const note=kneeNotes[selected.base];
+ if(note){
+  const title=document.createElement('dt');
+  title.textContent=note[0];
+  const text=document.createElement('dd');
+  text.textContent=note[1];
+  panel.append(title,text);
+ }
  if(selected.base==='Ilium.piis'){
   const title=document.createElement('dt');
   title.textContent='Bandverbindung';
@@ -250,7 +287,7 @@ function attachmentDetails(panel){
   if(!target)continue;
   const bone=fromBone?selected:target;
   const muscle=fromBone?target:selected;
-  const label=fromBone?relation:relation+' am Knochen zeigen';
+  const label=fromBone?relation:relation+' zeigen';
   if(!groups.has(label)){
    const title=document.createElement('dt');
    title.textContent=label;
