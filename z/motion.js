@@ -596,9 +596,12 @@ function transform(bind,pose,previous,motion,mode,phase){
   const chestWrap=item.name.startsWith('Clavicular') ? .029+.013*smooth(motion.raise,1.2,2.7) : .024;
   const lowerTrap=item.name.startsWith('Ascending part of trapezius');
   const lat=bind.profile?.type==='lat';
-  const bladeTurn=lat||lowerTrap?pose.torso.clone().invert().multiply(pose.scapula).elements[8]:0;
+  const relativeBlade=lat||lowerTrap?pose.torso.clone().invert().multiply(pose.scapula):null;
+  const bladeTurn=relativeBlade?.elements[8]??0;
   const wrap=lat?smooth(motion.raise+2*Math.abs(bladeTurn),0,.22):0;
-  const glide=smooth(Math.abs(bladeTurn),.09,.185);
+  // Upward rotation lifts the blade off the lower ribs even when the arm
+  // reaches forward. Retraction alone should not pull the lumbar fibres.
+  const glide=smooth(Math.abs(relativeBlade?.elements[1]??0),.005,.095);
   const overhead=lat?smooth(motion.raise,1.65,2.52):0;
   for(const {from,to,indices,factors} of groups){
    const a=pose[from].elements,b=pose[to].elements;
