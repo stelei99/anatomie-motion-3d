@@ -5,10 +5,10 @@ const defaults = Object.keys(colors).slice(0,3);
 const regions = {
  Ganzkörper:[0,.86,1.96], Kopf:[0,1.55,.48], Schultergürtel:[0,1.37,.68], Schulter:[.16,1.37,.46],
  Ellenbogen:[.22,1.10,.42], Hand:[.28,.77,.36], Brust:[0,1.27,.68],
- Rücken:[0,1.2,.88], 'Hüfte und Gesäß':[0,.87,.62], Knie:[.09,.45,.4], Fuß:[.10,.11,.4]
+ Rücken:[0,1.2,.88], Becken:[0,.90,.44], 'Hüfte und Gesäß':[0,.87,.62], Knie:[.09,.45,.4], Fuß:[.10,.11,.4]
 };
 const german = {
- Humerus:'Oberarmknochen',Radius:'Speiche',Ulna:'Elle',Femur:'Oberschenkelknochen',Tibia:'Schienbein',Fibula:'Wadenbein',Patella:'Kniescheibe',Scapula:'Schulterblatt',Clavicle:'Schlüsselbein',Sacrum:'Kreuzbein',Sternum:'Brustbein',Calcaneus:'Fersenbein',Talus:'Sprungbein',Mandible:'Unterkiefer',
+ Humerus:'Oberarmknochen',Radius:'Speiche',Ulna:'Elle',Femur:'Oberschenkelknochen',Tibia:'Schienbein',Fibula:'Wadenbein',Patella:'Kniescheibe',Scapula:'Schulterblatt',Clavicle:'Schlüsselbein',Sacrum:'Kreuzbein',Coccyx:'Steißbein',Sternum:'Brustbein',Calcaneus:'Fersenbein',Talus:'Sprungbein',Mandible:'Unterkiefer',
  'Hip bone':'Hüftbein','Gluteus maximus':'Großer Gesäßmuskel','Gluteus medius':'Mittlerer Gesäßmuskel','Gluteus minimus':'Kleiner Gesäßmuskel','Latissimus dorsi':'Breiter Rückenmuskel',Brachialis:'Oberarmmuskel',Brachioradialis:'Oberarmspeichenmuskel',
  'Rectus femoris':'Gerader Oberschenkelmuskel','Vastus lateralis':'Äußerer breiter Oberschenkelmuskel','Vastus medialis':'Innerer breiter Oberschenkelmuskel','Vastus intermedius':'Mittlerer breiter Oberschenkelmuskel',Soleus:'Schollenmuskel','Tibialis anterior':'Vorderer Schienbeinmuskel',
  'Long head of biceps brachii':'Bizeps · langer Kopf','Short head of biceps brachii':'Bizeps · kurzer Kopf',
@@ -111,6 +111,7 @@ function refresh(){
  ui('selection').textContent=selected?.label||'Struktur antippen oder suchen';
  const detail=document.createElement('small');
  detail.textContent=selected?[selected.latin,selected.hit].filter(Boolean).join(' · '):'Ziehen zum Drehen · Zwei Finger zum Zoomen und Verschieben';
+ if(selected?.hipPart)detail.textContent+=' · Hüftbein · Grenzen schematisch';
  ui('selection').append(detail);
  muscleDetails();
  ui('hide').disabled=ui('solo').disabled=!selected;
@@ -202,6 +203,72 @@ async function fetchFile(path){
  if(!response.ok)throw Error(path+' · '+response.status);
  return response;
 }
+// The adult Z mesh has no seams. Approximate the three territories around
+// the acetabulum in rest coordinates and mirror the same landmarks bilaterally.
+const hipParts=[
+ {name:'Ilium',label:'Darmbein',latin:'Os ilium',color:0xf0dfbb,score:(y,z)=>y+.24*z},
+ {name:'Ischium',label:'Sitzbein',latin:'Os ischii',color:0x84bccc,score:(y,z)=>-y-.62*z},
+ {name:'Pubis',label:'Schambein',latin:'Os pubis',color:0xe9a583,score:(y,z)=>.98*z-.28*y}
+];
+function hipVertex(point,normal){
+ const y=point.y-.867;
+ const z=point.z+.006+.40*(.078-Math.abs(point.x));
+ return {point,normal,scores:hipParts.map(part=>part.score(y,z))};
+}
+// Clip at the score boundary, interpolating the original normals to keep
+// the surface smooth even where a triangle belongs to multiple regions.
+function clipHipFace(face,part,other){
+ const clipped=[];
+ let previous=face.at(-1);
+ for(const vertex of face){
+  const before=previous.scores[part]-previous.scores[other];
+  const after=vertex.scores[part]-vertex.scores[other];
+  if((before<0&&after>0)||(before>0&&after<0)){
+   const t=before/(before-after);
+   clipped.push(hipVertex(previous.point.clone().lerp(vertex.point,t),
+    previous.normal.clone().lerp(vertex.normal,t)));
+  }
+  if(after>=0)clipped.push(vertex);
+  previous=vertex;
+ }
+ return clipped;
+}
+function splitHip(item,side){
+ const source=item.meshes[0];
+ const {position,normal}=source.geometry.attributes;
+ const indices=source.geometry.index.array;
+ const vertices=Array.from({length:position.count},(_,i)=>hipVertex(
+  new THREE.Vector3().fromBufferAttribute(position,i),
+  new THREE.Vector3().fromBufferAttribute(normal,i)));
+ return hipParts.map((part,index)=>{
+  const points=[],normals=[];
+  for(let i=0;i<indices.length;i+=3){
+   let face=[vertices[indices[i]],vertices[indices[i+1]],vertices[indices[i+2]]];
+   for(let j=0;j<hipParts.length&&face.length;j++){
+    if(index!==j)face=clipHipFace(face,index,j);
+   }
+   for(let j=1;j+1<face.length;j++){
+    for(const vertex of [face[0],face[j],face[j+1]]){
+     points.push(vertex.point.x,vertex.point.y,vertex.point.z);
+     normals.push(vertex.normal.x,vertex.normal.y,vertex.normal.z);
+    }
+   }
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+  geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+  const material=source.material.clone();
+  material.color.setHex(part.color).convertSRGBToLinear();
+  const mesh=new THREE.Mesh(geometry,material);
+  mesh.name=source.name;
+  const name=part.name+item.name.slice(-2);
+  const label=part.label+side;
+  const key=[item.key,'becken',name,label,part.latin].join(' ').toLowerCase();
+  const region={name,label,latin:part.latin,key,meshes:[mesh],hipPart:true};
+  mesh.userData.item=region;
+  return region;
+ });
+}
 async function load(){
  const meta=await (await fetchFile('meta.json')).json();
  let count=0;
@@ -250,17 +317,23 @@ async function load(){
    const mesh=new THREE.Mesh(geometry,material);
    mesh.name=layer;
    mesh.userData.item=item;
-   scene.add(mesh);
+
    item.meshes.push(mesh);
   }
-  items.push(item);
+  const structures=base==='Hip bone'?splitHip(item,side):[item];
+  for(const structure of structures){
+   if(['Sacrum','Coccyx'].includes(structure.name))structure.key+=' becken';
+   scene.add(...structure.meshes);
+   items.push(structure);
+  }
  }
  if(cursor!==data.length)throw Error('Unvollständige Geometrie');
  initTraining();
  initMotion();
  const query=new URLSearchParams(location.search);
- if(query.get('fokus')==='schulterguertel'){
-  ui('focus').value='Schultergürtel';
+ const focus=query.get('fokus');
+ if(focus==='schulterguertel'||focus==='becken'){
+  ui('focus').value=focus==='becken'?'Becken':'Schultergürtel';
   if(query.get('ebene')==='knochen')layers=new Set(['Knochen']);
   frame();
  }
