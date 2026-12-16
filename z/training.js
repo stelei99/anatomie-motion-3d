@@ -164,6 +164,23 @@ function updateLoad(mode,pose){
  ui('loadBar').value=load;
  ui('loadText').textContent=focusLabels[Math.round(load*2)];
 }
+function alignRowSelection(){
+ if(!selected?.info||selected.hit!=='Muskeln')return;
+ const target=items.find(item=>item.name===selected.base+'.'+ui('rowSide').value);
+ if(!target||target===selected||target.role<0)return;
+ if(course?.muscle===selected){
+  // Mirror the isolated muscle and its attachment regions together.
+  hidden.add(selected);
+  course=new Map([...course].map(([bone,type])=>[
+   items.find(item=>item.name===bone.base+'.'+ui('rowSide').value),type
+  ]).filter(([bone])=>bone));
+  course.muscle=target;
+ }
+ if(isolated===selected)isolated=target;
+ hidden.delete(target);
+ selected=target;
+ selected.hit='Muskeln';
+}
 function renderRoles(mode){
  loadMeshes.length=0;
  ui('loadPanel').hidden=!isLateral(mode);
@@ -334,8 +351,9 @@ function attachmentDetails(panel){
 function muscleDetails(){
  const panel=ui('muscleDetails');
  panel.replaceChildren();
+ if(selected?.info&&!ui('muscleSide').disabled)ui('muscleSide').value=selected.name.endsWith('.r')?'r':'l';
  for(const button of ui('roleList').querySelectorAll('button')){
-  button.setAttribute('aria-pressed',String(selected?.base===button.dataset.base));
+  button.setAttribute('aria-pressed',String(selected?.name===button.dataset.base+'.'+ui('muscleSide').value));
  }
  if(!selected)return;
  if(selected.passive)panel.textContent='Schematische Ergänzung · '+selected.passive;
@@ -343,7 +361,7 @@ function muscleDetails(){
   attachmentDetails(panel);
   return;
  }
- if(!ui('muscleSide').disabled)ui('muscleSide').value=selected.name.endsWith('.r')?'r':'l';
+
  addCourseButton(panel,selected);
  const {action,origin,insertion}=selected.info;
  for(const [title,value] of [['Rolle',selected.emphasis===undefined?['Hauptmuskel','Hilfsmuskel','Stabilisator'][selected.role]:'Trainingsfokus · '+focusLabels[selected.emphasis]],['Funktion',action],['Ursprung',origin],['Ansatz',insertion]]){

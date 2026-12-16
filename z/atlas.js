@@ -104,14 +104,18 @@ function remember(){
  course=null;
 }
 function refresh(){
+ const rowing=ui('exercise').value==='rowone';
+ const softenFascia=rowing&&layers.has('Muskeln')&&!isolated;
+
  for(const item of items){
   for(const mesh of item.meshes){
    mesh.visible=layers.has(mesh.name)&&!hidden.has(item)&&(!isolated||isolated===item);
    mesh.material.emissive.setHex(0);
-   const translucent=course?.muscle===item;
+   const fascia=softenFascia&&mesh.name==='Faszien'&&item!==selected;
+   const translucent=course?.muscle===item||fascia;
    if(mesh.material.transparent!==translucent){
     mesh.material.transparent=translucent;
-    mesh.material.opacity=translucent?.56:1;
+    mesh.material.opacity=fascia ? .16 : translucent ? .56 : 1;
     mesh.material.depthWrite=!translucent;
     mesh.material.needsUpdate=true;
    }
@@ -139,6 +143,9 @@ function refresh(){
  detail.textContent=selected?[selected.latin,selected.hit].filter(Boolean).join(' · '):'Ziehen zum Drehen · Zwei Finger zum Zoomen und Verschieben';
  if(selected?.hipPart)detail.textContent+=' · Hüftbein · Grenzen schematisch';
  if(selected?.bonePart)detail.textContent+=' · Grenzen schematisch';
+ if(rowing&&selected?.info&&selected.role<0&&roles.rowone[0].test(selected.base)){
+  detail.textContent+=' · Gegenseite zum Zugarm';
+ }
  ui('selection').append(detail);
  muscleDetails();
  ui('hide').disabled=ui('solo').disabled=!selected;

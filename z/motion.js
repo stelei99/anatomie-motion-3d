@@ -745,6 +745,7 @@ function changeMode(){
  manualAngles={l:{},r:{}};
  displayAngle();
  renderRoles(mode);
+ if(mode==='rowone')alignRowSelection();
  refresh();
  applyMotion();
  ui('rowSide').hidden=mode!=='rowone';
@@ -760,10 +761,8 @@ function initMotion(){
  ui('exercise').disabled=ui('play').disabled=false;
  ui('exercise').onchange=changeMode;
  ui('rowSide').onchange=()=>{
-  ui('muscleSide').value=ui('rowSide').value;
-  const activeMuscle=selected?.role>=0?selected.base:null;
   renderRoles('rowone');
-  if(activeMuscle)selectMuscle(activeMuscle);
+  alignRowSelection();
   refresh();
   applyMotion();
  };
@@ -787,6 +786,7 @@ function initMotion(){
  };
  ui('neutral').onclick=()=>{manualAngles={l:{},r:{}};displayAngle();applyMotion()};
  const requested=new URLSearchParams(location.search).get('uebung');
+ if(new URLSearchParams(location.search).get('zugarm')==='r')ui('rowSide').value='r';
  if(Object.hasOwn(routines,requested))ui('exercise').value=requested;
  changeMode();
 }
