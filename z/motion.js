@@ -754,9 +754,54 @@ function changeMode(){
  if(backFocus[mode])return frame(mode==='cablepull'?2.25:2.86);
  frame(['squat','hinge','row','calf'].includes(mode)?1.2:undefined);
 }
+const exerciseGroups={
+ Brust:['chest','incline','decline','butterfly','fly','highlow','lowhigh','pullover'],
+ Rücken:['latwide','latclose','row','rowclose','rowwide','rowone','cablepull','facepull'],
+ Schultern:['lateral','lateralCable','front','press','reversefly','reverse'],
+ Arme:['curl'],
+ 'Beine und Gesäß':['squat','hinge','legExtension','legCurl','calf']
+};
+const lastMode={training:'squat',atlas:'atlas',learn:'atlas'};
+let area='';
+function setArea(next,requested){
+ if(next===area&&!requested)return;
+ if(area){
+  lastMode[area]=ui('exercise').value;
+  endQuiz();
+  clearView();
+ }
+ area=next;
+ for(const button of ui('areas').children){
+  button.disabled=false;
+  button.setAttribute('aria-pressed',String(button.value===area));
+  button.onclick=()=>setArea(button.value);
+ }
+ const picker=ui('exercise');
+ picker.replaceChildren();
+ if(area==='training'){
+  for(const [label,modes] of Object.entries(exerciseGroups)){
+   const group=document.createElement('optgroup');
+   group.label=label;
+   for(const mode of modes)group.append(new Option(routines[mode][0],mode));
+   picker.append(group);
+  }
+ }else{
+  picker.add(new Option(routines.atlas[0],'atlas'));
+  if(area==='atlas')picker.add(new Option(routines.manual[0],'manual'));
+ }
+ picker.value=requested||lastMode[area];
+ ui('motion').hidden=area==='learn';
+ ui('quiz').hidden=area!=='learn';
+ ui('quiz').open=area==='learn';
+ ui('instructions').hidden=area!=='training';
+ ui('instructions').open=matchMedia('(min-width:801px)').matches;
+ ui('settings').open=area==='atlas';
+ ui('finder').open=area==='atlas';
+ changeMode();
+}
 function initMotion(){
  for(const item of items)if(!item.anchors)bindItem(item);
- for(const [key,[label]] of Object.entries(routines))ui('exercise').add(new Option(label,key));
+
  for(const [key,[label]] of Object.entries(joints))ui('joint').add(new Option(label,key));
  ui('exercise').disabled=ui('play').disabled=false;
  ui('exercise').onchange=changeMode;
@@ -787,6 +832,12 @@ function initMotion(){
  ui('neutral').onclick=()=>{manualAngles={l:{},r:{}};displayAngle();applyMotion()};
  const requested=new URLSearchParams(location.search).get('uebung');
  if(new URLSearchParams(location.search).get('zugarm')==='r')ui('rowSide').value='r';
- if(Object.hasOwn(routines,requested))ui('exercise').value=requested;
- changeMode();
+ const params=new URLSearchParams(location.search);
+ if(requested&&Object.hasOwn(routines,requested)){
+  setArea(roles[requested]?'training':'atlas',requested);
+ }else if(params.get('bereich')==='lernen'){
+  setArea('learn');
+ }else{
+  setArea(params.has('fokus')||params.has('ebene')||params.get('bereich')==='anatomie'?'atlas':'training');
+ }
 }

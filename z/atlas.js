@@ -103,7 +103,24 @@ function remember(){
  stack.push({layers:new Set(layers),hidden:new Set(hidden),selected,isolated,course});
  course=null;
 }
+const presets={
+ Standard:defaults,
+ Muskulatur:['Muskeln','Sehnen'],
+ Skelett:['Knochen'],
+ Gelenke:['Knochen','Bänder','Menisken','Kapseln'],
+ 'Alle Strukturen':Object.keys(colors)
+};
+ui('preset').onchange=()=>{
+ remember();
+ layers=new Set(presets[ui('preset').value]);
+ hidden.clear();
+ isolated=selected=null;
+ endQuiz();
+ refresh();
+};
 function refresh(){
+ ui('preset').value=Object.keys(presets).find(key=>presets[key].length===layers.size&&presets[key].every(name=>layers.has(name)))||'';
+
  const rowing=ui('exercise').value==='rowone';
  const softenFascia=rowing&&layers.has('Muskeln')&&!isolated;
 
@@ -126,9 +143,7 @@ function refresh(){
     mesh.material.color.setHex(colors.Knochen).convertSRGBToLinear();
    }
    if(item===selected&&!translucent){
-    if(item.role>=0&&mesh.name==='Muskeln'){
-     mesh.material.emissive.copy(mesh.material.color).multiplyScalar(.35).addScalar(.09);
-    }else mesh.material.emissive.setHex(0x994400);
+    mesh.material.emissive.setHex(0xffbf00);
    }
   }
  }
@@ -148,6 +163,7 @@ function refresh(){
  }
  ui('selection').append(detail);
  muscleDetails();
+ ui('hide').hidden=ui('solo').hidden=!selected;
  ui('hide').disabled=ui('solo').disabled=!selected;
  ui('solo').textContent=isolated?'Umgebung zeigen':'Isolieren';
  ui('undo').disabled=!stack.length;
@@ -175,11 +191,10 @@ ui('undo').onclick=()=>{
  ({layers,hidden,selected,isolated,course}=stack.pop());
  refresh();
 };
-ui('reset').onclick=()=>{
+function clearView(){
  course=null;
  endQuiz();
- ui('exercise').selectedIndex=0;
- ui('exercise').onchange?.();
+
  layers=new Set(defaults);
  hidden.clear();
  stack.length=0;
@@ -187,8 +202,11 @@ ui('reset').onclick=()=>{
  ui('focus').selectedIndex=0;
  ui('search').value='';
  ui('hits').replaceChildren();
- frame();
- refresh();
+}
+ui('reset').onclick=()=>{
+ clearView();
+ ui('exercise').value=area==='training'?'squat':'atlas';
+ changeMode();
 };
 const ray=new THREE.Raycaster();
 let down;

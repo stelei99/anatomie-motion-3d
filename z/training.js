@@ -362,7 +362,13 @@ function muscleDetails(){
   return;
  }
 
- addCourseButton(panel,selected);
+ const overview=document.createElement('dl');
+ const attachments=document.createElement('details');
+ const summary=document.createElement('summary');
+ summary.textContent='Ursprung und Ansatz';
+ const landmarks=document.createElement('dl');
+ attachments.append(summary,landmarks);
+ panel.append(overview,attachments);
  const {action,origin,insertion}=selected.info;
  for(const [title,value] of [['Rolle',selected.emphasis===undefined?['Hauptmuskel','Hilfsmuskel','Stabilisator'][selected.role]:'Trainingsfokus · '+focusLabels[selected.emphasis]],['Funktion',action],['Ursprung',origin],['Ansatz',insertion]]){
   if(!value)continue;
@@ -370,7 +376,29 @@ function muscleDetails(){
   const description=document.createElement('dd');
   term.textContent=title;
   description.textContent=value;
-  panel.append(term,description);
+  const list=title==='Ursprung'||title==='Ansatz'?landmarks:overview;
+  list.append(term,description);
  }
- attachmentDetails(panel);
+ attachmentDetails(landmarks);
+ addCourseButton(panel,selected);
+ const related=document.createElement('details');
+ const heading=document.createElement('summary');
+ heading.textContent='Passende Übungen';
+ related.append(heading);
+ const base=selected.base;
+ const side=selected.name.slice(-1);
+ for(const [mode,rules] of Object.entries(roles)){
+  if(!rules[0].test(base)&&!rules[1].test(base))continue;
+  const button=document.createElement('button');
+  button.textContent=routines[mode][0];
+  button.onclick=()=>{
+   if(mode==='rowone')ui('rowSide').value=side;
+   setArea('training',mode);
+   ui('muscleSide').value=side;
+   selectMuscle(base);
+   ui('view').scrollIntoView({block:'center'});
+  };
+  related.append(button);
+ }
+ if(related.childElementCount>1)panel.append(related);
 }

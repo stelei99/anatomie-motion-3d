@@ -44,12 +44,12 @@ input[type=checkbox]{accent-color:#08a9ef;width:16px;height:16px;vertical-align:
 #focusLegend{font-size:13px;color:#d4e9f4}
 #focusLegend span{display:inline-flex;align-items:center;gap:4px}
 #focusLegend span::before{content:'';width:14px;height:12px;background:var(--red);border-radius:3px}
-canvas{height:65svh}
+canvas{height:clamp(320px,calc(100svh - 345px),68svh)}
 @media(max-width:800px){canvas{height:49svh;min-height:280px}#motion button,#motion select{padding:7px}}
 
 @media(min-width:801px){
  main{align-items:start;grid-template-columns:minmax(0,1fr) clamp(315px,30vw,380px)}
- aside{max-height:88svh;overflow:auto;scrollbar-color:#426780 #0c2b40}
+ aside{max-height:calc(100svh - 135px);overflow:auto;scrollbar-color:#426780 #0c2b40}
  section{position:sticky;top:8px}
 }
 #training{border-top:1px solid #335368;margin:12px 0;padding-top:12px}
@@ -71,8 +71,33 @@ dd{margin:0}
 #quiz{margin:8px 0}
 #quiz button{margin:3px;padding:6px;font-size:14px}
 #quiz p{margin:5px 0}
+[hidden]{display:none!important}
+#areas{max-width:510px;margin:0 auto 12px;padding:4px;background:#0b2b42;border-radius:13px;gap:4px}
+#areas button{flex:1;background:transparent;border:0;color:#bdd7e5;font-weight:600}
+#areas button[aria-pressed=true]{color:#052640;background:#ffcb05}
+summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
+#settings,#finder,#training{border-top:1px solid #335368;margin:12px 0 0}
+#preset,#kneeView{width:100%}
+#quiz{padding:0 12px 10px}
+#instructions summary{padding:2px 0;font-size:14px}
+#cue{padding:5px 0}
+#muscleDetails dl{margin:0}
+#muscleDetails details{margin:4px 0}
+#roleList button[aria-pressed=true]{background:#ffcb05}
+@media(max-width:800px){
+ #areas{margin-bottom:7px}
+ body>header{margin-bottom:7px}
+ canvas{height:clamp(290px,55svh,600px)}
+ #areas button{padding:8px 4px}
+ #training{margin-top:8px}
+}
 </style>
 <header><h1>Anatomie Motion 3D <b>· Z</b></h1><a href="../bewegungsanatomie.html">Bisherige Übungen</a></header>
+<nav id="areas" aria-label="Bereich">
+<button value="training" disabled>Training</button>
+<button value="atlas" disabled>Anatomie</button>
+<button value="learn" disabled>Lernen</button>
+</nav>
 <main>
 <section>
 <nav><select id="focus" aria-label="Körperregion"></select><button id="front">Vorne</button><button id="side">Seite</button><button id="back">Hinten</button></nav>
@@ -80,7 +105,7 @@ dd{margin:0}
 
 <div id="status">3D-Modell wird geladen …</div>
 <div id="motion">
-<div><select id="exercise" aria-label="Übung" disabled></select><button id="play" disabled>Abspielen</button></div>
+<div id="routine"><select id="exercise" aria-label="Übung" disabled></select><button id="play" disabled>Abspielen</button></div>
 <div id="playback" hidden><input type="range" min="0" max="100" value="0" id="phase" aria-label="Bewegung"><output id="percent"></output></div>
 <div id="manual" hidden><select id="joint" aria-label="Bewegung"></select><select id="limb" aria-label="Körperseite"><option value="both">Beide</option><option value="l">Links</option><option value="r">Rechts</option></select>
 <button id="neutral">Nullstellung</button></div>
@@ -88,30 +113,39 @@ dd{margin:0}
 <div id="loadPanel" hidden><span>Schulterlast</span><meter id="loadBar" min="0" max="1" aria-label="Relativer Hebelarm"></meter><b id="loadText"></b><small>Rot zeigt den geschätzten Hebelarm des Widerstands am Schultergelenk. Die Muskelaktivität kann abweichen.</small></div>
 <div id="focusLegend" hidden><b></b> · schematisch</div>
 <select id="rowSide" hidden aria-label="Zugarm"><option value="l">Linker Arm</option><option value="r">Rechter Arm</option></select>
-<small id="cue"></small>
+<details id="instructions"><summary>Ausführung</summary><small id="cue"></small></details>
 </div>
+<details id="quiz"><summary>Lernmodus</summary><div id="questions"></div><p id="question"></p><div id="answers"></div><small id="feedback" aria-live="polite"></small></details>
 </section>
 <aside>
 <div id="selection" aria-live="polite">Struktur antippen oder suchen<small>Ziehen zum Drehen · Zwei Finger zum Zoomen und Verschieben</small></div>
 <div class="actions"><button id="solo" disabled>Isolieren</button><button id="hide" disabled>Ausblenden</button><button id="undo" disabled>Zurück</button><button id="reset">Alles zurücksetzen</button></div>
-<details id="quiz"><summary>Lernmodus</summary><div id="questions"></div><p id="question"></p><div id="answers"></div><small id="feedback" aria-live="polite"></small></details>
-<dl id="muscleDetails"></dl>
+
+<div id="muscleDetails"></div>
 <div id="training" hidden>
 <header><strong>Was arbeitet mit?</strong><select id="muscleSide" aria-label="Körperseite für Muskelauswahl"><option value="l">Links</option><option value="r">Rechts</option></select></header>
 <div id="roleList"></div>
 <small>Die Farben zeigen typische Aufgaben der Muskeln. Die Belastung hängt von der Ausführung ab.</small>
 </div>
-<fieldset id="layers"><legend>Anatomische Ebenen</legend></fieldset>
-<button id="kneeView">Knie · Bänder und Menisken</button>
-<input type="search" id="search" placeholder="Muskel oder Knochen suchen" aria-label="Struktur suchen">
-<div id="hits"></div>
+<details id="settings">
+<summary>Ansicht und Einstellungen</summary>
+<select id="preset" aria-label="Anatomische Ansicht">
+<option value="" disabled>Eigene Auswahl</option>
+<option>Standard</option>
+<option>Muskulatur</option><option>Skelett</option><option>Gelenke</option><option>Alle Strukturen</option>
+</select>
+<details id="advanced"><summary>Einzelne Ebenen</summary>
+<fieldset id="layers"><legend>Anatomische Ebenen</legend></fieldset></details>
+<button id="kneeView">Knie · Bänder und Menisken</button></details>
+<details id="finder"><summary>Struktur suchen</summary><input type="search" id="search" placeholder="Muskel oder Knochen suchen" aria-label="Struktur suchen">
+<div id="hits"></div></details>
 </aside>
 </main>
 <footer>Modell für die Webansicht aufbereitet und eingefärbt · <a href="https://github.com/Z-Anatomy/Unity-app_Z-Anatomy/tree/PC-Version/Resources/Models">Z-Anatomy – The open source atlas of anatomy</a> · Bearbeitung unter <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a><br>BodyParts3D – The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a></footer>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
-<script src="training.js?v=11"></script>
-<script src="motion.js?v=23"></script>
+<script src="training.js?v=12"></script>
+<script src="motion.js?v=24"></script>
 <script src="study.js?v=2"></script>
-<script src="atlas.js?v=16"></script>
+<script src="atlas.js?v=17"></script>
 </html>
