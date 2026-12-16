@@ -122,7 +122,7 @@ function refresh(){
  ui('preset').value=Object.keys(presets).find(key=>presets[key].length===layers.size&&presets[key].every(name=>layers.has(name)))||'';
 
  const rowing=ui('exercise').value==='rowone';
- const softenFascia=rowing&&layers.has('Muskeln')&&!isolated;
+ const softenFascia=area==='training'&&layers.has('Muskeln')&&!isolated;
 
  for(const item of items){
   for(const mesh of item.meshes){
@@ -132,7 +132,7 @@ function refresh(){
    const translucent=course?.muscle===item||fascia;
    if(mesh.material.transparent!==translucent){
     mesh.material.transparent=translucent;
-    mesh.material.opacity=fascia ? .16 : translucent ? .56 : 1;
+    mesh.material.opacity=fascia ? .10 : translucent ? .56 : 1;
     mesh.material.depthWrite=!translucent;
     mesh.material.needsUpdate=true;
    }
@@ -215,7 +215,12 @@ canvas.onpointerup=e=>{
  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
  const rect=canvas.getBoundingClientRect();
  ray.setFromCamera({x:2*(e.clientX-rect.left)/rect.width-1,y:1-2*(e.clientY-rect.top)/rect.height},camera);
- const hit=ray.intersectObjects(scene.children.filter(m=>m.isMesh&&m.visible),false)[0];
+ const hits=ray.intersectObjects(scene.children.filter(m=>m.isMesh&&m.visible),false);
+ let hit=hits[0];
+ if(hit?.object.name==='Faszien'&&hit.object.material.transparent){
+  const beneath=hits.find(entry=>entry.object.name!=='Faszien');
+  if(beneath?.object.name==='Muskeln')hit=beneath;
+ }
  if(!hit)return;
  if(answerQuiz(hit.object.userData.item))return;
  selected=hit.object.userData.item;
