@@ -9,7 +9,8 @@ const routines = {
  rowclose:['Rudern · eng','Ziehe die Hände zum Bauch und führe die Ellenbogen dicht am Rumpf vorbei.'],
  rowwide:['Rudern · breit','Ziehe mit ausgestellten Ellenbogen zur Brust. Die Schulterblätter nähern sich einander.'],
  rowone:['Einarmiges Rudern','Ziehe den Ellenbogen zur Hüfte. Die andere Seite bleibt ruhig.'],
- pullover:['Überzüge in Rückenlage','Führe die Hände im Bogen von hinter dem Kopf über die Brust.'],
+ pullover:['Überzüge in Rückenlage','Führe die Hände im Bogen bis über die Brust. Das Gewicht zieht senkrecht nach unten.'],
+ cablepull:['Überzüge am Kabelzug · stehend','Ziehe die Hände mit leicht gebeugten Ellenbogen zu den Oberschenkeln. Der Zug kommt von vorn oben.'],
  facepull:['Face Pulls','Ziehe die Hände neben das Gesicht und drehe die Oberarme nach außen.'],
  reversefly:['Reverse Butterfly','Öffne die Arme auf Schulterhöhe und führe die Schulterblätter zusammen.'],
  row:['Vorgebeugtes Rudern','Die Oberarme ziehen nach hinten, die Ellenbogen beugen sich.'],
@@ -53,7 +54,8 @@ function exercisePose(mode,t){
   case 'rowclose':return {reach:78-104*t,curl:4+106*t,retract:t};
   case 'rowwide':return {spread:78,sweep:82-85*t,curl:5+87*t,retract:t};
   case 'rowone':return {shin:6,thigh:-20,lean:60,reach:60-86*t,curl:90*t,retract:t};
-  case 'pullover':return {reach:152-73*t,curl:10};
+  case 'pullover':return {reach:152-75*t,curl:12};
+  case 'cablepull':return {lean:15,shin:4,thigh:-5,reach:145-139*t,curl:10};
   case 'facepull':return {spread:90,sweep:83-67*t,curl:6+108*t,twist:48*t,retract:t};
   case 'reversefly':return {spread:90,sweep:81-79*t,curl:10,retract:t};
   case 'row':return {shin:6,thigh:-20,lean:56,reach:56-76*t,curl:78*t};
@@ -62,13 +64,13 @@ function exercisePose(mode,t){
   case 'front':return {reach:85*t};
   case 'press':return {overhead:72+85*t,curl:100-94*t};
   case 'reverse':return {shin:6,thigh:-20,lean:62,spread:72,sweep:60-57*t,curl:8};
-  case 'butterfly':return {spread:90,sweep:5+79*t,curl:30};
-  case 'highlow':return {spread:105,sweep:6+84*t,curl:15};
-  case 'lowhigh':return {spread:48,sweep:12+80*t,curl:15};
+  case 'butterfly':return {spread:90,sweep:5+75*t,curl:20};
+  case 'highlow':return {spread:105,sweep:6+78*t,curl:15};
+  case 'lowhigh':return {spread:48,sweep:12+72*t,curl:15};
   case 'incline':
   case 'decline':
   case 'chest':return {spread:64,sweep:-12+90*t,curl:104*(1-t)};
-  case 'fly':return {spread:82,sweep:4+83*t,curl:9};
+  case 'fly':return {spread:82,sweep:4+82*t,curl:9};
   case 'calf':return {heel:21*t};
   default:return {};
  }
@@ -144,7 +146,7 @@ function shoulderGirdle(torso,arm,sign,a){
 }
 // Match the centre of the third metacarpal to the chest and eye landmarks
 // before rotating into the supine view. Rotate the whole chain at the shoulder.
-function guideBenchPress(sign,t,arm,forearm,hand,path){
+function guideBenchPress(sign,t,arm,forearm,radius,hand,path){
  const shoulder=shoulderCenter(sign);
  const palm=new THREE.Vector3(sign*.270,.806,.025).applyMatrix4(hand);
  const reach=palm.sub(shoulder);
@@ -156,7 +158,7 @@ function guideBenchPress(sign,t,arm,forearm,hand,path){
  const rotation=new THREE.Quaternion().setFromUnitVectors(reach.normalize(),target.normalize());
  const correction=new THREE.Matrix4().makeRotationFromQuaternion(rotation);
  correction.setPosition(shoulder.clone().sub(shoulder.applyMatrix4(correction)));
- for(const segment of [arm,forearm,hand])segment.premultiply(correction);
+ for(const segment of [arm,forearm,radius,hand])segment.premultiply(correction);
 }
 function matrices(side,mode,t,workingSide='l'){
  if(mode==='rowone'&&side!==workingSide)t=0;
@@ -186,24 +188,24 @@ function matrices(side,mode,t,workingSide='l'){
  const arm=upperArm(torso,sign,a);
  const {clavicle,scapula}=shoulderGirdle(torso,arm,sign,a);
  const forearm=arm.clone().multiply(bend(-(a.curl||0),...elbowAxis));
- const hand=forearm.clone();
+ // The radius and carpus turn together about the radial and ulnar heads.
+ const radius=forearm.clone();
  if(!free&&mode!=='atlas'){
-  // Turn the palm inward around the long axis of the distal forearm.
-  const wrist=new THREE.Vector3(sign*.259,.856,-.006);
-  const axis=new THREE.Vector3(-sign*.04,.241,-.034).normalize();
+  const ulnarHead=new THREE.Vector3(sign*.246,.864,.014);
+  const axis=new THREE.Vector3(sign*.238,1.086,-.030).sub(ulnarHead).normalize();
   const turn=new THREE.Matrix4().makeRotationAxis(axis,-sign*80*rad);
-  turn.setPosition(wrist.clone().sub(wrist.applyMatrix4(turn)));
-  hand.multiply(turn);
+  turn.setPosition(ulnarHead.clone().sub(ulnarHead.applyMatrix4(turn)));
+  radius.multiply(turn);
  }
- hand.multiply(pivot('Z',sign*(a.wrist||0),sign*.26,.856,-.006));
+ const hand=radius.clone().multiply(pivot('Z',sign*(a.wrist||0),sign*.26,.858,.017));
  const bench=benchPaths[mode];
- if(bench)guideBenchPress(sign,t,arm,forearm,hand,bench);
+ if(bench)guideBenchPress(sign,t,arm,forearm,radius,hand,bench);
  if(mode==='highlow'){
   const center=shoulderCenter(sign);
   const downward=bend(18,center.y,center.z);
-  for(const segment of [arm,forearm,hand])segment.premultiply(downward);
+  for(const segment of [arm,forearm,radius,hand])segment.premultiply(downward);
  }
- const segments={torso,head,clavicle,scapula,arm,forearm,hand,thigh,shin,kneecap,foot};
+ const segments={torso,head,clavicle,scapula,arm,forearm,radius,hand,thigh,shin,kneecap,foot};
  if(lyingDown(mode)){
   const supine=bend(-90+(bench?.tilt??0),.86,0);
   for(const segment of Object.values(segments))segment.premultiply(supine);
@@ -230,7 +232,8 @@ function binding(item){
  if(/^Femur\./.test(name))return 'thigh';
  if(/^(Tibia|Fibula)\./.test(name))return 'shin';
  if(/^Humerus\./.test(name))return 'arm';
- if(/^(Radius|Ulna)\./.test(name))return 'forearm';
+ if(/^Radius\./.test(name))return 'radius';
+ if(/^Ulna\./.test(name))return 'forearm';
  if(max.y<.16)return 'foot';
  if(max.y<.515&&min.y<.37)return bone?'shin':'calf';
  if((min.y<.79&&outer<.19)||/quadratus femoris|trochanteric|gluteus|piriformis|iliotibial|tensor fasciae|obturator|gemellus/i.test(name)){
@@ -731,7 +734,7 @@ function changeMode(){
  applyMotion();
  ui('rowSide').hidden=mode!=='rowone';
 
- if(backFocus[mode])return frame(mode==='pullover'?1.4:2.86);
+ if(backFocus[mode])return frame(mode==='cablepull'?2.25:2.86);
  frame(['squat','hinge','row','calf'].includes(mode)?1.2:undefined);
 }
 function initMotion(){

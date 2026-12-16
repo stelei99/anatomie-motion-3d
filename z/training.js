@@ -96,7 +96,7 @@ const backFocus={
  rowclose:  [2,1,0,1,0],
  rowone:    [2,1,0,1,1],
  rowwide:   [0,2,1,2,2],
- pullover:  [2],
+ cablepull: [2],
  facepull:  [undefined,2,1,1,2,2],
  reversefly:[0,2,1,1,2],
  reverse:   [0,2,1,1,2]
@@ -104,8 +104,10 @@ const backFocus={
 for(const mode of ['latwide','latclose','rowclose','rowone','rowwide'])roles[mode]=roles.row;
 roles.reversefly=roles.reverse;
 roles.facepull=[/^Rhomboid|^Scapular spinal|^Transverse part|^Ascending part|^Infraspinatus/,roles.row[1],/^Rectus abdominis|^Longissimus/];
-roles.pullover=[/^Latissimus/,/pectoralis major|^Long head of triceps/,/^Infraspinatus|^Rectus abdominis/];
+roles.pullover=[/pectoralis major|^Latissimus/,/^Teres major|^Long head of triceps/,/^Infraspinatus|^Rectus abdominis/];
+roles.cablepull=[/^Latissimus/,/^Teres major|^Long head of triceps|^Sternocostal head|Abdominal part of pectoralis major/,/^Rectus abdominis|^Longissimus/];
 const chestFocus={
+ pullover:[0,2,2],
  chest:[1,2,1],incline:[2,1,0],decline:[0,1,2],
  butterfly:[1,2,1],fly:[1,2,1],highlow:[0,1,2],lowhigh:[2,1,0]
 };
@@ -145,7 +147,7 @@ function renderRoles(mode){
  const back=backFocus[mode];
  const focus=back||chestFocus[mode];
  const workingSide=mode==='rowone'?ui('rowSide').value:'l';
- ui('focusLegend').querySelector('b').textContent=back?'Rückenfokus':'Brustfokus';
+ ui('focusLegend').querySelector('b').textContent=mode==='pullover'?'Brust und Rücken':back?'Rückenfokus':'Brustfokus';
  ui('focusLegend').hidden=!focus;
  ui('training').hidden=!rules;
  const buttons=ui('roleList');
@@ -155,6 +157,7 @@ function renderRoles(mode){
   if(mode==='rowone'&&item.role>=0&&item.role<2&&!item.name.endsWith('.'+workingSide))item.role=-1;
   const part=back?backParts.findIndex(pattern=>pattern.test(item.base)):item.base.startsWith('Clavicular')?0:item.base.startsWith('Sternocostal')?1:2;
   item.emphasis=focus&&item.role===0?focus[part]:undefined;
+  if(mode==='pullover'&&(item.base.startsWith('Latissimus')||item.role===1))item.emphasis=1;
   const color=focusReds[item.emphasis]??(rules?(roleColors[item.role]??0xb89c99):colors.Muskeln);
   for(const mesh of item.meshes){
    if(mesh.name==='Muskeln')mesh.material.color.setHex(color).convertSRGBToLinear();

@@ -58,9 +58,17 @@ function frame(angle){
  const [x,y,h] = regions[key];
  followPoint=key==='Ganzkörper'?null:new THREE.Vector3(x,y,0);
  const mode=ui('exercise').value;
+ if(key==='Ganzkörper'&&mode==='cablepull'){
+  aim(new THREE.Vector3(0,.94,.18),Math.max(2.24,1.48/camera.aspect),angle??2.25);
+  return;
+ }
+ if(key==='Ganzkörper'&&mode==='pullover'){
+  aim(new THREE.Vector3(0,1.12,-.19),Math.max(1.95,2.52/camera.aspect),angle??1.25,.78);
+  return;
+ }
  if(lyingDown(mode)){
   const target=followPoint?posedPoint(key,followPoint):new THREE.Vector3(0,1.09,-.06);
-  const height=followPoint?Math.max(h,h*.8/camera.aspect):Math.max(mode==='pullover'?2.55:2.12,(mode==='fly'?2.1:1.55)/camera.aspect);
+  const height=followPoint?Math.max(h,h*.8/camera.aspect):Math.max(2.12,(mode==='fly'?2.1:1.55)/camera.aspect);
   aim(target,height,angle??.68,.64);
   return;
  }
