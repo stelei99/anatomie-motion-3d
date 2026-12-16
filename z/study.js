@@ -23,10 +23,14 @@ function addKneeStructures(){
    return item;
   }
   for(const [title,latin,start,end,width,note] of kneeBands){
-   const geometry=new THREE.CylinderGeometry(width/1000,width/1000,1,14);
+   const medial=latin==='Ligamentum collaterale tibiale';
+   const geometry=medial?new THREE.PlaneGeometry(1,1,8,36):new THREE.CylinderGeometry(width/1000,width/1000,1,14);
    const item=register(title,latin,'Bänder',geometry,note);
    item.anchors=[point(start),point(end)];
-   movingBands.push({item,side});
+   // Guide the broad medial band around the tibial plateau and down the shaft.
+   const guides=medial?[[33,431,-36],[35,419,-35],[39,406,-34],
+    [43,399,-33],[51,387,-32],[56,374,-30]].map(point):null;
+   movingBands.push({item,side,guides});
   }
   for(const medial of [true,false]){
    const arc=medial?Math.PI*1.35:Math.PI*1.65;
@@ -43,12 +47,40 @@ function addKneeStructures(){
  ui('kneeView').onclick=showKnee;
  initQuiz();
 }
+function shapeMedialBand(geometry,side,path){
+ const position=geometry.attributes.position;
+ const curve=new THREE.CatmullRomCurve3(path);
+ const inward=new THREE.Vector3(side==='l'?-1:1,0,0);
+ const across=new THREE.Vector3();
+ const vertex=new THREE.Vector3();
+ const {widthSegments:cols,heightSegments:rows}=geometry.parameters;
+ for(let row=0;row<=rows;row++){
+  const t=row/rows;
+  const center=curve.getPoint(t);
+  across.crossVectors(inward,curve.getTangent(t)).normalize();
+  const halfWidth=.005+.002*Math.sin(Math.PI*t);
+  for(let col=0;col<=cols;col++){
+   const u=2*col/cols-1;
+   vertex.copy(center).addScaledVector(across,u*halfWidth)
+    .addScaledVector(inward,.0012*(1-u*u));
+   position.setXYZ(row*(cols+1)+col,vertex.x,vertex.y,vertex.z);
+  }
+ }
+ position.needsUpdate=true;
+ geometry.computeVertexNormals();
+ geometry.boundingBox=geometry.boundingSphere=null;
+}
 function updateLigaments(poses){
  const up=new THREE.Vector3(0,1,0);
- for(const {item,side} of movingBands){
+ for(const {item,side,guides} of movingBands){
   const [mesh]=item.meshes;
   const start=item.anchors[0].clone().applyMatrix4(poses[side].thigh);
   const end=item.anchors[1].clone().applyMatrix4(poses[side].shin);
+  if(guides){
+   const points=guides.map(point=>point.clone().applyMatrix4(poses[side].shin));
+   shapeMedialBand(mesh.geometry,side,[start,...points,end]);
+   continue;
+  }
   mesh.position.lerpVectors(start,end,.5);
   mesh.scale.y=start.distanceTo(end);
   mesh.quaternion.setFromUnitVectors(up,end.sub(start).normalize());
