@@ -1,6 +1,6 @@
 'use strict';
 const ui = id => document.getElementById(id);
-const colors = {Muskeln:0xc55354, Knochen:0xf0dfbb, Sehnen:0xf9ebe6, Bänder:0xd9b782, Faszien:0xc9dce9, Schleimbeutel:0x48bfca, Kapseln:0x83a8c9};
+const colors = {Muskeln:0xc55354, Knochen:0xf0dfbb, Sehnen:0xf9ebe6, Bänder:0xd9b782, Faszien:0xc9dce9, Schleimbeutel:0x48bfca, Kapseln:0x83a8c9, Menisken:0x71c8db};
 const defaults = Object.keys(colors).slice(0,3);
 const regions = {
  Ganzkörper:[0,.86,1.96], Kopf:[0,1.55,.48], Schultergürtel:[0,1.37,.68], Schulter:[.16,1.37,.46],
@@ -66,6 +66,10 @@ function frame(angle){
   aim(new THREE.Vector3(0,1.12,-.19),Math.max(1.95,2.52/camera.aspect),angle??1.25,.78);
   return;
  }
+ if(key==='Ganzkörper'&&(mode==='legExtension'||mode==='legCurl')){
+  aim(new THREE.Vector3(0,.99,.33),Math.max(1.62,1.58/camera.aspect),angle??1.25);
+  return;
+ }
  if(lyingDown(mode)){
   const target=followPoint?posedPoint(key,followPoint):new THREE.Vector3(0,1.09,-.06);
   const height=followPoint?Math.max(h,h*.8/camera.aspect):Math.max(2.12,(mode==='fly'?2.1:1.55)/camera.aspect);
@@ -76,8 +80,8 @@ function frame(angle){
   aim(new THREE.Vector3(0,1.05,0),Math.max(2.36,1.25/camera.aspect),angle??.3);
   return;
  }
- if(key==='Ganzkörper' && (['lateral','reverse','reversefly','facepull','rowwide','butterfly','highlow','lowhigh'].includes(mode))){
-  aim(new THREE.Vector3(0,.86,0),Math.max(h,2/camera.aspect),angle??0);
+ if(key==='Ganzkörper' && (['lateral','lateralCable','reverse','reversefly','facepull','rowwide','butterfly','highlow','lowhigh'].includes(mode))){
+  aim(new THREE.Vector3(0,.86,0),Math.max(h,2/camera.aspect),angle??(isLateral(mode) ? .45 : 0),isLateral(mode) ? .42 : 0);
   return;
  }
  const width = key==='Ganzkörper'?(mode==='rowone'?1.32:.78):h*.8;
@@ -96,14 +100,28 @@ function resize(){
 resize();
 new ResizeObserver(resize).observe(canvas);
 function remember(){
- stack.push({layers:new Set(layers),hidden:new Set(hidden),selected,isolated});
+ stack.push({layers:new Set(layers),hidden:new Set(hidden),selected,isolated,course});
+ course=null;
 }
 function refresh(){
  for(const item of items){
   for(const mesh of item.meshes){
    mesh.visible=layers.has(mesh.name)&&!hidden.has(item)&&(!isolated||isolated===item);
    mesh.material.emissive.setHex(0);
-   if(item===selected){
+   const translucent=course?.muscle===item;
+   if(mesh.material.transparent!==translucent){
+    mesh.material.transparent=translucent;
+    mesh.material.opacity=translucent?.56:1;
+    mesh.material.depthWrite=!translucent;
+    mesh.material.needsUpdate=true;
+   }
+   if(course?.has(item)){
+    mesh.material.emissive.setHex(course.get(item)==='Ursprung'?0x006aff:0xffb400);
+    mesh.material.color.setHex(0x161616);
+   }else if(mesh.name==='Knochen'){
+    mesh.material.color.setHex(colors.Knochen).convertSRGBToLinear();
+   }
+   if(item===selected&&!translucent){
     if(item.role>=0&&mesh.name==='Muskeln'){
      mesh.material.emissive.copy(mesh.material.color).multiplyScalar(.35).addScalar(.09);
     }else mesh.material.emissive.setHex(0x994400);
@@ -147,10 +165,12 @@ for(const layer in colors){
 ui('solo').onclick=()=>{remember();isolated=isolated?null:selected;refresh()};
 ui('hide').onclick=()=>{remember();hidden.add(selected);isolated=selected=null;refresh()};
 ui('undo').onclick=()=>{
- ({layers,hidden,selected,isolated}=stack.pop());
+ ({layers,hidden,selected,isolated,course}=stack.pop());
  refresh();
 };
 ui('reset').onclick=()=>{
+ course=null;
+ endQuiz();
  ui('exercise').selectedIndex=0;
  ui('exercise').onchange?.();
  layers=new Set(defaults);
@@ -172,6 +192,7 @@ canvas.onpointerup=e=>{
  ray.setFromCamera({x:2*(e.clientX-rect.left)/rect.width-1,y:1-2*(e.clientY-rect.top)/rect.height},camera);
  const hit=ray.intersectObjects(scene.children.filter(m=>m.isMesh&&m.visible),false)[0];
  if(!hit)return;
+ if(answerQuiz(hit.object.userData.item))return;
  selected=hit.object.userData.item;
  selected.hit=hit.object.name;
  refresh();
@@ -298,11 +319,13 @@ const humerusParts={
  greater:['Großer Oberarmhöcker','Tuberculum majus','Großer Höcker'],
  lesser:['Kleiner Oberarmhöcker','Tuberculum minus','Kleiner Höcker'],
  groove:['Bizepssehnenrinne','Sulcus intertubercularis','Bizepsrinne'],
+ delta:['Deltarauigkeit','Tuberositas deltoidea'],
  body:['Übriger Oberarmknochen','Humerus']
 };
 // Approximate the proximal surface on the Z mesh in millimetres. The
 // anterior groove runs slightly laterally as it descends towards the shaft.
 function humerusRegion(x,y,z){
+ if(y>1230&&y<1274&&x>194&&z> -44&&z< -16)return 'delta';
  const grooveX=179+.15*(1380-y);
  if(y>1328 && y<1396 && z> -19 && Math.abs(x-grooveX)<4.2)return 'groove';
  if(y<=1361)return 'body';
@@ -484,6 +507,7 @@ async function load(){
   }
  }
  if(cursor!==data.length)throw Error('Unvollständige Geometrie');
+ addKneeStructures();
  initTraining();
  initMotion();
  const query=new URLSearchParams(location.search);
@@ -491,7 +515,9 @@ async function load(){
  const upperArm=Object.hasOwn(humerusParts,focus);
  const landmark=items.find(item=>item.bonePart===focus&&focus!=='body'&&
   /^(Ilium|Ischium|Femur|Tibia|Fibula)\./.test(item.name)&&item.name.endsWith('.l'));
- if(landmark){
+ if(focus==='knie'){
+  showKnee();
+ }else if(landmark){
   const knee=Object.hasOwn(kneeViews,focus);
   ui('focus').value=knee?'Knie':'Becken';
   if(query.get('ebene')==='knochen')layers=new Set(['Knochen']);

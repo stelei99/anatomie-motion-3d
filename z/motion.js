@@ -14,7 +14,10 @@ const routines = {
  facepull:['Face Pulls','Ziehe die Hände neben das Gesicht und drehe die Oberarme nach außen.'],
  reversefly:['Reverse Butterfly','Öffne die Arme auf Schulterhöhe und führe die Schulterblätter zusammen.'],
  row:['Vorgebeugtes Rudern','Die Oberarme ziehen nach hinten, die Ellenbogen beugen sich.'],
- lateral:['Seitheben','Die Oberarme heben sich seitlich an.'],
+ lateral:['Seitheben · Kurzhanteln','Die Hanteln ziehen senkrecht nach unten. Der Hebelarm wächst bis zur Schulterhöhe.'],
+ lateralCable:['Seitheben · Kabelzug','Tiefe Rolle auf der Gegenseite. Der schräge Zug belastet die Schulter schon unten.'],
+ legExtension:['Beinstrecken · sitzend','Strecke die Knie, während die Oberschenkel ruhig bleiben.'],
+ legCurl:['Beinbeugen · sitzend','Ziehe die Fersen im Bogen unter die Knie.'],
  front:['Frontheben','Die Arme heben sich nach vorne.'],
  press:['Schulterdrücken','Von hinten sichtbar: Die unteren Schulterblattwinkel drehen beim Hochdrücken nach außen.'],
  reverse:['Reverse Fly','In der Vorneigung öffnen sich die Arme seitlich. Die Ellenbogen bleiben leicht gebeugt.'],
@@ -60,6 +63,7 @@ function exercisePose(mode,t){
   case 'reversefly':return {spread:90,sweep:81-79*t,curl:10,retract:t};
   case 'row':return {shin:6,thigh:-20,lean:56,reach:56-76*t,curl:78*t};
   case 'curl':return {curl:105*t};
+  case 'lateralCable':
   case 'lateral':return {raise:78*t};
   case 'front':return {reach:85*t};
   case 'press':return {overhead:72+85*t,curl:100-94*t};
@@ -170,7 +174,15 @@ function matrices(side,mode,t,workingSide='l'){
  const kneeCenter=kneeAxis(flexion*rad);
  const ankleCenter=ankleAxis(footAngle*rad);
  let foot,shin,thigh,torso,kneecap;
- if(free){
+ if(mode==='legExtension'||mode==='legCurl'){
+  const progress=mode==='legCurl'?t:1-t;
+  const angle=(5+85*progress)*rad;
+  torso=new THREE.Matrix4();
+  thigh=bend(-90,.86,-.025);
+  shin=thigh.clone().multiply(bend(angle/rad,...kneeAxis(angle)));
+  kneecap=thigh.clone().multiply(bend(.52*angle/rad,...kneeAxis(angle)));
+  foot=shin.clone();
+ }else if(free){
   torso=bend(a.lean||0,.86,-.025);
   thigh=bend(-(a.hip||0),.86,-.025);
   shin=thigh.clone().multiply(bend(flexion,...kneeCenter));
@@ -218,6 +230,7 @@ function posedPoint(key,point){
 }
 // Classify whole bones rigidly. Soft tissues share the adjacent segment transforms.
 function binding(item){
+ if(item.segment)return item.segment;
  const geometry=item.meshes[0].geometry;
  geometry.computeBoundingBox();
  const {min,max}=geometry.boundingBox;
@@ -539,7 +552,7 @@ function deltoidOrigin(name,sign){
   name.startsWith('Acromial')?new THREE.Vector3(sign*.175,1.41,-.04):
   new THREE.Vector3(sign*.133,1.383,-.088);
 }
-function deformPressDeltoid(bind,pose,out){
+function deformGuidedDeltoid(bind,pose,out){
  const sign=bind.side==='l'?1:-1;
  const origin=deltoidOrigin(bind.item.name,sign);
  const insertion=new THREE.Vector3(sign*.212,1.268,-.029);
@@ -587,8 +600,8 @@ function transform(bind,pose,previous,motion,mode,phase){
  }
  bind.deformed=true;
  const out=position.array;
- if(mode==='press'&&bind.profile?.type==='deltoid'){
-  deformPressDeltoid(bind,pose,out);
+ if((mode==='press'||isLateral(mode))&&bind.profile?.type==='deltoid'){
+  deformGuidedDeltoid(bind,pose,out);
  }else{
   // During overhead rotation the distal fibres turn later around the deltoid.
   // The abdominal and sternocostal fibres share the same path to the arm.
@@ -684,6 +697,8 @@ function applyMotion(){
  const previous=poses;
  const workingSide=ui('rowSide').value;
  poses={l:matrices('l',mode,t,workingSide),r:matrices('r',mode,t,workingSide)};
+ updateLoad(mode,poses.l);
+ updateLigaments(poses);
  const motion={l:jointMotion(poses.l),r:jointMotion(poses.r)};
  for(const bind of binds)transform(bind,poses[bind.side],previous[bind.side],motion[bind.side],mode,t);
  if(before){
@@ -734,11 +749,12 @@ function changeMode(){
  applyMotion();
  ui('rowSide').hidden=mode!=='rowone';
 
+ if(mode==='legExtension'||mode==='legCurl')return frame(1.25);
  if(backFocus[mode])return frame(mode==='cablepull'?2.25:2.86);
  frame(['squat','hinge','row','calf'].includes(mode)?1.2:undefined);
 }
 function initMotion(){
- for(const item of items)bindItem(item);
+ for(const item of items)if(!item.anchors)bindItem(item);
  for(const [key,[label]] of Object.entries(routines))ui('exercise').add(new Option(label,key));
  for(const [key,[label]] of Object.entries(joints))ui('joint').add(new Option(label,key));
  ui('exercise').disabled=ui('play').disabled=false;

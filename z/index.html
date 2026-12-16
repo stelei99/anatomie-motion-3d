@@ -66,6 +66,11 @@ dd{margin:0}
 #muscleDetails button{padding:6px 9px;margin:3px 4px 2px 0;font-size:14px}
 #selection{font-weight:600}
 #selection small{font-weight:400}
+#loadBar{flex:1;min-width:50px;height:18px}
+#loadBar::-webkit-meter-optimum-value{background:linear-gradient(90deg,#ffa19b,#f24448,#a00623)}
+#quiz{margin:8px 0}
+#quiz button{margin:3px;padding:6px;font-size:14px}
+#quiz p{margin:5px 0}
 </style>
 <header><h1>Anatomie Motion 3D <b>· Z</b></h1><a href="../bewegungsanatomie.html">Bisherige Übungen</a></header>
 <main>
@@ -80,6 +85,7 @@ dd{margin:0}
 <div id="manual" hidden><select id="joint" aria-label="Bewegung"></select><select id="limb" aria-label="Körperseite"><option value="both">Beide</option><option value="l">Links</option><option value="r">Rechts</option></select>
 <button id="neutral">Nullstellung</button></div>
 <div id="angles" hidden><input type="range" id="angle" aria-label="Gelenkwinkel"><output id="degrees"></output></div>
+<div id="loadPanel" hidden><span>Schulterlast</span><meter id="loadBar" min="0" max="1" aria-label="Relativer Hebelarm"></meter><b id="loadText"></b><small>Rot zeigt den geschätzten Hebelarm des Widerstands am Schultergelenk. Die Muskelaktivität kann abweichen.</small></div>
 <div id="focusLegend" hidden><b></b> · schematisch</div>
 <select id="rowSide" hidden aria-label="Zugarm"><option value="l">Linker Arm</option><option value="r">Rechter Arm</option></select>
 <small id="cue"></small>
@@ -88,6 +94,7 @@ dd{margin:0}
 <aside>
 <div id="selection" aria-live="polite">Struktur antippen oder suchen<small>Ziehen zum Drehen · Zwei Finger zum Zoomen und Verschieben</small></div>
 <div class="actions"><button id="solo" disabled>Isolieren</button><button id="hide" disabled>Ausblenden</button><button id="undo" disabled>Zurück</button><button id="reset">Alles zurücksetzen</button></div>
+<details id="quiz"><summary>Lernmodus</summary><div id="questions"></div><p id="question"></p><div id="answers"></div><small id="feedback" aria-live="polite"></small></details>
 <dl id="muscleDetails"></dl>
 <div id="training" hidden>
 <header><strong>Was arbeitet mit?</strong><select id="muscleSide" aria-label="Körperseite für Muskelauswahl"><option value="l">Links</option><option value="r">Rechts</option></select></header>
@@ -95,6 +102,7 @@ dd{margin:0}
 <small>Die Farben zeigen typische Aufgaben der Muskeln. Die Belastung hängt von der Ausführung ab.</small>
 </div>
 <fieldset id="layers"><legend>Anatomische Ebenen</legend></fieldset>
+<button id="kneeView">Knie · Bänder und Menisken</button>
 <input type="search" id="search" placeholder="Muskel oder Knochen suchen" aria-label="Struktur suchen">
 <div id="hits"></div>
 </aside>
@@ -102,7 +110,8 @@ dd{margin:0}
 <footer>Modell für die Webansicht aufbereitet und eingefärbt · <a href="https://github.com/Z-Anatomy/Unity-app_Z-Anatomy/tree/PC-Version/Resources/Models">Z-Anatomy – The open source atlas of anatomy</a> · Bearbeitung unter <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a><br>BodyParts3D – The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a></footer>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
-<script src="training.js?v=9"></script>
-<script src="motion.js?v=21"></script>
-<script src="atlas.js?v=14"></script>
+<script src="training.js?v=10"></script>
+<script src="motion.js?v=22"></script>
+<script src="study.js?v=1"></script>
+<script src="atlas.js?v=15"></script>
 </html>

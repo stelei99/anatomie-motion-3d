@@ -84,6 +84,9 @@ const roles={
  front:[/^Clavicular part/,/^Clavicular head|^Serratus|^Ascending part|^Descending part/,/^Infraspinatus|^Rectus abdominis/],
  calf:[/gastrocnemius|^Soleus/,/^Fibularis longus/,/^Tibialis posterior/]
 };
+roles.lateralCable=roles.lateral;
+roles.legExtension=[/^Rectus femoris|^Vastus/,/^Articularis genus/,/^Rectus abdominis/];
+roles.legCurl=[/^Semitendinosus|^Semimembranosus|head of biceps femoris/,/gastrocnemius|^Sartorius|^Gracilis/,/^Rectus abdominis/];
 roles.incline=roles.decline=roles.chest;
 roles.butterfly=roles.highlow=roles.lowhigh=roles.fly;
 // Qualitative emphasis, ordered by upper, middle and lower chest fibres.
@@ -142,7 +145,28 @@ function selectMuscle(base){
  document.querySelector('aside').scrollTop=0;
  ui('selection').scrollIntoView({block:'nearest'});
 }
+function isLateral(mode){
+ return mode==='lateral'||mode==='lateralCable';
+}
+const loadMeshes=[];
+const loadPalette=focusReds.map(hex=>new THREE.Color(hex).convertSRGBToLinear());
+function updateLoad(mode,pose){
+ if(!isLateral(mode))return;
+ // External torque per unit force, normalised by the shoulder-to-hand span.
+ const hand=new THREE.Vector3(.27,.806,.025).applyMatrix4(pose.hand);
+ const lever=hand.clone().sub(shoulderCenter(1)).normalize();
+ const force=mode==='lateral'?new THREE.Vector3(0,-1,0):new THREE.Vector3(-.36,.15,.12).sub(hand).normalize();
+ const load=Math.min(1,Math.abs(lever.cross(force).z));
+ const index=load<.5?0:1;
+ for(const mesh of loadMeshes){
+  mesh.material.color.lerpColors(loadPalette[index],loadPalette[index+1],2*load-index);
+ }
+ ui('loadBar').value=load;
+ ui('loadText').textContent=focusLabels[Math.round(load*2)];
+}
 function renderRoles(mode){
+ loadMeshes.length=0;
+ ui('loadPanel').hidden=!isLateral(mode);
  const rules=roles[mode];
  const back=backFocus[mode];
  const focus=back||chestFocus[mode];
@@ -160,6 +184,7 @@ function renderRoles(mode){
   if(mode==='pullover'&&(item.base.startsWith('Latissimus')||item.role===1))item.emphasis=1;
   const color=focusReds[item.emphasis]??(rules?(roleColors[item.role]??0xb89c99):colors.Muskeln);
   for(const mesh of item.meshes){
+   if(isLateral(mode)&&item.role===0&&mesh.name==='Muskeln')loadMeshes.push(mesh);
    if(mesh.name==='Muskeln')mesh.material.color.setHex(color).convertSRGBToLinear();
   }
  }
@@ -193,6 +218,8 @@ function renderRoles(mode){
 // Links refer to anatomical regions, not individual insertion footprints.
 const quadriceps=['Rectus femoris muscle','Vastus lateralis muscle','Vastus medialis muscle','Vastus intermedius muscle'];
 const attachmentLinks=[
+ ...['Acromial','Clavicular','Scapular spinal'].map(part=>['Humerus.delta','Ansatz',part+' part of deltoid muscle']),
+ ['Clavicle','Ursprung am äußeren Drittel','Clavicular part of deltoid muscle'],
  ...quadriceps.map(name=>['Patella','Ansatz über die Quadrizepssehne',name]),
  ...quadriceps.map(name=>['Tibia.tuberositas','Indirekter Ansatz über das Kniescheibenband',name]),
  ['Femur.femurmedial','Ursprung oberhalb des Knorrens','Medial head of gastrocnemius'],
@@ -311,11 +338,13 @@ function muscleDetails(){
   button.setAttribute('aria-pressed',String(selected?.base===button.dataset.base));
  }
  if(!selected)return;
+ if(selected.passive)panel.textContent='Schematische Ergänzung · '+selected.passive;
  if(!selected.info){
   attachmentDetails(panel);
   return;
  }
  if(!ui('muscleSide').disabled)ui('muscleSide').value=selected.name.endsWith('.r')?'r':'l';
+ addCourseButton(panel,selected);
  const {action,origin,insertion}=selected.info;
  for(const [title,value] of [['Rolle',selected.emphasis===undefined?['Hauptmuskel','Hilfsmuskel','Stabilisator'][selected.role]:'Trainingsfokus · '+focusLabels[selected.emphasis]],['Funktion',action],['Ursprung',origin],['Ansatz',insertion]]){
   if(!value)continue;
