@@ -163,9 +163,9 @@ const resistance={
  chest:{},incline:{},decline:{},
  row:{},rowone:{},rowclose:{pulley:[.16,.94,1.65]},rowwide:{horizontal:true,pulley:[.28,1.26,1.65]},
  latwide:{pulley:[.42,2.4,.15]},latclose:{pulley:[.14,2.4,.15]},
- squat:{leg:'both',compare:'hinge'},hinge:{leg:'both',compare:'squat'},
- legExtension:{leg:'knee',compare:'legCurl',pulley:[.08,.03,-.35]},
- legCurl:{leg:'knee',compare:'legExtension',pulley:[.08,1.18,1.35]},
+ squat:{leg:'both'},hinge:{leg:'both'},
+ legExtension:{leg:'knee',pulley:[.08,.03,-.35]},
+ legCurl:{leg:'knee',pulley:[.08,1.18,1.35]},
  calf:{leg:'ankle'}
 };
 // Draw in model space so the guide follows camera rotation and zoom.
@@ -319,25 +319,27 @@ function drawLevers(canvas,maxCm,lines){
   ctx.fillStyle='#bad6e2';
  }
  ctx.lineWidth=2;
- for(const {samples,key,color,reverse,dashed} of lines){
+ for(const {samples,key,color,dashed} of lines){
   ctx.setLineDash(dashed?[5,4]:[]);
   ctx.beginPath();
-  samples.forEach((point,i)=>ctx.lineTo(x(reverse?100-i:i),y(point[key])));
+  samples.forEach((point,i)=>ctx.lineTo(x(i),y(point[key])));
   ctx.strokeStyle=color;
   ctx.stroke();
  }
  ctx.fillStyle='white';
  ctx.fillRect(x(Number(ui('phase').value))-1,4,2,80);
 }
-const suggestedPairs=[
- ['chest','incline','decline'],['butterfly','fly','highlow','lowhigh'],
- ['latwide','latclose'],['rowclose','rowwide'],['row','rowone'],
- ['pullover','cablepull'],['reversefly','reverse','facepull'],
- ['press','lateral'],['calf','squat']
+const movementFamilies=[
+ ['chest','incline','decline'],
+ ['butterfly','fly','highlow','lowhigh'],
+ ['latwide','latclose'],
+ ['rowclose','rowwide','row','rowone'],
+ ['pullover','cablepull'],
+ ['reversefly','reverse'],
+ ['curl','curlCable'],
+ ['lateral','lateralCable'],
+ ['front','frontCable']
 ];
-function oppositeKnee(a,b){
- return a!==b&&resistance[a].leg==='knee'&&resistance[b].leg==='knee';
-}
 function comparisonFocus(mode){
  const focus=backFocus[mode]||chestFocus[mode];
  const names=[];
@@ -352,23 +354,24 @@ function comparisonFocus(mode){
  }
  return [...new Set(names)].join(' · ');
 }
-function setupPair(mode,alternate){
+function setupPair(mode){
  const picker=ui('partner');
- const group=suggestedPairs.find(modes=>modes.includes(mode));
- const suggestion=routines[alternate]?alternate:group?.find(m=>m!==mode);
+ const panel=ui('pair');
+ const family=movementFamilies.find(group=>group.includes(mode))||[];
+ const variants=family.filter(id=>id!==mode);
  const previous=picker.dataset.primary;
- const keep=previous===mode||picker.dataset.swap==='yes';
- const next=keep?picker.value:suggestion;
- delete picker.dataset.swap;
+ const preferred=previous===mode?picker.value:previous;
  picker.dataset.primary=mode;
  picker.replaceChildren();
- for(const [label,modes] of Object.entries(exerciseGroups)){
-  const section=document.createElement('optgroup');
-  section.label=label;
-  for(const id of modes)if(id!==mode)section.append(new Option(routines[id][0],id));
-  picker.append(section);
+ panel.hidden=!variants.length;
+ panel.ontoggle=null;
+ if(panel.hidden){
+  panel.open=false;
+  return;
  }
- if(next&&next!==mode)picker.value=next;
+ for(const id of variants)picker.add(new Option(routines[id][0],id));
+ if(variants.includes(preferred))picker.value=preferred;
+ picker.hidden=variants.length===1;
  function populate(){
   if(!ui('pair').open)return;
   const other=picker.value;
@@ -376,9 +379,7 @@ function setupPair(mode,alternate){
    ui('name'+key).textContent=routines[id][0];
    ui('focus'+key).textContent=comparisonFocus(id);
   }
-  const both=[mode,other].some(id=>resistance[id].leg==='both');
-  ui('pairNote').textContent=(oppositeKnee(mode,other)?'Gleicher Kniewinkel.':'Gleicher Bewegungsfortschritt.')+
-   ' Weiß markiert die aktuelle Position.'+(both?' Gestrichelt zeigt die Hüfte.':'');
+  ui('pairNote').textContent='Gleicher Bewegungsfortschritt. Weiß markiert die aktuelle Position.';
   updatePair(mode);
  }
  picker.onchange=populate;
@@ -387,11 +388,8 @@ function setupPair(mode,alternate){
   const other=picker.value;
   const phase=Number(ui('phase').value);
   ui('exercise').value=other;
-  picker.append(new Option(routines[mode][0],mode));
-  picker.value=mode;
-  picker.dataset.swap='yes';
   changeMode();
-  ui('phase').value=oppositeKnee(mode,other)?100-phase:phase;
+  ui('phase').value=phase;
   applyMotion();
  };
  populate();
@@ -405,14 +403,13 @@ function updatePair(mode){
  const degrees=value=>Math.round(value/rad)+'°';
  for(const [id,key,color] of [[mode,'A','#43ecff'],[other,'B','#ffcb05']]){
   const model=resistance[id];
-  const reverse=oppositeKnee(mode,id);
   const samples=leverSamples(id);
-  const point=samples[reverse?100-phase:phase];
+  const point=samples[phase];
   if(model.leg==='both'){
    lines.push({samples,key:'kneeArm',color},{samples,key:'hipArm',color,dashed:true});
    ui('values'+key).textContent='Knie '+degrees(point.kneeAngle)+' · '+cm(point.kneeArm)+'\nHüfte '+degrees(point.hipAngle)+' · '+cm(point.hipArm);
   }else{
-   lines.push({samples,key:'arm',color,reverse});
+   lines.push({samples,key:'arm',color});
    const joint=model.elbow?'Ellenbogen':model.leg==='ankle'?'Sprunggelenk':model.leg?'Knie':model.horizontal?'Schulter quer':'Schulter';
    ui('values'+key).textContent=joint+' '+degrees(point.angle)+' · '+cm(point.arm);
   }
@@ -598,21 +595,13 @@ function configureLoad(mode){
   ui('curveRange').textContent=model.elbow?'Ellenbogen · Start bis Endposition':'Schulter · Start bis Endposition';
   ui('loadNote').textContent='Geschätzter Hebelarm bei '+(model.pulley?'konstantem Seilzug.':'senkrechter Gewichtskraft.');
  }
- const alternate=model.compare||(mode.endsWith('Cable')?mode.slice(0,-5):mode+'Cable');
- setupPair(mode,alternate);
+ setupPair(mode);
  const compare=ui('compare');
- compare.hidden=!routines[alternate];
+ const variant=ui('partner').value;
+ compare.hidden=!variant||!(mode.endsWith('Cable')||variant.endsWith('Cable'));
  if(compare.hidden)return;
- compare.textContent=legs?routines[alternate][0]:mode.endsWith('Cable')?'Zur Kurzhantel':'Zum Kabelzug';
- compare.onclick=()=>{
-  pause();
-  if(model.leg==='knee')ui('phase').value=100-Number(ui('phase').value);
-  ui('exercise').value=alternate;
-  ui('cue').textContent=routines[alternate][1]+' Bewegung schematisch.';
-  renderRoles(alternate);
-  refresh();
-  applyMotion();
- };
+ compare.textContent=mode.endsWith('Cable')?'Zur Kurzhantel':'Zum Kabelzug';
+ compare.onclick=()=>ui('swap').click();
 }
 function showLever(bar,text,length,reference){
  const ratio=Math.min(1,length/reference);
