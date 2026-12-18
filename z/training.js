@@ -70,7 +70,7 @@ muscle('Rhomboid major muscle','Großer Rautenmuskel','Dornfortsätze der Brustw
 muscle('Rhomboid minor muscle','Kleiner Rautenmuskel','Nackenband und Dornfortsätze von C7 und Th1','Innerer Schulterblattrand auf Höhe der Schulterblattgräte','Zieht das Schulterblatt zur Wirbelsäule und hilft, es am Brustkorb zu halten.');
 const backMuscles=/^Latissimus|^Rhomboid|^Scapular spinal|^Transverse part|^Ascending part/;
 const roleNames=['Hauptmuskeln','Hilfsmuskeln','Stabilisatoren'];
-const roleColors=[0xe01939,0xff9637,0xe5cf70,0xb458ef];
+const roleColors=[0xb51f35,0xe17c52,0xddbb68,0xbe7892];
 const roles={
  press:[/^Clavicular part|^Acromial|triceps brachii/,/^Serratus|^Ascending part|^Descending part|^Supraspinatus/,/^Infraspinatus|^Rectus abdominis/],
  reverse:[backMuscles,/^Infraspinatus/,/^Longissimus|^Rectus abdominis/],
@@ -116,7 +116,7 @@ const chestFocus={
  chest:[1,2,1],incline:[2,1,0],decline:[0,1,2],
  butterfly:[1,2,1],fly:[1,2,1],highlow:[0,1,2],lowhigh:[2,1,0]
 };
-const focusReds=[0xffa19b,0xf24448,0xa00623];
+const focusReds=[0xe89a90,0xcf5156,0xb51f35];
 const focusLabels=['gering','mittel','stark'];
 function initTraining(){
  focusLabels.forEach((label,index)=>{
@@ -689,7 +689,7 @@ function renderRoles(mode){
   const part=back?backParts.findIndex(pattern=>pattern.test(item.base)):item.base.startsWith('Clavicular')?0:item.base.startsWith('Sternocostal')?1:2;
   item.emphasis=focus&&item.role===0?focus[part]:undefined;
   if(mode==='pullover'&&(item.base.startsWith('Latissimus')||item.role===1))item.emphasis=1;
-  const color=focusReds[item.emphasis]??(rules?(roleColors[item.role]??0xb89c99):colors.Muskeln);
+  const color=focusReds[item.emphasis]??(rules?(roleColors[item.role]??0xb99088):colors.Muskeln);
   for(const mesh of item.meshes){
    if(resistance[mode]&&item.role===0&&mesh.name==='Muskeln'){
     const hip=mode==='hinge'||(mode==='squat'&&item.base.startsWith('Gluteus'));

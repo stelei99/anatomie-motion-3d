@@ -225,7 +225,7 @@ function setupTechnique(mode){
   ui('effect').hidden=ui('difference').hidden=!active;
   if(active){
    ui('effect').classList.toggle('additional',!!example.additional);
-   ui('effect').textContent=example.additional?'Violett · '+example.effect:
+   ui('effect').textContent=example.additional?'Altrosa · '+example.effect:
     'Die Zielmuskeln arbeiten über einen kürzeren Bewegungsweg. Teilwiederholungen können beabsichtigt sein.';
   }
   ui('motion').classList.toggle('fault',active);
