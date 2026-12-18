@@ -35,17 +35,17 @@ input[type=checkbox]{accent-color:#08a9ef;width:16px;height:16px;vertical-align:
 @media(max-width:800px){main{grid-template-columns:100%;gap:8px}body{padding:8px;font-size:14px}canvas{height:56svh;min-height:360px}aside{padding:10px}nav{gap:4px}nav>*{padding:7px}nav select{flex:1}header{margin-bottom:8px}}
 
 #motion{border-top:1px solid #335368;padding:9px;display:grid;gap:8px;background:#0c2b40}
-#motion div{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-#motion select,#motion input{flex:1}
-#motion input{padding:0;accent-color:#ffcb05}
-#motion output{min-width:4em;text-align:right}
-#motion [hidden]{display:none}
-#motion select{max-width:100%;min-width:0}
+:is(#motion,#analysis) div{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+:is(#motion,#analysis) select,:is(#motion,#analysis) input{flex:1}
+:is(#motion,#analysis) input{padding:0;accent-color:#ffcb05}
+:is(#motion,#analysis) output{min-width:4em;text-align:right}
+:is(#motion,#analysis) [hidden]{display:none}
+:is(#motion,#analysis) select{max-width:100%;min-width:0}
 #focusLegend{font-size:13px;color:#d4e9f4}
 #focusLegend span{display:inline-flex;align-items:center;gap:4px}
 #focusLegend span::before{content:'';width:14px;height:12px;background:var(--red);border-radius:3px}
 canvas{height:clamp(320px,calc(100svh - 345px),68svh)}
-@media(max-width:800px){canvas{height:49svh;min-height:280px}#motion button,#motion select{padding:7px}}
+@media(max-width:800px){canvas{height:49svh;min-height:280px}:is(#motion,#analysis) button,:is(#motion,#analysis) select{padding:7px}}
 
 @media(min-width:801px){
  main{align-items:start;grid-template-columns:minmax(0,1fr) clamp(315px,30vw,380px)}
@@ -110,15 +110,15 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 #hold{font-size:14px}
 #hold[aria-pressed=true]{background:#ffcb05;color:#052640}
 #lengthRows .workType{grid-column:1/-1;color:#c3e4f5;font-size:13px}
-#motion #lengthRows{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:10px 0}
+:is(#motion,#analysis) #lengthRows{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:10px 0}
 #lengthRows button{display:grid;grid-template-columns:1fr auto;gap:6px 12px;text-align:left;background:#0a2a3e;padding:9px}
 #lengthRows strong{font-size:13px;color:#ffdc5f;align-self:center}
 .lengthTrack{grid-column:1/-1;background:#34566c;height:6px;margin:4px 6px;border-radius:4px}
 .lengthTrack::after{content:'';display:block;width:12px;height:12px;position:relative;top:-3px;left:var(--position);transform:translateX(-50%);background:#ffcb05;border-radius:50%}
-#motion .lengthScale{justify-content:space-between;margin-top:8px;color:#c5deeb;font-size:13px}
+:is(#motion,#analysis) .lengthScale{justify-content:space-between;margin-top:8px;color:#c5deeb;font-size:13px}
 #pair{width:100%;min-width:0}
 #pair summary{cursor:pointer}
-#motion #pairGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+:is(#motion,#analysis) #pairGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
 #pair article{background:#09263b;border-top:3px solid #43ecff;border-radius:6px;padding:8px;overflow-wrap:anywhere;font-size:14px}
 #pair article+article{border-color:#ffcb05}
 #pair article span{display:block;white-space:pre-line;margin:6px 0;font-variant-numeric:tabular-nums}
@@ -128,9 +128,20 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 #technique{width:100%}
 #technique small{display:block;margin:6px 0}
 #technique button[aria-pressed=true]{background:#ffcb05;color:#082338}
-#motion.fault :is(#pair,#lengthPanel,#leverPlot,#compare){display:none}
+main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none}
 #effect.additional{border-left:3px solid #d990ff;padding-left:9px}
 #difference{font-variant-numeric:tabular-nums;color:#ffdc5f}
+#analysis{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+#analysis details,#analysis div{min-width:0;overflow-wrap:anywhere}
+@media(min-width:801px){
+ body{max-width:1540px}
+ main{grid-template-columns:minmax(0,1fr) clamp(340px,38vw,540px)}
+ aside{min-width:0;scrollbar-gutter:stable}
+ aside #analysis{margin-top:12px;border-top:1px solid #335368;padding-top:6px}
+ main:has(#playback[hidden]) #analysis{display:none}
+ main:has(#playback:not([hidden])) #view{height:max(200px,calc(100svh - 300px))}
+ nav select{flex:1}
+}
 </style>
 <header><h1>Anatomie Motion 3D <b>· Z</b></h1><a href="../bewegungsanatomie.html">Bisherige Übungen</a></header>
 <nav id="areas" aria-label="Bereich">
@@ -147,6 +158,10 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 <div id="motion">
 <div id="routine"><select id="exercise" aria-label="Übung" disabled></select><button id="play" disabled>Abspielen</button></div>
 <div id="playback" hidden><input type="range" min="0" max="100" value="0" id="phase" aria-label="Bewegung"><output id="percent"></output></div>
+<div id="manual" hidden><select id="joint" aria-label="Bewegung"></select><select id="limb" aria-label="Körperseite"><option value="both">Beide</option><option value="l">Links</option><option value="r">Rechts</option></select>
+<button id="neutral">Nullstellung</button></div>
+<div id="angles" hidden><input type="range" id="angle" aria-label="Gelenkwinkel"><output id="degrees"></output></div>
+<article id="analysis">
 <details id="technique" hidden><summary>Technik vergleichen</summary>
 <small id="deviation"></small>
 <button id="standard" aria-pressed="true">Referenz</button>
@@ -155,9 +170,6 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 <small id="effect" hidden></small>
 <small id="difference" hidden></small>
 </details>
-<div id="manual" hidden><select id="joint" aria-label="Bewegung"></select><select id="limb" aria-label="Körperseite"><option value="both">Beide</option><option value="l">Links</option><option value="r">Rechts</option></select>
-<button id="neutral">Nullstellung</button></div>
-<div id="angles" hidden><input type="range" id="angle" aria-label="Gelenkwinkel"><output id="degrees"></output></div>
 <div id="loadPanel" hidden>
 <div><span id="loadJoint"></span><meter id="loadBar" min="0" max="1" aria-labelledby="loadJoint"></meter><b id="loadText"></b></div>
 <div id="hipLoad" hidden><span id="hipJoint">Hüfte</span><meter id="hipBar" min="0" max="1" aria-labelledby="hipJoint"></meter><b id="hipText"></b></div>
@@ -191,6 +203,7 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 <div id="focusLegend" hidden><b></b> · schematisch</div>
 <select id="rowSide" hidden aria-label="Zugarm"><option value="l">Linker Arm</option><option value="r">Rechter Arm</option></select>
 <details id="instructions"><summary>Ausführung</summary><small id="cue"></small></details>
+</article>
 </div>
 <details id="quiz"><summary>Lernmodus</summary><div id="questions"></div><p id="question"></p><div id="answers"></div><small id="feedback" aria-live="polite"></small></details>
 </section>
@@ -221,6 +234,16 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 <footer>Modell für die Webansicht aufbereitet und eingefärbt · <a href="https://github.com/Z-Anatomy/Unity-app_Z-Anatomy/tree/PC-Version/Resources/Models">Z-Anatomy – The open source atlas of anatomy</a> · Bearbeitung unter <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a><br>BodyParts3D – The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a></footer>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+ const desktopLayout=matchMedia('(min-width:801px)');
+ function placeAnalysis(){
+  const analysis=document.getElementById('analysis');
+  if(desktopLayout.matches)document.getElementById('training').before(analysis);
+  else document.getElementById('motion').append(analysis);
+ }
+ desktopLayout.addEventListener('change',placeAnalysis);
+ placeAnalysis();
+</script>
 <script src="training.js?v=23"></script>
 <script src="motion.js?v=32"></script>
 <script src="study.js?v=2"></script>
