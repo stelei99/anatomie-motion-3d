@@ -129,6 +129,8 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 #technique small{display:block;margin:6px 0}
 #technique button[aria-pressed=true]{background:#ffcb05;color:#082338}
 #motion.fault :is(#pair,#lengthPanel,#leverPlot,#compare){display:none}
+#effect.additional{border-left:3px solid #d990ff;padding-left:9px}
+#difference{font-variant-numeric:tabular-nums;color:#ffdc5f}
 </style>
 <header><h1>Anatomie Motion 3D <b>· Z</b></h1><a href="../bewegungsanatomie.html">Bisherige Übungen</a></header>
 <nav id="areas" aria-label="Bereich">
@@ -150,7 +152,8 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 <button id="standard" aria-pressed="true">Referenz</button>
 <button id="example" aria-pressed="false">Abweichung</button>
 <small id="coaching"></small>
-<small>Die Muskelfarben beziehen sich auf das Trainingsziel. Teilwiederholungen können auch beabsichtigt sein.</small>
+<small id="effect" hidden></small>
+<small id="difference" hidden></small>
 </details>
 <div id="manual" hidden><select id="joint" aria-label="Bewegung"></select><select id="limb" aria-label="Körperseite"><option value="both">Beide</option><option value="l">Links</option><option value="r">Rechts</option></select>
 <button id="neutral">Nullstellung</button></div>
@@ -218,8 +221,8 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 <footer>Modell für die Webansicht aufbereitet und eingefärbt · <a href="https://github.com/Z-Anatomy/Unity-app_Z-Anatomy/tree/PC-Version/Resources/Models">Z-Anatomy – The open source atlas of anatomy</a> · Bearbeitung unter <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a><br>BodyParts3D – The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a></footer>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
-<script src="training.js?v=22"></script>
-<script src="motion.js?v=31"></script>
+<script src="training.js?v=23"></script>
+<script src="motion.js?v=32"></script>
 <script src="study.js?v=2"></script>
 <script src="atlas.js?v=20"></script>
 </html>

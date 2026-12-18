@@ -70,7 +70,7 @@ muscle('Rhomboid major muscle','Großer Rautenmuskel','Dornfortsätze der Brustw
 muscle('Rhomboid minor muscle','Kleiner Rautenmuskel','Nackenband und Dornfortsätze von C7 und Th1','Innerer Schulterblattrand auf Höhe der Schulterblattgräte','Zieht das Schulterblatt zur Wirbelsäule und hilft, es am Brustkorb zu halten.');
 const backMuscles=/^Latissimus|^Rhomboid|^Scapular spinal|^Transverse part|^Ascending part/;
 const roleNames=['Hauptmuskeln','Hilfsmuskeln','Stabilisatoren'];
-const roleColors=[0xe01939,0xff9637,0x24b9d1];
+const roleColors=[0xe01939,0xff9637,0x24b9d1,0xb458ef];
 const roles={
  press:[/^Clavicular part|^Acromial|triceps brachii/,/^Serratus|^Ascending part|^Descending part|^Supraspinatus/,/^Infraspinatus|^Rectus abdominis/],
  reverse:[backMuscles,/^Infraspinatus/,/^Longissimus|^Rectus abdominis/],
@@ -637,6 +637,14 @@ function updateLoad(mode,pose,side){
   ui('loadJoint').textContent=(model.elbow?'Ellenbogen':'Schulter')+angle(arm.angle);
   load=showLever('loadBar','loadText',arm.arm,leverScale(model));
  }
+ if(deviation){
+  const reference=leverSamples(mode)[Number(ui('phase').value)];
+  const compare=(joint,arm,text)=>joint+' '+Math.round(Math.abs(arm)*100)+' → '+ui(text).textContent;
+  const values=model.leg==='both'
+   ?[compare('Knie',reference.kneeArm,'loadText'),compare('Hüfte',reference.hipArm,'hipText')]
+   :[compare(ui('loadJoint').textContent.split(' ')[0],reference.arm,'loadText')];
+  ui('difference').textContent='Hebelarm (Referenz → Abweichung) · '+values.join(' · ');
+ }
  ui('angleKey').hidden=!!model.leg||!ui('jointAngles').checked;
  updateLengths();
  plotLevers(mode);
@@ -676,6 +684,7 @@ function renderRoles(mode){
  buttons.replaceChildren();
  for(const item of items){
   item.role=rules&&item.info?rules.findIndex(pattern=>pattern.test(item.base)):-1;
+  if(item.info&&deviation?.additional?.test(item.base))item.role=3;
   if(mode==='rowone'&&item.role>=0&&item.role<2&&!item.name.endsWith('.'+workingSide))item.role=-1;
   const part=back?backParts.findIndex(pattern=>pattern.test(item.base)):item.base.startsWith('Clavicular')?0:item.base.startsWith('Sternocostal')?1:2;
   item.emphasis=focus&&item.role===0?focus[part]:undefined;
@@ -692,7 +701,8 @@ function renderRoles(mode){
  }
  prepareLengths(mode);
  if(!rules)return;
- roleNames.forEach((label,index)=>{
+ const headings=deviation?.additional?[...roleNames,'Zusätzliche Bewegung']:roleNames;
+ headings.forEach((label,index)=>{
   const group=document.createElement('div');
   const heading=document.createElement('strong');
   heading.textContent=back&&index===0?'Trainingsfokus':label;
@@ -856,7 +866,7 @@ function muscleDetails(){
  attachments.append(summary,landmarks);
  panel.append(overview,attachments);
  const {action,origin,insertion}=selected.info;
- for(const [title,value] of [['Rolle',selected.emphasis===undefined?['Hauptmuskel','Hilfsmuskel','Stabilisator'][selected.role]:'Trainingsfokus · '+focusLabels[selected.emphasis]],['Funktion',action],['Ursprung',origin],['Ansatz',insertion]]){
+ for(const [title,value] of [['Rolle',selected.emphasis===undefined?['Hauptmuskel','Hilfsmuskel','Stabilisator','Zusätzliche Bewegung'][selected.role]:'Trainingsfokus · '+focusLabels[selected.emphasis]],['Funktion',action],['Ursprung',origin],['Ansatz',insertion]]){
   if(!value)continue;
   const term=document.createElement('dt');
   const description=document.createElement('dd');

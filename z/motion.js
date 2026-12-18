@@ -172,21 +172,33 @@ function guideBenchPress(sign,t,arm,forearm,radius,hand,path){
 const techniqueExamples=[
  {modes:['curl','curlCable'],title:'Die Ellenbogen wandern nach vorn.',
   cue:'Halte die Oberarme am Rumpf, um die Ellenbogenbeugung zu betonen.',
+  additional:/^Clavicular part/,
+  effect:'Der vordere Deltamuskel kann mithelfen, den Oberarm nach vorn zu heben. Die Ellenbogenbeuger bleiben beteiligt.',
   adjust:(a,t)=>a.reach=30*t},
  {modes:['row','rowone','cablepull'],title:'Der Oberkörper richtet sich beim Ziehen auf.',
   cue:'Halte die Neigung des Oberkörpers konstant. Beobachte die Schulter von der Seite.',
+  additional:/^Gluteus maximus/,
+  effect:'Beim Aufrichten streckt sich die Hüfte. Der große Gesäßmuskel kann dazu beitragen.',
   adjust:(a,t)=>a.lean-=Math.min(25,a.lean)*t},
  {modes:['hinge'],title:'Die Knie beugen sich stark mit.',
   cue:'Schiebe die Hüfte zurück und halte die Knie leicht gebeugt.',
+  additional:/^Vastus|^Rectus femoris/,
+  effect:'Die Knie beugen sich stärker. Beim Aufrichten übernimmt der Quadrizeps mehr Streckweg am Knie.',
   adjust:(a,t)=>{a.shin+=16*t;a.thigh-=20*t}},
  {modes:['front','frontCable','lateral','lateralCable'],title:'Die Ellenbogen beugen sich beim Anheben immer stärker.',
   cue:'Halte den Ellenbogenwinkel möglichst konstant. Achte auf den Abstand der Hände zur Schulter.',
+  additional:/^Brachialis|biceps brachii/,
+  effect:'Bizeps und Oberarmmuskel können die Ellenbogen beugen. Die veränderte Handposition beeinflusst den Hebel an der Schulter.',
   adjust:(a,t)=>a.curl=50*t},
  {modes:['pullover'],title:'Die Ellenbogen knicken hinter dem Kopf ein.',
   cue:'Halte die leichte Ellenbogenbeugung über den gesamten Bogen.',
+  additional:/triceps brachii/,
+  effect:'Beim Vorführen der Arme strecken sich die Ellenbogen. Der Trizeps kann diese Bewegung unterstützen.',
   adjust:(a,t)=>a.curl+=42*(1-t)},
  {modes:['reverse','reversefly'],title:'Die Arme beugen sich wie beim Rudern.',
   cue:'Öffne die Arme mit gleichbleibend leichter Ellenbogenbeugung.',
+  additional:/^Brachialis|biceps brachii/,
+  effect:'Zur Schulterbewegung kommt die Ellenbogenbeugung hinzu. Bizeps und Oberarmmuskel können mitwirken.',
   adjust:(a,t)=>a.curl+=55*t},
  {modes:['chest','incline','decline'],title:'Die Abwärtsbewegung endet früh.',
   cue:'Beobachte von der Seite, wie weit die Hände in der unteren Position von der Brust entfernt bleiben.',
@@ -210,6 +222,12 @@ function setupTechnique(mode){
  const example=techniqueExamples.find(entry=>entry.modes.includes(mode));
  function select(active){
   deviation=active?example:null;
+  ui('effect').hidden=ui('difference').hidden=!active;
+  if(active){
+   ui('effect').classList.toggle('additional',!!example.additional);
+   ui('effect').textContent=example.additional?'Violett · '+example.effect:
+    'Die Zielmuskeln arbeiten über einen kürzeren Bewegungsweg. Teilwiederholungen können beabsichtigt sein.';
+  }
   ui('motion').classList.toggle('fault',active);
   ui('standard').setAttribute('aria-pressed',String(!active));
   ui('example').setAttribute('aria-pressed',String(active));
@@ -222,6 +240,8 @@ function setupTechnique(mode){
  function show(active){
   setHolding(false);
   select(active);
+  renderRoles(mode);
+  refresh();
   applyMotion();
  }
  ui('standard').onclick=()=>show(false);
