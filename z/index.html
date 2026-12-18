@@ -143,8 +143,6 @@ main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none
  nav select{flex:1}
 }
 .viewport{position:relative}
-#hd{position:absolute;bottom:10px;right:10px;min-width:44px;min-height:40px;font-size:14px;font-weight:700}
-#hd[aria-pressed=false]{background:#062438dc;color:#eaf7fd}
 </style>
 <header><h1>Anatomie Motion 3D <b>· Z</b></h1><a href="../bewegungsanatomie.html">Bisherige Übungen</a></header>
 <nav id="areas" aria-label="Bereich">
@@ -157,7 +155,6 @@ main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none
 <nav><select id="focus" aria-label="Körperregion"></select><button id="front">Vorne</button><button id="side">Seite</button><button id="back">Hinten</button></nav>
 <div class="viewport">
 <canvas id="view" aria-label="Anatomiemodell zum Drehen, Zoomen und Auswählen"></canvas>
-<button id="hd" aria-pressed="false" aria-label="HD-Modus" title="HD-Modus · höhere Auflösung und stärkerer Lichtkontrast">HD</button>
 </div>
 <div id="status">3D-Modell wird geladen …</div>
 <div id="motion">
@@ -252,5 +249,5 @@ main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none
 <script src="training.js?v=23"></script>
 <script src="motion.js?v=32"></script>
 <script src="study.js?v=2"></script>
-<script src="atlas.js?v=21"></script>
+<script src="atlas.js?v=22"></script>
 </html>

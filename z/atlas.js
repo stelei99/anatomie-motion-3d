@@ -26,28 +26,17 @@ const canvas = ui('view');
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(32,1,.005,25);
 const renderer = new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
-const hdButton=ui('hd');
-const qualityKey='anatomie-motion-z-hd';
-let hdEnabled=false;
-try{
- hdEnabled=localStorage.getItem(qualityKey)==='on';
-}catch{
- // Private browsing may disable persistent settings.
-}
 const gl=renderer.getContext();
 const maxDimension=Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),renderer.capabilities.maxTextureSize);
 renderer.outputEncoding = THREE.sRGBEncoding;
 const controls = new THREE.OrbitControls(camera,canvas);
 controls.minDistance = .08;
 controls.maxDistance = 9;
-const ambient=new THREE.HemisphereLight(0xfff8f2,0xa9c8ea,.64);
-scene.add(ambient);
-const directionalLights=[];
-for(const [x,y,z,power] of [[3,5,4,.85],[-3,2,-4,.8]]){
+scene.add(new THREE.HemisphereLight(0xfff8f2,0xa9c8ea,.46));
+for(const [x,y,z,power] of [[3,5,4,1.03],[-3,2,-4,.92]]){
  const light = new THREE.DirectionalLight(0xfff5ed,power);
  light.position.set(x,y,z);
  scene.add(light);
- directionalLights.push(light);
 }
 let pending = false;
 function draw(){
@@ -115,27 +104,9 @@ function updateResolution(){
  // Bound multisample memory on large displays and high-density phones.
  const limit=Math.min(maxDimension/width,maxDimension/height);
  const hdScale=Math.min(3,Math.max(2,standard*1.5),Math.sqrt(6000000/(width*height)));
- const scale=Math.min(limit,hdEnabled?Math.max(standard,hdScale):standard);
+ const scale=Math.min(limit,Math.max(standard,hdScale));
  renderer.setDrawingBufferSize(width,height,scale);
 }
-function applyQuality(){
- hdButton.setAttribute('aria-pressed',String(hdEnabled));
- ambient.intensity=hdEnabled ? .46 : .64;
- directionalLights[0].intensity=hdEnabled?1.03:.85;
- directionalLights[1].intensity=hdEnabled ? .92 : .8;
- updateResolution();
- draw();
-}
-hdButton.onclick=()=>{
- hdEnabled=!hdEnabled;
- applyQuality();
- try{
-  localStorage.setItem(qualityKey,hdEnabled?'on':'off');
- }catch{
-  // The switch still works for the current page.
- }
-};
-applyQuality();
 function resize(){
  updateResolution();
  camera.aspect=canvas.clientWidth/canvas.clientHeight;
