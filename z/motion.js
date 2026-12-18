@@ -65,12 +65,32 @@ const pressControls=[
  ['range','Bewegungsumfang',55,100,' %']
 ];
 const initialSettings={...squatSettings,...pressSettings};
+const pullDefaults={
+ row:{width:50,lean:56},rowone:{width:25,lean:60},
+ rowclose:{width:40,lean:0},rowwide:{width:72,lean:0},
+ latclose:{width:36,lean:0},latwide:{width:76,lean:0}
+};
+const pullSettings=Object.fromEntries(Object.entries(pullDefaults).map(
+ ([mode,defaults])=>[mode,{...defaults,elbows:0}]
+));
+function pullControls(mode){
+ const bent=mode==='row'||mode==='rowone';
+ const wide=mode.endsWith('wide');
+ const width=mode==='rowone'?['width','Handabstand zur Mitte',21,33,' cm']:
+  ['width','Griffbreite',wide?56:32,wide?84:60,' cm'];
+ return [
+  width,
+  ['elbows','Ellenbogen',wide?-25:-5,wide?10:25,'°'],
+  bent?['lean','Vorlage',40,70,'°']:['lean','Rücklage',0,20,'°']
+ ];
+}
 function setupAdjustments(mode){
  const panel=ui('adjust');
  const bench=Object.hasOwn(benchPaths,mode);
- panel.hidden=!bench&&mode!=='squat';
+ const pull=pullSettings[mode];
+ panel.hidden=!pull&&!bench&&mode!=='squat';
  if(panel.hidden)return;
- const settings=bench?pressSettings:squatSettings;
+ const settings=pull??(bench?pressSettings:squatSettings);
  const rows=ui('adjustRows');
  rows.replaceChildren();
  ui('benchLabel').hidden=!bench;
@@ -79,7 +99,9 @@ function setupAdjustments(mode){
   ui('exercise').value=ui('benchAngle').value;
   changeMode({keepPhase:true});
  };
- ui('adjustHint').textContent=bench?
+ ui('adjustHint').textContent=pull?
+  'Minus führt die Ellenbogen enger, Plus weiter nach außen. Die Winkel ändern die Führung gegenüber der Standardbewegung.':
+  bench?
   'Minus führt die Ellenbogen näher zum Körper, Plus weiter nach außen. Der Bewegungsumfang begrenzt das Absenken. Die Regler gelten für alle drei Bankneigungen.':
   'Die Breite entspricht dem Abstand der Sprunggelenke. Die Winkel gelten am tiefsten Punkt. Die Hebelarme zeigen die Seitenansicht.';
  function update(){
@@ -87,7 +109,8 @@ function setupAdjustments(mode){
   prepareLengths(mode);
   applyMotion();
  }
- for(const [key,title,min,max,unit] of bench?pressControls:squatControls){
+ const controls=pull?pullControls(mode):bench?pressControls:squatControls;
+ for(const [key,title,min,max,unit] of controls){
   const label=document.createElement('label');
   const input=document.createElement('input');
   const output=document.createElement('output');
@@ -113,7 +136,8 @@ function setupAdjustments(mode){
   update();
  };
  ui('adjustReset').onclick=()=>{
-  for(const key in settings)settings[key]=initialSettings[key];
+  if(pull)Object.assign(pull,pullDefaults[mode],{elbows:0});
+  else for(const key in settings)settings[key]=initialSettings[key];
   setupAdjustments(mode);
   update();
  };
@@ -125,7 +149,7 @@ function exercisePose(mode,t){
    return {shin:shin*t,thigh:(shin-depth)*t,lean:lean*t,reach:112*t,curl:8*t};
   }
   case 'hinge':return {shin:4*t,thigh:-22*t,lean:56*t,reach:35*t};
-  case 'latwide':return {overhead:156-105*t,curl:6+106*t,retract:t};
+  case 'latwide':return {overhead:156-105*t,curl:6+92*t,retract:t};
   case 'latclose':return {reach:155-133*t,curl:5+107*t,retract:t};
   case 'rowclose':return {reach:78-104*t,curl:4+106*t,retract:t};
   case 'rowwide':return {spread:78,sweep:82-85*t,curl:5+87*t,retract:t};
@@ -251,6 +275,29 @@ function benchBottomCurl(mode){
  bottomAngles.set(key,result);
  return result;
 }
+// Keep the grip on a fixed lateral track and pivot the whole chain at the moved socket.
+function guidePull(mode,sign,t,arm,forearm,radius,hand){
+ const settings=pullSettings[mode];
+ const shoulder=shoulderCenter(sign).applyMatrix4(arm);
+ const reach=new THREE.Vector3(sign*.270,.806,.025).applyMatrix4(hand).sub(shoulder);
+ const lateral=sign*settings.width/(mode==='rowone'?100:200)-shoulder.x;
+ const length=Math.sqrt(Math.max(0,reach.lengthSq()-lateral*lateral));
+ let pitch=Math.atan2(reach.z,reach.y);
+ if(mode==='latwide'){
+  // Keep the bar in front of the face as the elbows descend.
+  pitch=(12+48*t-settings.lean)*rad;
+ }
+ const target=new THREE.Vector3(lateral,length*Math.cos(pitch),length*Math.sin(pitch)).normalize();
+ const swivel=sign*settings.elbows*rad*t;
+ alignGrip(shoulder,reach,target,swivel,[arm,forearm,radius,hand]);
+}
+function alignGrip(shoulder,reach,target,angle,segments){
+ const rotation=new THREE.Quaternion().setFromUnitVectors(reach.normalize(),target.normalize());
+ const swivel=new THREE.Quaternion().setFromAxisAngle(target,angle);
+ const correction=new THREE.Matrix4().makeRotationFromQuaternion(swivel.multiply(rotation));
+ correction.setPosition(shoulder.clone().sub(shoulder.applyMatrix4(correction)));
+ for(const segment of segments)segment.premultiply(correction);
+}
 // Match the centre of the third metacarpal to the chest and eye landmarks
 // before rotating into the supine view. Rotate the whole chain at the shoulder.
 function guideBenchPress(sign,t,arm,forearm,radius,hand,path){
@@ -262,12 +309,7 @@ function guideBenchPress(sign,t,arm,forearm,radius,hand,path){
  const longitudinal=THREE.MathUtils.lerp(path.start,path.end,progress)-shoulder.y;
  const height=Math.sqrt(Math.max(0,reach.lengthSq()-lateral**2-longitudinal**2));
  const target=new THREE.Vector3(lateral,longitudinal,height);
- const rotation=new THREE.Quaternion().setFromUnitVectors(reach.normalize(),target.normalize());
- // Swivel the elbow around the shoulder–palm line, preserving the grip.
- const swivel=new THREE.Quaternion().setFromAxisAngle(target,sign*pressSettings.elbows*rad);
- const correction=new THREE.Matrix4().makeRotationFromQuaternion(swivel.multiply(rotation));
- correction.setPosition(shoulder.clone().sub(shoulder.applyMatrix4(correction)));
- for(const segment of [arm,forearm,radius,hand])segment.premultiply(correction);
+ alignGrip(shoulder,reach,target,sign*pressSettings.elbows*rad,[arm,forearm,radius,hand]);
 }
 // Each example changes one feature of the reference movement.
 const techniqueExamples=[
@@ -356,6 +398,12 @@ function matrices(side,mode,t,workingSide='l',example=null){
  if(bench)t=1-(1-t)*pressSettings.range/100;
  const free=mode==='manual';
  const a=free?manualAngles[side]:exercisePose(mode,t);
+ const pull=pullSettings[mode];
+ if(pull){
+  const bent=mode==='row'||mode==='rowone';
+  a.lean=bent?pull.lean:-pull.lean;
+  if(bent)a.reach+=(pull.lean-pullDefaults[mode].lean)*(1-t);
+ }
  example?.adjust?.(a,t);
  const flexion=free?(a.knee||0):(a.shin||0)-(a.thigh||0);
  const footAngle=free?-(a.ankle||0):(a.heel||0)-(a.shin||0);
@@ -408,6 +456,9 @@ function matrices(side,mode,t,workingSide='l',example=null){
   radius.multiply(neutralTurn(sign));
  }
  const hand=radius.clone().multiply(pivot('Z',sign*(a.wrist||0),sign*.26,.858,.017));
+ if(pull&&(mode!=='rowone'||side===workingSide)){
+  guidePull(mode,sign,t,arm,forearm,radius,hand);
+ }
  if(bench)guideBenchPress(sign,t,arm,forearm,radius,hand,bench);
  if(mode==='highlow'){
   const center=shoulderCenter(sign);
