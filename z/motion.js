@@ -50,9 +50,74 @@ function pivot(axis,degrees,x,y,z){
 function bend(degrees,y,z){
  return pivot('X',degrees,0,y,z);
 }
+const squatSettings={width:16,toes:0,lean:36,shin:28,depth:88};
+const pressSettings={grip:66,elbows:0,range:100};
+const squatControls=[
+ ['width','Standbreite',16,44,' cm'],
+ ['toes','Fußspitzen außen',0,30,'°'],
+ ['lean','Rumpfneigung',20,50,'°'],
+ ['shin','Schienbein vor',15,35,'°'],
+ ['depth','Kniebeugung',55,105,'°']
+];
+const pressControls=[
+ ['grip','Griffbreite',48,84,' cm'],
+ ['elbows','Ellenbogen',-20,20,'°'],
+ ['range','Bewegungsumfang',55,100,' %']
+];
+const initialSettings={...squatSettings,...pressSettings};
+function setupAdjustments(mode){
+ const panel=ui('adjust');
+ const bench=Object.hasOwn(benchPaths,mode);
+ panel.hidden=!bench&&mode!=='squat';
+ if(panel.hidden)return;
+ const settings=bench?pressSettings:squatSettings;
+ const rows=ui('adjustRows');
+ rows.replaceChildren();
+ ui('benchLabel').hidden=!bench;
+ if(bench)ui('benchAngle').value=mode;
+ ui('benchAngle').onchange=()=>{
+  ui('exercise').value=ui('benchAngle').value;
+  changeMode({keepPhase:true});
+ };
+ ui('adjustHint').textContent=bench?
+  'Minus führt die Ellenbogen näher zum Körper, Plus weiter nach außen. Der Bewegungsumfang begrenzt das Absenken. Die Regler gelten für alle drei Bankneigungen.':
+  'Die Breite entspricht dem Abstand der Sprunggelenke. Die Winkel gelten am tiefsten Punkt. Die Hebelarme zeigen die Seitenansicht.';
+ function update(){
+  leverCurves.clear();
+  prepareLengths(mode);
+  applyMotion();
+ }
+ for(const [key,title,min,max,unit] of bench?pressControls:squatControls){
+  const label=document.createElement('label');
+  const input=document.createElement('input');
+  const output=document.createElement('output');
+  Object.assign(input,{type:'range',min,max,value:settings[key]});
+  input.setAttribute('aria-label',title);
+  function display(){
+   output.value=settings[key]+unit;
+   input.setAttribute('aria-valuetext',output.value);
+  }
+  input.oninput=()=>{
+   settings[key]=Number(input.value);
+   display();
+   update();
+  };
+  display();
+  label.append(title,input,output);
+  rows.append(label);
+ }
+ ui('adjustReset').onclick=()=>{
+  for(const key in settings)settings[key]=initialSettings[key];
+  setupAdjustments(mode);
+  update();
+ };
+}
 function exercisePose(mode,t){
  switch(mode){
-  case 'squat':return {shin:28*t,thigh:-60*t,lean:36*t,reach:112*t,curl:8*t};
+  case 'squat':{
+   const {shin,depth,lean}=squatSettings;
+   return {shin:shin*t,thigh:(shin-depth)*t,lean:lean*t,reach:112*t,curl:8*t};
+  }
   case 'hinge':return {shin:4*t,thigh:-22*t,lean:56*t,reach:35*t};
   case 'latwide':return {overhead:156-105*t,curl:6+106*t,retract:t};
   case 'latclose':return {reach:155-133*t,curl:5+107*t,retract:t};
@@ -159,12 +224,14 @@ function guideBenchPress(sign,t,arm,forearm,radius,hand,path){
  const palm=new THREE.Vector3(sign*.270,.806,.025).applyMatrix4(hand);
  const reach=palm.sub(shoulder);
  const progress=1-(1-t)**2;
- const lateral=sign*.33-shoulder.x;
+ const lateral=sign*pressSettings.grip/200-shoulder.x;
  const longitudinal=THREE.MathUtils.lerp(path.start,path.end,progress)-shoulder.y;
  const height=Math.sqrt(Math.max(0,reach.lengthSq()-lateral**2-longitudinal**2));
  const target=new THREE.Vector3(lateral,longitudinal,height);
  const rotation=new THREE.Quaternion().setFromUnitVectors(reach.normalize(),target.normalize());
- const correction=new THREE.Matrix4().makeRotationFromQuaternion(rotation);
+ // Swivel the elbow around the shoulder–palm line, preserving the grip.
+ const swivel=new THREE.Quaternion().setFromAxisAngle(target,sign*pressSettings.elbows*rad);
+ const correction=new THREE.Matrix4().makeRotationFromQuaternion(swivel.multiply(rotation));
  correction.setPosition(shoulder.clone().sub(shoulder.applyMatrix4(correction)));
  for(const segment of [arm,forearm,radius,hand])segment.premultiply(correction);
 }
@@ -251,6 +318,8 @@ function setupTechnique(mode){
 function matrices(side,mode,t,workingSide='l',example=null){
  if(mode==='rowone'&&side!==workingSide)t=0;
  const sign=side==='l'?1:-1;
+ const bench=benchPaths[mode];
+ if(bench)t=1-(1-t)*pressSettings.range/100;
  const free=mode==='manual';
  const a=free?manualAngles[side]:exercisePose(mode,t);
  example?.adjust?.(a,t);
@@ -281,6 +350,20 @@ function matrices(side,mode,t,workingSide='l',example=null){
   kneecap=shin.clone().multiply(bend(-flexion*.48,...kneeCenter));
   torso=thigh.clone().multiply(bend((a.lean||0)-(a.thigh||0),.86,-.025));
  }
+ if(mode==='squat'){
+  // Keep the hip attached and both soles level as the stance widens.
+  const ankle=new THREE.Vector3(sign*.08,...ankleCenter);
+  const hip=new THREE.Vector3(sign*.08,.86,-.025).applyMatrix4(thigh);
+  const offset=sign*(squatSettings.width-16)/200;
+  const vertical=hip.y-ankle.y;
+  const angle=Math.asin(offset/vertical);
+  const spread=pivot('Z',angle/rad,...ankle.toArray());
+  spread.elements[12]+=offset;
+  for(const segment of [shin,thigh,kneecap])segment.premultiply(spread);
+  torso.elements[13]+=vertical*(Math.cos(angle)-1);
+  foot=pivot('Y',sign*squatSettings.toes,...ankle.toArray());
+  foot.elements[12]+=offset;
+ }
  const head=torso.clone().multiply(pivot('Y',a.turn||0,0,1.48,-.04));
  const arm=upperArm(torso,sign,a);
  const {clavicle,scapula}=shoulderGirdle(torso,arm,sign,a);
@@ -295,7 +378,6 @@ function matrices(side,mode,t,workingSide='l',example=null){
   radius.multiply(turn);
  }
  const hand=radius.clone().multiply(pivot('Z',sign*(a.wrist||0),sign*.26,.858,.017));
- const bench=benchPaths[mode];
  if(bench)guideBenchPress(sign,t,arm,forearm,radius,hand,bench);
  if(mode==='highlow'){
   const center=shoulderCenter(sign);
@@ -846,6 +928,7 @@ function changeMode({keepPhase=false}={}){
  else pause();
  const mode=ui('exercise').value;
  setupTechnique(mode);
+ setupAdjustments(mode);
  const [,cue]=routines[mode];
  const active=roles[mode];
  ui('playback').hidden=ui('play').hidden=!active;

@@ -143,6 +143,11 @@ main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none
  nav select{flex:1}
 }
 .viewport{position:relative}
+#analysis #adjustRows{display:grid;grid-template-columns:1fr;margin:8px 0}
+#adjust label{display:flex;align-items:center;gap:8px;font-size:14px}
+#adjust input{min-width:50px;width:0;min-height:28px}
+#adjust output{min-width:4.5em;text-align:right;font-variant-numeric:tabular-nums;color:#ffdc5f}
+#adjustHint{display:block;margin:6px 0}
 </style>
 <header><h1>Anatomie Motion 3D <b>· Z</b></h1><a href="../bewegungsanatomie.html">Bisherige Übungen</a></header>
 <nav id="areas" aria-label="Bereich">
@@ -164,6 +169,14 @@ main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none
 <button id="neutral">Nullstellung</button></div>
 <div id="angles" hidden><input type="range" id="angle" aria-label="Gelenkwinkel"><output id="degrees"></output></div>
 <article id="analysis">
+<details id="adjust" hidden>
+<summary>Übung anpassen</summary>
+<label id="benchLabel">Bankneigung
+<select id="benchAngle"><option value="decline">−15°</option><option value="chest">0°</option><option value="incline">30°</option></select></label>
+<div id="adjustRows"></div>
+<button id="adjustReset">Standardwerte</button>
+<small id="adjustHint"></small>
+</details>
 <details id="technique" hidden><summary>Technik vergleichen</summary>
 <small id="deviation"></small>
 <button id="standard" aria-pressed="true">Referenz</button>
@@ -248,7 +261,7 @@ main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none
  placeAnalysis();
 </script>
 <script src="training.js?v=26"></script>
-<script src="motion.js?v=33"></script>
+<script src="motion.js?v=34"></script>
 <script src="study.js?v=2"></script>
 <script src="atlas.js?v=24"></script>
 </html>
