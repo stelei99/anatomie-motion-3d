@@ -155,10 +155,13 @@ const resistance={
  curl:{elbow:true},curlCable:{elbow:true,pulley:[.27,.12,-.55]},
  lateral:{},lateralCable:{pulley:[-.36,.15,.12]},
  front:{},frontCable:{pulley:[.27,.12,-.55]},
+ press:{},reverse:{horizontal:true},reversefly:{horizontal:true,pulley:[-.35,1.38,1.6]},
+ facepull:{horizontal:true,pulley:[0,1.56,1.7]},
+ highlow:{pulley:[1.2,2.1,-.35]},lowhigh:{pulley:[1.2,.12,-.35]},
  pullover:{},cablepull:{pulley:[.26,2.25,1.3]},
- butterfly:{pulley:[1.2,1.35,-.35]},fly:{},
+ butterfly:{horizontal:true,pulley:[1.2,1.35,-.35]},fly:{horizontal:true},
  chest:{},incline:{},decline:{},
- row:{},rowone:{},rowclose:{pulley:[.16,.94,1.65]},rowwide:{pulley:[.28,1.26,1.65]},
+ row:{},rowone:{},rowclose:{pulley:[.16,.94,1.65]},rowwide:{horizontal:true,pulley:[.28,1.26,1.65]},
  latwide:{pulley:[.42,2.4,.15]},latclose:{pulley:[.14,2.4,.15]},
  squat:{leg:'both',compare:'hinge'},hinge:{leg:'both',compare:'squat'},
  legExtension:{leg:'knee',compare:'legCurl',pulley:[.08,.03,-.35]},
@@ -240,17 +243,50 @@ function legGeometry(pose,model){
  const hip=new THREE.Vector3(.08,.86,-.025).applyMatrix4(pose.thigh);
  return {knee,hip,kneeAngle,hipAngle,kneeArm:knee.z-midfootZ,hipArm:midfootZ-hip.z};
 }
-const legCurves=new Map();
-function plotLegs(mode){
- const canvas=ui('legCurve');
- if(!ui('legPlot').open||ui('legPlot').hidden||!canvas.clientWidth)return;
- const model=resistance[mode];
- if(!model?.leg)return;
- if(!legCurves.has(mode)){
-  const samples=Array.from({length:101},(_,i)=>legGeometry(matrices('l',mode,i/100),model));
-  legCurves.set(mode,samples);
+function armGeometry(pose,model,side){
+ const sign=side==='r'?-1:1;
+ const contact=new THREE.Vector3(sign*.27,.806,.025).applyMatrix4(pose.hand);
+ const pivot=model.elbow?new THREE.Vector3(sign*.227,...elbowAxis):shoulderCenter(sign);
+ pivot.applyMatrix4(pose.arm);
+ const force=new THREE.Vector3(0,-1,0);
+ if(model.pulley){
+  force.fromArray(model.pulley);
+  force.x*=sign;
+  force.sub(contact).normalize();
  }
- const samples=legCurves.get(mode);
+ const torque=contact.clone().sub(pivot).cross(force);
+ if(model.elbow){
+  pivot.x=contact.x;
+  return {contact,pivot,force,arm:Math.abs(torque.x),angle:-relativeX(pose.arm,pose.forearm)};
+ }
+ // Measure arm elevation relative to the trunk, including on an inclined bench.
+ const upperArm=new THREE.Vector3().setFromMatrixColumn(pose.arm,1);
+ if(model.horizontal){
+  const forward=new THREE.Vector3().setFromMatrixColumn(pose.torso,2);
+  const outward=new THREE.Vector3().setFromMatrixColumn(pose.torso,0).multiplyScalar(sign);
+  const angle=Math.atan2(-upperArm.dot(forward),-upperArm.dot(outward));
+  return {contact,pivot,force,arm:torque.length(),angle};
+ }
+ const trunk=new THREE.Vector3().setFromMatrixColumn(pose.torso,1);
+ return {contact,pivot,force,arm:torque.length(),angle:upperArm.angleTo(trunk)};
+}
+const leverCurves=new Map();
+function plotLevers(mode){
+ const canvas=ui('leverCurve');
+ if(!ui('leverPlot').open||ui('leverPlot').hidden||!canvas.clientWidth)return;
+ const model=resistance[mode];
+ if(!model)return;
+ const side=mode==='rowone'?ui('rowSide').value:'l';
+ const key=mode+':'+side;
+ if(!leverCurves.has(key)){
+  const samples=Array.from({length:101},(_,i)=>{
+   const pose=matrices(side,mode,i/100,side);
+   const point=model.leg?legGeometry(pose,model):armGeometry(pose,model,side);
+   return model.leg==='both'?{hipArm:point.hipArm,kneeArm:point.kneeArm}:{arm:point.arm};
+  });
+  leverCurves.set(key,samples);
+ }
+ const samples=leverCurves.get(key);
  const width=canvas.clientWidth;
  const scale=Math.min(devicePixelRatio,2);
  if(canvas.width!==Math.floor(width*scale)||canvas.height!==Math.floor(88*scale)){
@@ -261,11 +297,11 @@ function plotLegs(mode){
  ctx.setTransform(scale,0,0,scale,0,0);
  ctx.clearRect(0,0,width,88);
  const x=t=>48+(width-54)*t/100;
- const maxCm=legScale(model)*100;
+ const maxCm=leverScale(model)*100;
  const y=length=>79-69*Math.abs(length)*100/maxCm;
  ctx.fillStyle='#bad6e2';
  ctx.font='12px system-ui';
- for(let cm=0;cm<=maxCm;cm+=10){
+ for(let cm=0;cm<=maxCm;cm+=maxCm>40?20:10){
   const row=y(cm/100);
   ctx.fillText(cm+' cm',0,row+4);
   ctx.fillStyle='#345568';
@@ -286,7 +322,8 @@ function plotLegs(mode){
 let forceGuide;
 const loadMeshes=[];
 const loadPalette=focusReds.map(hex=>new THREE.Color(hex).convertSRGBToLinear());
-function legScale(model){
+function leverScale(model){
+ if(!model.leg)return model.elbow ? .30 : .60;
  if(model.leg==='ankle')return .20;
  return model.leg==='knee' ? .40 : .30;
 }
@@ -296,11 +333,13 @@ function configureLoad(mode){
  ui('loadPanel').hidden=!model;
  const legs=!!model?.leg;
  ui('loadPanel').classList.toggle('legs',legs);
- ui('legPlot').hidden=ui('angleOption').hidden=!legs;
- ui('legPlot').ontoggle=()=>plotLegs(mode);
- ui('legAngles').onchange=applyMotion;
- ui('guideOption').hidden=!legs&&!['curl','curlCable','front','frontCable','lateral','lateralCable'].includes(mode);
- ui('guideView').textContent=isLateral(mode)?'Am besten von vorne betrachten.':'Am besten von der Seite betrachten.';
+ ui('leverPlot').hidden=ui('angleOption').hidden=!model;
+ ui('leverPlot').ontoggle=()=>plotLevers(mode);
+ ui('jointAngles').onchange=applyMotion;
+ ui('guideOption').hidden=!model;
+ const sideView=['curl','curlCable','front','frontCable','pullover','cablepull','row','rowclose'];
+ ui('guideView').textContent=sideView.includes(mode)?'Am besten von der Seite betrachten.':
+  isLateral(mode)||mode==='press'?'Am besten von vorne betrachten.':'Zum Vergleichen das Modell drehen.';
  ui('guide').onchange=applyMotion;
  if(!model)return;
  ui('loadJoint').textContent=legs?'Knie':model.elbow?'Ellenbogen':'Schulter';
@@ -319,6 +358,10 @@ function configureLoad(mode){
   ui('legKey').textContent='Gelb · Bodenkraft. Türkis · Knie. Grün · Hüfte.';
   ui('curveRange').textContent='Vom Stand bis zum tiefsten Punkt';
  }else{
+  ui('angleKey').textContent=model.horizontal?'Oberarm quer zum Rumpf · 0° seitlich, 90° nach vorn':
+   model.elbow?'Winkel der Ellenbogenbeugung':'Winkel zwischen Oberarm und Rumpf';
+  ui('guideHand').textContent=mode==='rowone'&&ui('rowSide').value==='r'?'rechten':'linken';
+  ui('curveRange').textContent=model.elbow?'Ellenbogen · Start bis Endposition':'Schulter · Start bis Endposition';
   ui('loadNote').textContent='Geschätzter Hebelarm bei '+(model.pulley?'konstantem Seilzug.':'senkrechter Gewichtskraft.');
  }
  const alternate=model.compare||(mode.endsWith('Cable')?mode.slice(0,-5):mode+'Cable');
@@ -351,13 +394,12 @@ function updateLoad(mode,pose,side){
  if(forceGuide)forceGuide.group.visible=showGuide;
  if(!model)return;
  let load,hipLoad;
- const angle=value=>ui('legAngles').checked?' '+Math.round(value/rad)+'°':'';
+ const angle=value=>ui('jointAngles').checked?' '+Math.round(value/rad)+'°':'';
  if(model.leg==='knee'||model.leg==='ankle'){
   const leg=legGeometry(pose,model);
   if(showGuide)forceGuide.update(leg.contact,leg.pivot,leg.force);
   ui('loadJoint').textContent=(model.leg==='knee'?'Knie':'Sprunggelenk')+angle(leg.angle);
-  load=showLever('loadBar','loadText',Math.abs(leg.arm),legScale(model));
-  plotLegs(mode);
+  load=showLever('loadBar','loadText',Math.abs(leg.arm),leverScale(model));
  }else if(model.leg==='both'){
   const leg=legGeometry(pose,model);
   const {kneeArm,hipArm}=leg;
@@ -366,26 +408,17 @@ function updateLoad(mode,pose,side){
   ui('hipJoint').textContent='Hüfte'+angle(leg.hipAngle);
   load=showLever('loadBar','loadText',Math.abs(kneeArm),.30);
   hipLoad=showLever('hipBar','hipText',Math.abs(hipArm),.30);
-  plotLegs(mode);
   // Only an external flexion moment calls for an opposing extensor moment.
   if(kneeArm<0)load=0;
   if(hipArm<0)hipLoad=0;
  }else{
-  const sign=side==='r'?-1:1;
-  const hand=new THREE.Vector3(sign*.27,.806,.025).applyMatrix4(pose.hand);
-  const pivot=model.elbow?new THREE.Vector3(sign*.227,...elbowAxis):shoulderCenter(sign);
-  pivot.applyMatrix4(pose.arm);
-  const force=new THREE.Vector3(0,-1,0);
-  if(model.pulley)force.fromArray(model.pulley).sub(hand).normalize();
-  if(showGuide){
-   const center=pivot.clone();
-   if(model.elbow)center.x=hand.x;
-   forceGuide.update(hand,center,force);
-  }
-  const torque=hand.sub(pivot).cross(force);
-  const distance=model.elbow?Math.abs(torque.x):torque.length();
-  load=showLever('loadBar','loadText',distance,model.elbow ? .30 : .59);
+  const arm=armGeometry(pose,model,side);
+  if(showGuide)forceGuide.update(arm.contact,arm.pivot,arm.force);
+  ui('loadJoint').textContent=(model.elbow?'Ellenbogen':'Schulter')+angle(arm.angle);
+  load=showLever('loadBar','loadText',arm.arm,leverScale(model));
  }
+ ui('angleKey').hidden=!!model.leg||!ui('jointAngles').checked;
+ plotLevers(mode);
  for(const {mesh,hip,weight} of loadMeshes){
   const level=(hip?hipLoad:load)*weight;
   const index=level<.5?0:1;

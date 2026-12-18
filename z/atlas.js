@@ -100,7 +100,7 @@ function resize(){
  camera.aspect=canvas.clientWidth/canvas.clientHeight;
  camera.updateProjectionMatrix();
  frame();
- plotLegs(ui("exercise").value);
+ plotLevers(ui("exercise").value);
 }
 resize();
 new ResizeObserver(resize).observe(canvas);
