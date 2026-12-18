@@ -60,8 +60,8 @@ const squatControls=[
  ['depth','Kniebeugung',55,105,'°']
 ];
 const pressControls=[
- ['grip','Griffbreite',48,84,' cm'],
- ['elbows','Ellenbogen',-20,20,'°'],
+ ['grip','Griffbreite',42,84,' cm'],
+ ['elbows','Ellenbogen',-40,20,'°'],
  ['range','Bewegungsumfang',55,100,' %']
 ];
 const initialSettings={...squatSettings,...pressSettings};
@@ -106,6 +106,12 @@ function setupAdjustments(mode){
   label.append(title,input,output);
   rows.append(label);
  }
+ ui('closePress').hidden=!bench;
+ ui('closePress').onclick=()=>{
+  Object.assign(pressSettings,{grip:46,elbows:-40});
+  setupAdjustments(mode);
+  update();
+ };
  ui('adjustReset').onclick=()=>{
   for(const key in settings)settings[key]=initialSettings[key];
   setupAdjustments(mode);
