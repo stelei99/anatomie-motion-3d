@@ -385,12 +385,8 @@ function setupPair(mode){
  picker.onchange=populate;
  ui('pair').ontoggle=populate;
  ui('swap').onclick=()=>{
-  const other=picker.value;
-  const phase=Number(ui('phase').value);
-  ui('exercise').value=other;
-  changeMode();
-  ui('phase').value=phase;
-  applyMotion();
+  ui('exercise').value=picker.value;
+  changeMode({keepPhase:true});
  };
  populate();
 }

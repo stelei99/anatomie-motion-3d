@@ -821,8 +821,9 @@ function displayAngle(){
  const other=manualAngles.r[key]||0;
  ui('degrees').textContent=side==='both'&&other!==value?value+'° / '+other+'°':value+'°';
 }
-function changeMode(){
- pause();
+function changeMode({keepPhase=false}={}){
+ if(keepPhase)setHolding(false);
+ else pause();
  const mode=ui('exercise').value;
  setupTechnique(mode);
  const [,cue]=routines[mode];
@@ -830,7 +831,7 @@ function changeMode(){
  ui('playback').hidden=ui('play').hidden=!active;
  ui('manual').hidden=ui('angles').hidden=mode!=='manual';
  ui('cue').textContent=cue+(mode==='atlas'?'':' Bewegung schematisch.');
- ui('phase').value=0;
+ if(!keepPhase)ui('phase').value=0;
  manualAngles={l:{},r:{}};
  displayAngle();
  renderRoles(mode);
