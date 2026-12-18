@@ -162,12 +162,55 @@ const resistance={
  latwide:{pulley:[.42,2.4,.15]},latclose:{pulley:[.14,2.4,.15]},
  squat:{}
 };
+// Draw in model space so the guide follows camera rotation and zoom.
+function createForceGuide(){
+ const group=new THREE.Group();
+ scene.add(group);
+ function part(geometry,color,order){
+  const material=new THREE.MeshBasicMaterial({color,depthTest:false,depthWrite:false,transparent:true});
+  const mesh=new THREE.Mesh(geometry,material);
+  mesh.renderOrder=order;
+  group.add(mesh);
+  return mesh;
+ }
+ const gold=0xffcb05;
+ const cyan=0x43ecff;
+ const axis=new THREE.Vector3(0,1,0);
+ const line=part(new THREE.CylinderGeometry(.003,.003,1,8),gold,50);
+ const shaft=part(new THREE.CylinderGeometry(.005,.005,1,10),gold,51);
+ const tip=part(new THREE.ConeGeometry(.016,.043,16),gold,52);
+ const lever=part(new THREE.CylinderGeometry(.006,.006,1,10),cyan,53);
+ const joint=part(new THREE.SphereGeometry(.011,12,8),cyan,54);
+ function segment(mesh,start,end){
+  const direction=end.clone().sub(start);
+  mesh.scale.y=direction.length();
+  mesh.position.lerpVectors(start,end,.5);
+  mesh.quaternion.setFromUnitVectors(axis,direction.normalize());
+ }
+ function update(hand,pivot,force){
+  // The elbow reading uses the sagittal projection about the hinge axis.
+  const along=pivot.clone().sub(hand).dot(force);
+  const foot=hand.clone().addScaledVector(force,along);
+  segment(line,hand.clone().addScaledVector(force,Math.min(0,along)-.06),
+   hand.clone().addScaledVector(force,Math.max(.18,along)+.06));
+  segment(shaft,hand,hand.clone().addScaledVector(force,.14));
+  tip.position.copy(hand).addScaledVector(force,.16);
+  tip.quaternion.setFromUnitVectors(axis,force);
+  segment(lever,pivot,foot);
+  joint.position.copy(pivot);
+ }
+ return {group,update};
+}
+let forceGuide;
 const loadMeshes=[];
 const loadPalette=focusReds.map(hex=>new THREE.Color(hex).convertSRGBToLinear());
 function configureLoad(mode){
  loadMeshes.length=0;
  const model=resistance[mode];
  ui('loadPanel').hidden=!model;
+ ui('guideOption').hidden=!['curl','curlCable','front','frontCable','lateral','lateralCable'].includes(mode);
+ ui('guideView').textContent=isLateral(mode)?'Am besten von vorne betrachten.':'Am besten von der Seite betrachten.';
+ ui('guide').onchange=applyMotion;
  if(!model)return;
  const squat=mode==='squat';
  ui('loadJoint').textContent=squat?'Knie':model.elbow?'Ellenbogen':'Schulter';
@@ -197,6 +240,10 @@ function showLever(bar,text,length,reference){
 }
 function updateLoad(mode,pose,side){
  const model=resistance[mode];
+ const showGuide=!ui('guideOption').hidden&&ui('guide').checked;
+ ui('guideKey').hidden=!showGuide;
+ if(showGuide&&!forceGuide)forceGuide=createForceGuide();
+ if(forceGuide)forceGuide.group.visible=showGuide;
  if(!model)return;
  let load,hipLoad;
  if(mode==='squat'){
@@ -217,6 +264,11 @@ function updateLoad(mode,pose,side){
   pivot.applyMatrix4(pose.arm);
   const force=new THREE.Vector3(0,-1,0);
   if(model.pulley)force.fromArray(model.pulley).sub(hand).normalize();
+  if(showGuide){
+   const center=pivot.clone();
+   if(model.elbow)center.x=hand.x;
+   forceGuide.update(hand,center,force);
+  }
   const torque=hand.sub(pivot).cross(force);
   const distance=model.elbow?Math.abs(torque.x):torque.length();
   load=showLever('loadBar','loadText',distance,model.elbow ? .30 : .59);

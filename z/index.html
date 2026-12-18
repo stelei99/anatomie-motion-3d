@@ -119,6 +119,8 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 <div id="hipLoad" hidden><span id="hipJoint">Hüfte</span><meter id="hipBar" min="0" max="1" aria-labelledby="hipJoint"></meter><b id="hipText"></b></div>
 <small><span id="loadNote"></span> Rot zeigt Hebelarm und Trainingsfokus, keine gemessene Muskelaktivität.</small>
 <button id="compare" hidden></button>
+<label id="guideOption" hidden><input type="checkbox" id="guide"> Kraft und Hebelarm</label>
+<small id="guideKey" hidden><strong style="color:#ffcb05">Gelber Pfeil</strong> · Kraftrichtung an der linken Hand<br><strong style="color:#43ecff">Türkis</strong> · Hebelarm zur Kraftlinie. <span id="guideView"></span></small>
 </div>
 <div id="focusLegend" hidden><b></b> · schematisch</div>
 <select id="rowSide" hidden aria-label="Zugarm"><option value="l">Linker Arm</option><option value="r">Rechter Arm</option></select>
@@ -153,7 +155,7 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 <footer>Modell für die Webansicht aufbereitet und eingefärbt · <a href="https://github.com/Z-Anatomy/Unity-app_Z-Anatomy/tree/PC-Version/Resources/Models">Z-Anatomy – The open source atlas of anatomy</a> · Bearbeitung unter <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a><br>BodyParts3D – The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a></footer>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
-<script src="training.js?v=13"></script>
+<script src="training.js?v=14"></script>
 <script src="motion.js?v=26"></script>
 <script src="study.js?v=2"></script>
 <script src="atlas.js?v=18"></script>
