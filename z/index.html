@@ -125,6 +125,10 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 #pair select{width:100%;margin:9px 0}
 #pair small{display:block}
 #pair button{margin-top:8px}
+#technique{width:100%}
+#technique small{display:block;margin:6px 0}
+#technique button[aria-pressed=true]{background:#ffcb05;color:#082338}
+#motion.fault :is(#pair,#lengthPanel,#leverPlot,#compare){display:none}
 </style>
 <header><h1>Anatomie Motion 3D <b>· Z</b></h1><a href="../bewegungsanatomie.html">Bisherige Übungen</a></header>
 <nav id="areas" aria-label="Bereich">
@@ -141,6 +145,13 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 <div id="motion">
 <div id="routine"><select id="exercise" aria-label="Übung" disabled></select><button id="play" disabled>Abspielen</button></div>
 <div id="playback" hidden><input type="range" min="0" max="100" value="0" id="phase" aria-label="Bewegung"><output id="percent"></output></div>
+<details id="technique" hidden><summary>Technik vergleichen</summary>
+<small id="deviation"></small>
+<button id="standard" aria-pressed="true">Referenz</button>
+<button id="example" aria-pressed="false">Abweichung</button>
+<small id="coaching"></small>
+<small>Die Muskelfarben beziehen sich auf das Trainingsziel. Teilwiederholungen können auch beabsichtigt sein.</small>
+</details>
 <div id="manual" hidden><select id="joint" aria-label="Bewegung"></select><select id="limb" aria-label="Körperseite"><option value="both">Beide</option><option value="l">Links</option><option value="r">Rechts</option></select>
 <button id="neutral">Nullstellung</button></div>
 <div id="angles" hidden><input type="range" id="angle" aria-label="Gelenkwinkel"><output id="degrees"></output></div>
@@ -208,7 +219,7 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
 <script src="training.js?v=20"></script>
-<script src="motion.js?v=29"></script>
+<script src="motion.js?v=30"></script>
 <script src="study.js?v=2"></script>
 <script src="atlas.js?v=20"></script>
 </html>

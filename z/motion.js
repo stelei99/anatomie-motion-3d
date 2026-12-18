@@ -168,11 +168,72 @@ function guideBenchPress(sign,t,arm,forearm,radius,hand,path){
  correction.setPosition(shoulder.clone().sub(shoulder.applyMatrix4(correction)));
  for(const segment of [arm,forearm,radius,hand])segment.premultiply(correction);
 }
-function matrices(side,mode,t,workingSide='l'){
+// Each example changes one feature of the reference movement.
+const techniqueExamples=[
+ {modes:['curl','curlCable'],title:'Die Ellenbogen wandern nach vorn.',
+  cue:'Halte die Oberarme am Rumpf, um die Ellenbogenbeugung zu betonen.',
+  adjust:(a,t)=>a.reach=30*t},
+ {modes:['row','rowone','cablepull'],title:'Der Oberkörper richtet sich beim Ziehen auf.',
+  cue:'Halte die Neigung des Oberkörpers konstant. Beobachte die Schulter von der Seite.',
+  adjust:(a,t)=>a.lean-=Math.min(25,a.lean)*t},
+ {modes:['hinge'],title:'Die Knie beugen sich stark mit.',
+  cue:'Schiebe die Hüfte zurück und halte die Knie leicht gebeugt.',
+  adjust:(a,t)=>{a.shin+=16*t;a.thigh-=20*t}},
+ {modes:['front','frontCable','lateral','lateralCable'],title:'Die Ellenbogen beugen sich beim Anheben immer stärker.',
+  cue:'Halte den Ellenbogenwinkel möglichst konstant. Achte auf den Abstand der Hände zur Schulter.',
+  adjust:(a,t)=>a.curl=50*t},
+ {modes:['pullover'],title:'Die Ellenbogen knicken hinter dem Kopf ein.',
+  cue:'Halte die leichte Ellenbogenbeugung über den gesamten Bogen.',
+  adjust:(a,t)=>a.curl+=42*(1-t)},
+ {modes:['reverse','reversefly'],title:'Die Arme beugen sich wie beim Rudern.',
+  cue:'Öffne die Arme mit gleichbleibend leichter Ellenbogenbeugung.',
+  adjust:(a,t)=>a.curl+=55*t},
+ {modes:['chest','incline','decline'],title:'Die Abwärtsbewegung endet früh.',
+  cue:'Beobachte von der Seite, wie weit die Hände in der unteren Position von der Brust entfernt bleiben.',
+  phase:t=>.38+.62*t},
+ {modes:['butterfly','fly','highlow','lowhigh'],title:'Die Arme schließen sich nur teilweise.',
+  cue:'Vergleiche den Abstand der Hände am Ende der Bewegung.',phase:t=>.66*t},
+ {modes:['latwide','latclose','rowclose','rowwide','facepull'],title:'Der Zug endet zu früh.',
+  cue:'Vergleiche die Endposition der Ellenbogen und die Bewegung der Schulterblätter.',phase:t=>.62*t},
+ {modes:['squat'],title:'Die Kniebeuge endet oberhalb der gezeigten Zieltiefe.',
+  cue:'Vergleiche in der Seitenansicht die Höhe der Hüfte am tiefsten Punkt.',phase:t=>.58*t},
+ {modes:['press','legExtension'],title:'Die Streckbewegung endet früh.',
+  cue:'Vergleiche den verbleibenden Beugewinkel am Ende der Bewegung.',phase:t=>.64*t},
+ {modes:['legCurl'],title:'Die Kniebeugung bleibt unvollständig.',
+  cue:'Beobachte von der Seite, wie weit die Ferse zum Gesäß kommt.',phase:t=>.6*t},
+ {modes:['calf'],title:'Die Fersen bleiben beim Absenken angehoben.',
+  cue:'Vergleiche den Abstand der Fersen zum Boden am unteren Umkehrpunkt.',phase:t=>.5+.5*t}
+];
+let deviation=null;
+function setupTechnique(mode){
+ const panel=ui('technique');
+ const example=techniqueExamples.find(entry=>entry.modes.includes(mode));
+ function select(active){
+  deviation=active?example:null;
+  ui('motion').classList.toggle('fault',active);
+  ui('standard').setAttribute('aria-pressed',String(!active));
+  ui('example').setAttribute('aria-pressed',String(active));
+ }
+ select(false);
+ panel.hidden=!example;
+ if(!example)return;
+ ui('deviation').textContent=example.title;
+ ui('coaching').textContent=example.cue;
+ function show(active){
+  setHolding(false);
+  select(active);
+  applyMotion();
+ }
+ ui('standard').onclick=()=>show(false);
+ ui('example').onclick=()=>show(true);
+ panel.ontoggle=()=>{if(!panel.open&&deviation)show(false)};
+}
+function matrices(side,mode,t,workingSide='l',example=null){
  if(mode==='rowone'&&side!==workingSide)t=0;
  const sign=side==='l'?1:-1;
  const free=mode==='manual';
  const a=free?manualAngles[side]:exercisePose(mode,t);
+ example?.adjust?.(a,t);
  const flexion=free?(a.knee||0):(a.shin||0)-(a.thigh||0);
  const footAngle=free?-(a.ankle||0):(a.heel||0)-(a.shin||0);
  const kneeCenter=kneeAxis(flexion*rad);
@@ -719,12 +780,13 @@ function applyMotion(){
  const before=followPoint&&posedPoint(ui('focus').value,followPoint);
  const previous=poses;
  const workingSide=ui('rowSide').value;
- poses={l:matrices('l',mode,t,workingSide),r:matrices('r',mode,t,workingSide)};
+ const progress=deviation?.phase?.(t)??t;
+ poses={l:matrices('l',mode,progress,workingSide,deviation),r:matrices('r',mode,progress,workingSide,deviation)};
  const loadSide=mode==='rowone'?workingSide:'l';
  updateLoad(mode,poses[loadSide],loadSide);
  updateLigaments(poses);
  const motion={l:jointMotion(poses.l),r:jointMotion(poses.r)};
- for(const bind of binds)transform(bind,poses[bind.side],previous[bind.side],motion[bind.side],mode,t);
+ for(const bind of binds)transform(bind,poses[bind.side],previous[bind.side],motion[bind.side],mode,progress);
  if(before){
   const shift=posedPoint(ui('focus').value,followPoint).sub(before);
   controls.target.add(shift);
@@ -762,6 +824,7 @@ function displayAngle(){
 function changeMode(){
  pause();
  const mode=ui('exercise').value;
+ setupTechnique(mode);
  const [,cue]=routines[mode];
  const active=roles[mode];
  ui('playback').hidden=ui('play').hidden=!active;
