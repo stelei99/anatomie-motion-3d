@@ -271,22 +271,32 @@ function armGeometry(pose,model,side){
  return {contact,pivot,force,arm:torque.length(),angle:upperArm.angleTo(trunk)};
 }
 const leverCurves=new Map();
-function plotLevers(mode){
- const canvas=ui('leverCurve');
- if(!ui('leverPlot').open||ui('leverPlot').hidden||!canvas.clientWidth)return;
+function leverSamples(mode){
  const model=resistance[mode];
- if(!model)return;
  const side=mode==='rowone'?ui('rowSide').value:'l';
  const key=mode+':'+side;
  if(!leverCurves.has(key)){
   const samples=Array.from({length:101},(_,i)=>{
    const pose=matrices(side,mode,i/100,side);
    const point=model.leg?legGeometry(pose,model):armGeometry(pose,model,side);
-   return model.leg==='both'?{hipArm:point.hipArm,kneeArm:point.kneeArm}:{arm:point.arm};
+   return point;
   });
   leverCurves.set(key,samples);
  }
- const samples=leverCurves.get(key);
+ return leverCurves.get(key);
+}
+function plotLevers(mode){
+ if(!resistance[mode])return;
+ if(ui('pair').open)updatePair(mode);
+ const canvas=ui('leverCurve');
+ if(!ui('leverPlot').open||ui('leverPlot').hidden||!canvas.clientWidth)return;
+ const model=resistance[mode];
+ const samples=leverSamples(mode);
+ const lines=model.leg==='both'?[['kneeArm','#43ecff'],['hipArm','#64ef98']]:[['arm','#43ecff']];
+ drawLevers(canvas,leverScale(model)*100,lines.map(([key,color])=>({samples,key,color})));
+}
+function drawLevers(canvas,maxCm,lines){
+ if(!canvas.clientWidth)return;
  const width=canvas.clientWidth;
  const scale=Math.min(devicePixelRatio,2);
  if(canvas.width!==Math.floor(width*scale)||canvas.height!==Math.floor(88*scale)){
@@ -297,7 +307,7 @@ function plotLevers(mode){
  ctx.setTransform(scale,0,0,scale,0,0);
  ctx.clearRect(0,0,width,88);
  const x=t=>48+(width-54)*t/100;
- const maxCm=leverScale(model)*100;
+
  const y=length=>79-69*Math.abs(length)*100/maxCm;
  ctx.fillStyle='#bad6e2';
  ctx.font='12px system-ui';
@@ -309,15 +319,105 @@ function plotLevers(mode){
   ctx.fillStyle='#bad6e2';
  }
  ctx.lineWidth=2;
- const lines=model.leg==='both'?[['kneeArm','#43ecff'],['hipArm','#64ef98']]:[['arm','#43ecff']];
- for(const [key,color] of lines){
+ for(const {samples,key,color,reverse,dashed} of lines){
+  ctx.setLineDash(dashed?[5,4]:[]);
   ctx.beginPath();
-  samples.forEach((point,i)=>ctx.lineTo(x(i),y(point[key])));
+  samples.forEach((point,i)=>ctx.lineTo(x(reverse?100-i:i),y(point[key])));
   ctx.strokeStyle=color;
   ctx.stroke();
  }
  ctx.fillStyle='white';
  ctx.fillRect(x(Number(ui('phase').value))-1,4,2,80);
+}
+const suggestedPairs=[
+ ['chest','incline','decline'],['butterfly','fly','highlow','lowhigh'],
+ ['latwide','latclose'],['rowclose','rowwide'],['row','rowone'],
+ ['pullover','cablepull'],['reversefly','reverse','facepull'],
+ ['press','lateral'],['calf','squat']
+];
+function oppositeKnee(a,b){
+ return a!==b&&resistance[a].leg==='knee'&&resistance[b].leg==='knee';
+}
+function comparisonFocus(mode){
+ const focus=backFocus[mode]||chestFocus[mode];
+ const names=[];
+ for(const item of items){
+  if(!item.info||!item.name.endsWith('.l')||!roles[mode][0].test(item.base))continue;
+  if(focus){
+   const part=backFocus[mode]?backParts.findIndex(pattern=>pattern.test(item.base)):
+    item.base.startsWith('Clavicular')?0:item.base.startsWith('Sternocostal')?1:2;
+   if(focus[part]!==2&&!(mode==='pullover'&&item.base.startsWith('Latissimus')))continue;
+  }
+  names.push(item.info.title);
+ }
+ return [...new Set(names)].join(' · ');
+}
+function setupPair(mode,alternate){
+ const picker=ui('partner');
+ const group=suggestedPairs.find(modes=>modes.includes(mode));
+ const suggestion=routines[alternate]?alternate:group?.find(m=>m!==mode);
+ const previous=picker.dataset.primary;
+ const keep=previous===mode||picker.dataset.swap==='yes';
+ const next=keep?picker.value:suggestion;
+ delete picker.dataset.swap;
+ picker.dataset.primary=mode;
+ picker.replaceChildren();
+ for(const [label,modes] of Object.entries(exerciseGroups)){
+  const section=document.createElement('optgroup');
+  section.label=label;
+  for(const id of modes)if(id!==mode)section.append(new Option(routines[id][0],id));
+  picker.append(section);
+ }
+ if(next&&next!==mode)picker.value=next;
+ function populate(){
+  if(!ui('pair').open)return;
+  const other=picker.value;
+  for(const [id,key] of [[mode,'A'],[other,'B']]){
+   ui('name'+key).textContent=routines[id][0];
+   ui('focus'+key).textContent=comparisonFocus(id);
+  }
+  const both=[mode,other].some(id=>resistance[id].leg==='both');
+  ui('pairNote').textContent=(oppositeKnee(mode,other)?'Gleicher Kniewinkel.':'Gleicher Bewegungsfortschritt.')+
+   ' Weiß markiert die aktuelle Position.'+(both?' Gestrichelt zeigt die Hüfte.':'');
+  updatePair(mode);
+ }
+ picker.onchange=populate;
+ ui('pair').ontoggle=populate;
+ ui('swap').onclick=()=>{
+  const other=picker.value;
+  const phase=Number(ui('phase').value);
+  ui('exercise').value=other;
+  picker.append(new Option(routines[mode][0],mode));
+  picker.value=mode;
+  picker.dataset.swap='yes';
+  changeMode();
+  ui('phase').value=oppositeKnee(mode,other)?100-phase:phase;
+  applyMotion();
+ };
+ populate();
+}
+function updatePair(mode){
+ const other=ui('partner').value;
+ if(!other||other===mode)return;
+ const phase=Number(ui('phase').value);
+ const lines=[];
+ const cm=value=>Math.round(Math.abs(value)*100)+' cm';
+ const degrees=value=>Math.round(value/rad)+'°';
+ for(const [id,key,color] of [[mode,'A','#43ecff'],[other,'B','#ffcb05']]){
+  const model=resistance[id];
+  const reverse=oppositeKnee(mode,id);
+  const samples=leverSamples(id);
+  const point=samples[reverse?100-phase:phase];
+  if(model.leg==='both'){
+   lines.push({samples,key:'kneeArm',color},{samples,key:'hipArm',color,dashed:true});
+   ui('values'+key).textContent='Knie '+degrees(point.kneeAngle)+' · '+cm(point.kneeArm)+'\nHüfte '+degrees(point.hipAngle)+' · '+cm(point.hipArm);
+  }else{
+   lines.push({samples,key:'arm',color,reverse});
+   const joint=model.elbow?'Ellenbogen':model.leg==='ankle'?'Sprunggelenk':model.leg?'Knie':model.horizontal?'Schulter quer':'Schulter';
+   ui('values'+key).textContent=joint+' '+degrees(point.angle)+' · '+cm(point.arm);
+  }
+ }
+ drawLevers(ui('pairCurve'),100*Math.max(leverScale(resistance[mode]),leverScale(resistance[other])),lines);
 }
 let forceGuide;
 const loadMeshes=[];
@@ -499,6 +599,7 @@ function configureLoad(mode){
   ui('loadNote').textContent='Geschätzter Hebelarm bei '+(model.pulley?'konstantem Seilzug.':'senkrechter Gewichtskraft.');
  }
  const alternate=model.compare||(mode.endsWith('Cable')?mode.slice(0,-5):mode+'Cable');
+ setupPair(mode,alternate);
  const compare=ui('compare');
  compare.hidden=!routines[alternate];
  if(compare.hidden)return;

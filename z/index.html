@@ -95,7 +95,7 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 #loadPanel b{min-width:4em;text-align:right}
 #loadPanel span[id$="Joint"]{min-width:6em}
 #compare{font-size:14px;padding:5px 10px}
-#leverCurve{width:100%;height:88px;min-height:0;touch-action:auto}
+#pairCurve,#leverCurve{width:100%;height:88px;min-height:0;touch-action:auto}
 #leverPlot{width:100%}
 #leverPlot summary{cursor:pointer}
 #loadPanel.legs #loadJoint{color:#43ecff}
@@ -116,6 +116,15 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 .lengthTrack{grid-column:1/-1;background:#34566c;height:6px;margin:4px 6px;border-radius:4px}
 .lengthTrack::after{content:'';display:block;width:12px;height:12px;position:relative;top:-3px;left:var(--position);transform:translateX(-50%);background:#ffcb05;border-radius:50%}
 #motion .lengthScale{justify-content:space-between;margin-top:8px;color:#c5deeb;font-size:13px}
+#pair{width:100%;min-width:0}
+#pair summary{cursor:pointer}
+#motion #pairGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+#pair article{background:#09263b;border-top:3px solid #43ecff;border-radius:6px;padding:8px;overflow-wrap:anywhere;font-size:14px}
+#pair article+article{border-color:#ffcb05}
+#pair article span{display:block;white-space:pre-line;margin:6px 0;font-variant-numeric:tabular-nums}
+#pair select{width:100%;margin:9px 0}
+#pair small{display:block}
+#pair button{margin-top:8px}
 </style>
 <header><h1>Anatomie Motion 3D <b>· Z</b></h1><a href="../bewegungsanatomie.html">Bisherige Übungen</a></header>
 <nav id="areas" aria-label="Bereich">
@@ -144,6 +153,16 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 <label id="angleOption" hidden><input type="checkbox" id="jointAngles"> Gelenkwinkel</label>
 <small id="angleKey" hidden></small>
 <small id="legKey" hidden>Gelb · angenommene Bodenkraft nach oben. Türkis · Knie. Grün · Hüfte. Am besten von der Seite betrachten.</small>
+<details id="pair"><summary>Übungen vergleichen</summary>
+<select id="partner" aria-label="Vergleichsübung"></select>
+<div id="pairGrid">
+<article><strong id="nameA"></strong><span id="valuesA"></span><small id="focusA"></small></article>
+<article><strong id="nameB"></strong><span id="valuesB"></span><small id="focusB"></small></article>
+</div>
+<canvas id="pairCurve" aria-label="Hebelarme beider Übungen in Zentimetern"></canvas>
+<small id="pairNote"></small>
+<button id="swap">Vergleichsübung im Modell zeigen</button>
+</details>
 <details id="lengthPanel"><summary>Muskellänge und Muskelarbeit</summary>
 <div id="workControls"><button type="button" id="hold" aria-pressed="false">Unter Spannung halten</button><small id="workPhase"></small></div>
 <div class="lengthScale"><span>Kürzeste Stellung</span><span>Längste Stellung</span></div>
@@ -188,7 +207,7 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 <footer>Modell für die Webansicht aufbereitet und eingefärbt · <a href="https://github.com/Z-Anatomy/Unity-app_Z-Anatomy/tree/PC-Version/Resources/Models">Z-Anatomy – The open source atlas of anatomy</a> · Bearbeitung unter <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a><br>BodyParts3D – The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a></footer>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
-<script src="training.js?v=19"></script>
+<script src="training.js?v=20"></script>
 <script src="motion.js?v=29"></script>
 <script src="study.js?v=2"></script>
 <script src="atlas.js?v=20"></script>
