@@ -148,16 +148,16 @@ function exercisePose(mode,t){
   case 'lowhigh':return {spread:48,sweep:12+72*t,curl:15};
   case 'incline':
   case 'decline':
-  case 'chest':return {spread:64,sweep:-12+90*t,curl:104*(1-t)};
+  case 'chest':return {spread:64,sweep:-12+90*t,curl:benchBottomCurl(mode)*(1-t)};
   case 'fly':return {spread:82,sweep:4+82*t,curl:9};
   case 'calf':return {heel:21*t};
   default:return {};
  }
 }
 const benchPaths={
- chest:{tilt:0,start:1.27,end:1.594},
- incline:{tilt:30,start:1.335,end:1.655},
- decline:{tilt:-15,start:1.235,end:1.245}
+ chest:{tilt:0,start:1.27,surface:.142,end:1.594},
+ incline:{tilt:30,start:1.335,surface:.117,end:1.655},
+ decline:{tilt:-15,start:1.235,surface:.131,end:1.245}
 };
 function lyingDown(mode){
  return Object.hasOwn(benchPaths,mode)||mode==='fly'||mode==='pullover';
@@ -222,6 +222,34 @@ function shoulderGirdle(torso,arm,sign,a){
  const displacement=socket.clone().applyMatrix4(scapula).sub(socket.clone().applyMatrix4(arm));
  arm.setPosition(new THREE.Vector3().setFromMatrixPosition(arm).add(displacement));
  return {clavicle,scapula};
+}
+function neutralTurn(sign){
+  const ulnarHead=new THREE.Vector3(sign*.246,.864,.014);
+  const axis=new THREE.Vector3(sign*.238,1.086,-.030).sub(ulnarHead).normalize();
+  const turn=new THREE.Matrix4().makeRotationAxis(axis,-sign*80*rad);
+  turn.setPosition(ulnarHead.clone().sub(ulnarHead.applyMatrix4(turn)));
+  return turn;
+}
+const bottomAngles=new Map();
+function benchBottomCurl(mode){
+ const key=mode+pressSettings.grip;
+ if(bottomAngles.has(key))return bottomAngles.get(key);
+ // Solve in torso coordinates. Shoulder rotation preserves the shoulder-to-grip distance.
+ const path=benchPaths[mode];
+ const shoulder=shoulderCenter(1);
+ const contact=new THREE.Vector3(pressSettings.grip/200,path.start,path.surface+.014);
+ const distanceSq=shoulder.distanceToSquared(contact);
+ const palm=new THREE.Vector3(.270,.806,.025).applyMatrix4(neutralTurn(1));
+ let low=0,high=150;
+ for(let i=0;i<16;i++){
+  const angle=(low+high)/2;
+  const point=palm.clone().applyMatrix4(bend(-angle,...elbowAxis));
+  if(point.distanceToSquared(shoulder)>distanceSq)low=angle;
+  else high=angle;
+ }
+ const result=(low+high)/2;
+ bottomAngles.set(key,result);
+ return result;
 }
 // Match the centre of the third metacarpal to the chest and eye landmarks
 // before rotating into the supine view. Rotate the whole chain at the shoulder.
@@ -377,11 +405,7 @@ function matrices(side,mode,t,workingSide='l',example=null){
  // The radius and carpus turn together about the radial and ulnar heads.
  const radius=forearm.clone();
  if(!free&&mode!=='atlas'){
-  const ulnarHead=new THREE.Vector3(sign*.246,.864,.014);
-  const axis=new THREE.Vector3(sign*.238,1.086,-.030).sub(ulnarHead).normalize();
-  const turn=new THREE.Matrix4().makeRotationAxis(axis,-sign*80*rad);
-  turn.setPosition(ulnarHead.clone().sub(ulnarHead.applyMatrix4(turn)));
-  radius.multiply(turn);
+  radius.multiply(neutralTurn(sign));
  }
  const hand=radius.clone().multiply(pivot('Z',sign*(a.wrist||0),sign*.26,.858,.017));
  if(bench)guideBenchPress(sign,t,arm,forearm,radius,hand,bench);
