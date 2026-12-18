@@ -833,7 +833,7 @@ function transform(bind,pose,previous,motion,mode,phase){
  const heelCoupled=bind.profile?.type==='calf';
  const sameMode=bind.mode===mode;
  bind.mode=mode;
- if(sameMode&&rest&&previous&&(!heelCoupled||pose.foot.equals(previous.foot))&&groups.every(({from,to})=>pose[from].equals(previous[from])&&pose[to].equals(previous[to])))return;
+ if(!bind.contact&&sameMode&&rest&&previous&&(!heelCoupled||pose.foot.equals(previous.foot))&&groups.every(({from,to})=>pose[from].equals(previous[from])&&pose[to].equals(previous[to])))return;
  const rigid=rest?groups[0].from:kind;
  if(!rest||(!chest&&(!heelCoupled||pose.foot.equals(pose.shin))&&groups.every(({from,to})=>pose[rigid].equals(pose[from])&&pose[from].equals(pose[to])))){
   if(bind.deformed){
@@ -975,7 +975,7 @@ function transform(bind,pose,previous,motion,mode,phase){
   mesh.geometry.boundingSphere=null;
   mesh.matrix.identity();
   mesh.matrixWorldNeedsUpdate=true;
-  updateNormals(mesh.geometry);
+  if(!bind.contact)updateNormals(mesh.geometry);
  }
 }
 function applyMotion(){
@@ -992,6 +992,10 @@ function applyMotion(){
  updateLigaments(poses);
  const motion={l:jointMotion(poses.l),r:jointMotion(poses.r)};
  for(const bind of binds)transform(bind,poses[bind.side],previous[bind.side],motion[bind.side],mode,progress);
+ if(mode!=='atlas')resolveContacts(poses);
+ for(const bind of binds){
+  if(bind.contact&&bind.deformed)for(const mesh of bind.item.meshes)updateNormals(mesh.geometry);
+ }
  if(before){
   const shift=posedPoint(ui('focus').value,followPoint).sub(before);
   controls.target.add(shift);
@@ -1098,6 +1102,7 @@ function setArea(next,requested){
 }
 function initMotion(){
  for(const item of items)if(!item.anchors)bindItem(item);
+ initContacts(binds);
 
  for(const [key,[label]] of Object.entries(joints))ui('joint').add(new Option(label,key));
  ui('exercise').disabled=ui('play').disabled=false;
