@@ -1,6 +1,6 @@
 'use strict';
 const ui = id => document.getElementById(id);
-const colors = {Muskeln:0xc55354, Knochen:0xf0dfbb, Sehnen:0xf9ebe6, Bänder:0xd9b782, Faszien:0xc9dce9, Schleimbeutel:0x48bfca, Kapseln:0x83a8c9, Menisken:0x71c8db};
+const colors = {Muskeln:0xc55354, Knochen:0xf0dfbb, Sehnen:0xf9ebe6, Bänder:0xd9b782, Faszien:0xe9e3da, Schleimbeutel:0x48bfca, Kapseln:0x83a8c9, Menisken:0x71c8db};
 const defaults = Object.keys(colors).slice(0,3);
 const regions = {
  Ganzkörper:[0,.86,1.96], Kopf:[0,1.55,.48], Schultergürtel:[0,1.37,.68], Schulter:[.16,1.37,.46],
@@ -120,7 +120,17 @@ function remember(){
  stack.push({layers:new Set(layers),hidden:new Set(hidden),selected,isolated,course});
  course=null;
 }
+const fasciaNames={
+ 'Posterior layer of thoracolumbar fascia':'Rückenfaszie · hintere Schicht',
+ 'Middle layer of thoracolumbar fascia':'Rückenfaszie · mittlere Schicht',
+ 'Anterior layer of thoracolumbar fascia':'Rückenfaszie · vordere Schicht',
+ 'Investing abdominal fascia':'Bauchfaszie',
+ 'Fascia lata':'Oberschenkelfaszie',
+ 'Iliotibial tract':'Tractus iliotibialis · seitlicher Oberschenkel',
+ 'Plantar aponeurosis':'Plantarfaszie · Fußsohle'
+};
 const presets={
+ 'Faszien und Knochen':['Faszien','Knochen'],
  Standard:defaults,
  Muskulatur:['Muskeln','Sehnen'],
  Skelett:['Knochen'],
@@ -139,7 +149,7 @@ function refresh(){
  ui('preset').value=Object.keys(presets).find(key=>presets[key].length===layers.size&&presets[key].every(name=>layers.has(name)))||'';
 
  const rowing=ui('exercise').value==='rowone';
- const softenFascia=area==='training'&&layers.has('Muskeln')&&!isolated;
+ const softenFascia=layers.size>1&&!isolated;
 
  for(const item of items){
   for(const mesh of item.meshes){
@@ -147,9 +157,10 @@ function refresh(){
    mesh.material.emissive.setHex(0);
    const fascia=softenFascia&&mesh.name==='Faszien'&&item!==selected;
    const translucent=course?.muscle===item||fascia;
-   if(mesh.material.transparent!==translucent){
+   const opacity=fascia ? (layers.has('Muskeln') ? .14 : .55) : translucent ? .56 : 1;
+   if(mesh.material.opacity!==opacity){
     mesh.material.transparent=translucent;
-    mesh.material.opacity=fascia ? .10 : translucent ? .56 : 1;
+    mesh.material.opacity=opacity;
     mesh.material.depthWrite=!translucent;
     mesh.material.needsUpdate=true;
    }
@@ -245,6 +256,39 @@ canvas.onpointerup=e=>{
  refresh();
  document.querySelector('aside').scrollTop=0;
 };
+function focusStructure(item){
+ const bounds=new THREE.Box3();
+ for(const mesh of item.meshes)bounds.expandByObject(mesh);
+ const sphere=bounds.getBoundingSphere(new THREE.Sphere());
+ followPoint=null;
+ let angle=sphere.center.z<-.04?Math.PI:0;
+ if(item.base==='Iliotibial tract'||item.base==='Fascia lata')angle=Math.sign(sphere.center.x)*Math.PI/2;
+ const elevation=item.base==='Plantar aponeurosis' ? -1.45 : 0;
+ aim(sphere.center,Math.max(.09,sphere.radius*2.7/Math.min(1,camera.aspect)),angle,elevation);
+}
+function initFasciaFocus(){
+ const picker=ui('fasciaFocus');
+ for(const base of Object.keys(fasciaNames)){
+  for(const item of items.filter(entry=>entry.base===base)){
+   picker.add(new Option(item.label,item.name));
+  }
+ }
+ picker.onchange=()=>{
+  const target=items.find(item=>item.name===picker.value);
+  if(!target)return;
+  remember();
+  endQuiz();
+  layers=new Set(presets['Faszien und Knochen']);
+  hidden=new Set(items.filter(item=>item!==target&&item.meshes.some(mesh=>mesh.name==='Faszien')));
+  isolated=null;
+  selected=target;
+  target.hit='Faszien';
+  focusStructure(target);
+  picker.value='';
+  refresh();
+  document.querySelector('aside').scrollTop=0;
+ };
+}
 function search(){
  const term=ui('search').value.trim().toLowerCase();
  const hits=ui('hits');
@@ -261,11 +305,7 @@ function search(){
    hidden.delete(item);
    if(isolated)isolated=item;
    for(const mesh of item.meshes)layers.add(mesh.name);
-   const bounds=new THREE.Box3();
-   for(const mesh of item.meshes)bounds.expandByObject(mesh);
-   const sphere=bounds.getBoundingSphere(new THREE.Sphere());
-   followPoint=null;
-   aim(sphere.center,Math.max(.09,sphere.radius*2.7/Math.min(1,camera.aspect)),sphere.center.z<-.04?Math.PI:0);
+   focusStructure(item);
    hits.replaceChildren();
    ui('search').value='';
    refresh();
@@ -511,7 +551,7 @@ async function load(){
  for(const [name,latin,n,groups] of meta){
   const base=name.replace(/\.[lr]$/,'').replace(/[()]/g,'').replace(/ muscle$/,'');
   const side=name.endsWith('.l')?' · links':name.endsWith('.r')?' · rechts':'';
-  const label=(german[base]||latin||base)+side;
+  const label=(fasciaNames[base]||german[base]||latin||base)+side;
   const item={name,label,latin:label.startsWith(latin)?'':latin,key:[label,name,latin].join(' ').toLowerCase(),meshes:[]};
   const xyz=new Float32Array(n*3);
   const position=new Int16Array(3);
@@ -520,7 +560,8 @@ async function load(){
    xyz[i]=position[i%3]/10000;
   }
   const vertices=new THREE.BufferAttribute(xyz,3);
-  for(const [layer,length] of Object.entries(groups)){
+  for(const [sourceLayer,length] of Object.entries(groups)){
+   const layer=fasciaNames[base]?'Faszien':sourceLayer;
    const indices=new Uint16Array(length);
    let index=0;
    for(let i=0;i<length;i++){
@@ -556,6 +597,7 @@ async function load(){
  if(cursor!==data.length)throw Error('Unvollständige Geometrie');
  addKneeStructures();
  initTraining();
+ initFasciaFocus();
  initMotion();
  const query=new URLSearchParams(location.search);
  const focus=query.get('fokus');
