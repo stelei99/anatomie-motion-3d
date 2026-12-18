@@ -363,11 +363,31 @@ function shortening(bind,pose,motion){
 }
 let lengthRows=[];
 let lastLengthPhase=null;
+let holding=false;
+let resumeAfterHold=false;
+function setHolding(active){
+ holding=active;
+ ui('hold').setAttribute('aria-pressed',String(active));
+ ui('hold').textContent=active?'Halten beenden':'Unter Spannung halten';
+}
+function toggleHold(){
+ if(holding){
+  setHolding(false);
+  if(resumeAfterHold)ui('play').click();
+  updateLengths();
+  return;
+ }
+ resumeAfterHold=playing;
+ pause();
+ setHolding(true);
+ updateLengths();
+}
 function prepareLengths(mode){
  const container=ui('lengthRows');
  container.replaceChildren();
  lengthRows=[];
  lastLengthPhase=null;
+ ui('workPhase').textContent='';
  if(!ui('lengthPanel').open||!resistance[mode])return;
  const side=mode==='rowone'?ui('rowSide').value:'l';
  const muscles=binds.filter(bind=>bind.side===side&&bind.profile&&bind.item.role===0&&bind.item.emphasis!==0);
@@ -390,30 +410,58 @@ function prepareLengths(mode){
   const state=document.createElement('strong');
   const track=document.createElement('span');
   track.className='lengthTrack';
-  button.append(label,state,track);
+  const work=document.createElement('span');
+  work.className='workType';
+  button.append(label,state,track,work);
   button.onclick=()=>selectMuscle(item.base);
   container.append(button);
-  lengthRows.push({positions,state,track});
+  lengthRows.push({positions,state,track,work});
  });
  updateLengths();
 }
 function updateLengths(){
  if(!lengthRows.length)return;
  const phase=Number(ui('phase').value);
- if(phase===lastLengthPhase)return;
- for(const {positions,state,track} of lengthRows){
+ const moved=lastLengthPhase!==null&&phase!==lastLengthPhase;
+ const endpoint=phase===0||phase===100;
+ const status=ui('workPhase');
+ if(holding)status.textContent='Simulierte Haltephase';
+ else if(endpoint)status.textContent='Umkehrpunkt';
+ else if(playing)status.textContent='In Bewegung';
+ else status.textContent='Standbild';
+ for(const row of lengthRows){
+  const {positions,state,track,work}=row;
   const value=positions[phase];
   track.style.setProperty('--position',100*value+'%');
-  const change=lastLengthPhase===null?0:value-positions[lastLengthPhase];
-  if(value<.001)state.textContent='am kürzesten';
-  else if(value>.999)state.textContent='am längsten';
-  else if(Math.abs(change)<.0001)state.textContent='Zwischenstellung';
-  else state.textContent=change>0?'wird länger':'wird kürzer';
+  // Use the local slope even when the slider skips several positions.
+  if(moved&&!endpoint){
+   const direction=Math.sign(phase-lastLengthPhase);
+   const change=direction*(positions[phase+1]-positions[phase-1]);
+   row.action=Math.abs(change)<.0001?'':change>0?'exzentrisch':'konzentrisch';
+  }
+  if(endpoint)row.action='';
+  if(holding){
+   state.textContent='hält';
+   work.textContent='Isometrisch · Spannung bei gleicher Länge';
+  }else if(endpoint||!row.action){
+   state.textContent=value<.001?'am kürzesten':value>.999?'am längsten':'Zwischenstellung';
+   work.textContent='';
+  }else{
+   const shorter=row.action==='konzentrisch';
+   state.textContent=shorter?'wird kürzer':'wird länger';
+   work.textContent=shorter?'Konzentrisch':'Exzentrisch';
+   if(!playing)status.textContent='Letzte Bewegung';
+  }
+  work.hidden=!work.textContent;
  }
  lastLengthPhase=phase;
 }
 function configureLoad(mode){
- ui('lengthPanel').ontoggle=()=>prepareLengths(ui('exercise').value);
+ ui('hold').onclick=toggleHold;
+ ui('lengthPanel').ontoggle=()=>{
+  if(holding&&!ui('lengthPanel').open)toggleHold();
+  prepareLengths(ui('exercise').value);
+ };
  loadMeshes.length=0;
  const model=resistance[mode];
  ui('loadPanel').hidden=!model;

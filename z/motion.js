@@ -734,9 +734,11 @@ function applyMotion(){
  draw();
 }
 function pause(){
+ setHolding(false);
  cancelAnimationFrame(animationFrame);
  playing=false;
  ui('play').textContent='Abspielen';
+ updateLengths();
 }
 function tick(now){
  if(!playing)return;
@@ -838,13 +840,23 @@ function initMotion(){
  };
  ui('play').onclick=()=>{
   if(playing)return pause();
-  cycle=Math.acos(1-Number(ui('phase').value)/50);
+  setHolding(false);
+  const position=Number(ui('phase').value);
+  if(Math.round(50*(1-Math.cos(cycle)))!==position){
+   cycle=Math.acos(1-position/50);
+  }
   playing=true;
   ui('play').textContent='Pause';
   lastTime=performance.now();
   animationFrame=requestAnimationFrame(tick);
  };
- ui('phase').oninput=()=>{pause();applyMotion()};
+ ui('phase').oninput=()=>{
+  const movingBack=Number(ui('phase').value)<parseInt(ui('percent').textContent,10);
+  pause();
+  cycle=Math.acos(1-Number(ui('phase').value)/50);
+  if(movingBack)cycle=2*Math.PI-cycle;
+  applyMotion();
+ };
  ui('joint').onchange=ui('limb').onchange=displayAngle;
  ui('angle').oninput=()=>{
   const side=ui('limb').value;
