@@ -604,14 +604,16 @@ function transform(bind,pose,previous,motion,mode,phase){
  }
  bind.deformed=true;
  const out=position.array;
- if((mode==='press'||isLateral(mode))&&bind.profile?.type==='deltoid'){
+ const frontRaise=mode==='front'||mode==='frontCable';
+ if((mode==='press'||frontRaise||isLateral(mode))&&bind.profile?.type==='deltoid'){
   deformGuidedDeltoid(bind,pose,out);
  }else{
   // During overhead rotation the distal fibres turn later around the deltoid.
   // The abdominal and sternocostal fibres share the same path to the arm.
   const lowerChest=chest&&!item.name.startsWith('Clavicular');
   const overheadChest=lowerChest&&mode==='press';
-  const forwardLift=lowerChest&&(mode==='front'||mode==='frontCable'||mode==='squat') ? .020*smooth(motion.reach,0,.9) : 0;
+  const abdominalGlide=frontRaise&&item.name.startsWith('(Abdominal')?smooth(motion.reach,0,.8):0;
+  const forwardLift=lowerChest&&mode==='squat' ? .020*smooth(motion.reach,0,.9) : 0;
   // Taper the anterior offset towards sternum and humeral insertion.
   const chestWrap=item.name.startsWith('Clavicular') ? .029+.013*smooth(motion.raise,1.2,2.7) : .024;
   const lowerTrap=item.name.startsWith('Ascending part of trapezius');
@@ -625,14 +627,26 @@ function transform(bind,pose,previous,motion,mode,phase){
   const overhead=lat?smooth(motion.raise,1.65,2.52):0;
   for(const {from,to,indices,factors} of groups){
    const a=pose[from].elements,b=pose[to].elements;
+   // Spread insertion travel across the fan. Transfer humeral rotation
+   // only near the tendon so the lower fibres stay against the ribs.
+   let travel;
+   if(frontRaise&&chest){
+    const attachment=new THREE.Vector3(bind.side==='l'?.184:-.184,1.321,-.012);
+    travel=attachment.clone().applyMatrix4(pose.arm).sub(attachment.applyMatrix4(pose[from])).toArray();
+   }
    for(let k=0;k<indices.length;k++){
     const i=indices[k];
     const x=rest[i],y=rest[i+1],z=rest[i+2];
     const w=overheadChest?smooth(Math.abs(x),.152,.200):factors[k];
+    const lateralDistance=Math.abs(x);
+    const twist=travel?smooth(lateralDistance,.133,.18):0;
+    const slide=travel?Math.max(twist,smooth(lateralDistance,.068,.18)*smooth(y,1.19,1.32)):0;
     for(let j=0;j<3;j++){
      const start=a[j]*x+a[j+4]*y+a[j+8]*z+a[j+12];
      const end=b[j]*x+b[j+4]*y+b[j+8]*z+b[j+12];
-     out[i+j]=start+w*(end-start);
+     out[i+j]=travel
+      ? start+slide*travel[j]+twist*(end-start-travel[j])
+      : start+w*(end-start);
     }
     if(lowerTrap){
      // Keep the superficial trapezius above the medial lat and rhomboids.
@@ -662,6 +676,11 @@ function transform(bind,pose,previous,motion,mode,phase){
     if(chest){
      const lateral=Math.abs(x);
      const lift=chestWrap*smooth(lateral,.035,.086)*(1-smooth(lateral,.14,.192))*smooth(y,1.19,1.28);
+     if(abdominalGlide){
+      const tuck=abdominalGlide*smooth(lateral,.04,.108)*(1-smooth(lateral,.137,.174));
+      out[i]-=Math.sign(x)*.019*tuck;
+      out[i+2]-=.017*tuck;
+     }
      if(forwardLift){
       const frame=pose.torso.elements;
       const shift=forwardLift*smooth(lateral,.09,.15)*(1-smooth(lateral,.17,.192));
