@@ -104,6 +104,14 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 #loadPanel.legs #hipBar::-webkit-meter-optimum-value{background:#64ef98}
 #loadPanel.legs #loadBar::-moz-meter-bar{background:#43ecff}
 #loadPanel.legs #hipBar::-moz-meter-bar{background:#64ef98}
+#lengthPanel{width:100%}
+#lengthPanel summary{cursor:pointer}
+#motion #lengthRows{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:10px 0}
+#lengthRows button{display:grid;grid-template-columns:1fr auto;gap:6px 12px;text-align:left;background:#0a2a3e;padding:9px}
+#lengthRows strong{font-size:13px;color:#ffdc5f;align-self:center}
+.lengthTrack{grid-column:1/-1;background:#34566c;height:6px;margin:4px 6px;border-radius:4px}
+.lengthTrack::after{content:'';display:block;width:12px;height:12px;position:relative;top:-3px;left:var(--position);transform:translateX(-50%);background:#ffcb05;border-radius:50%}
+#motion .lengthScale{justify-content:space-between;margin-top:8px;color:#c5deeb;font-size:13px}
 </style>
 <header><h1>Anatomie Motion 3D <b>· Z</b></h1><a href="../bewegungsanatomie.html">Bisherige Übungen</a></header>
 <nav id="areas" aria-label="Bereich">
@@ -132,6 +140,11 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 <label id="angleOption" hidden><input type="checkbox" id="jointAngles"> Gelenkwinkel</label>
 <small id="angleKey" hidden></small>
 <small id="legKey" hidden>Gelb · angenommene Bodenkraft nach oben. Türkis · Knie. Grün · Hüfte. Am besten von der Seite betrachten.</small>
+<details id="lengthPanel"><summary>Muskellänge im Bewegungsverlauf</summary>
+<div class="lengthScale"><span>Kürzeste Stellung</span><span>Längste Stellung</span></div>
+<div id="lengthRows"></div>
+<small>Ausgewählte Hauptmuskeln · Jeder Balken zeigt die geschätzte Längenänderung innerhalb dieser Übung. Muskel für Details antippen.</small>
+</details>
 <details id="leverPlot" hidden><summary>Hebelarme im Bewegungsverlauf</summary>
 <canvas id="leverCurve" aria-label="Geschätzte Hebelarme in Zentimetern"></canvas>
 <small><span id="curveRange"></span> · Die weiße Linie zeigt die aktuelle Position.</small></details>
@@ -170,7 +183,7 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 <footer>Modell für die Webansicht aufbereitet und eingefärbt · <a href="https://github.com/Z-Anatomy/Unity-app_Z-Anatomy/tree/PC-Version/Resources/Models">Z-Anatomy – The open source atlas of anatomy</a> · Bearbeitung unter <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a><br>BodyParts3D – The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a></footer>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
-<script src="training.js?v=17"></script>
+<script src="training.js?v=18"></script>
 <script src="motion.js?v=28"></script>
 <script src="study.js?v=2"></script>
 <script src="atlas.js?v=20"></script>

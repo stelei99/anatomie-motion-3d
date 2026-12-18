@@ -327,7 +327,93 @@ function leverScale(model){
  if(model.leg==='ankle')return .20;
  return model.leg==='knee' ? .40 : .30;
 }
+// Estimate each chest fan's attachments from the edges of its own rest mesh.
+function chestAttachment(bind,outer){
+ const vertices=bind.rest;
+ const direction=outer?-1:1;
+ let edge=Infinity;
+ for(let i=0;i<vertices.length;i+=3)edge=Math.min(edge,direction*Math.abs(vertices[i]));
+ const center=new THREE.Vector3();
+ const point=new THREE.Vector3();
+ let count=0;
+ for(let i=0;i<vertices.length;i+=3){
+  if(direction*Math.abs(vertices[i])>edge+.01)continue;
+  center.add(point.fromArray(vertices,i));
+  count++;
+ }
+ return center.divideScalar(count);
+}
+// Use the deformation model for broad muscles and the driving joint for
+// muscles animated by the elbow and ankle slide routines. Positive = shorter.
+function shortening(bind,pose,motion){
+ switch(bind.profile.type){
+  case 'biceps':
+  case 'brachialis':return motion.elbow;
+  case 'triceps':return -motion.elbow;
+  case 'calf':return motion.ankle;
+  case 'chest':{
+   bind.lengthOrigin??=chestAttachment(bind,false);
+   bind.lengthInsertion??=chestAttachment(bind,true);
+   const origin=bind.lengthOrigin.clone().applyMatrix4(pose[bind.groups[0].from]);
+   const insertion=bind.lengthInsertion.clone().applyMatrix4(pose.arm);
+   return -origin.distanceTo(insertion)/bind.lengthOrigin.distanceTo(bind.lengthInsertion);
+  }
+  default:return fibreStrain(bind,pose,motion,bind.side==='l'?1:-1);
+ }
+}
+let lengthRows=[];
+let lastLengthPhase=null;
+function prepareLengths(mode){
+ const container=ui('lengthRows');
+ container.replaceChildren();
+ lengthRows=[];
+ lastLengthPhase=null;
+ if(!ui('lengthPanel').open||!resistance[mode])return;
+ const side=mode==='rowone'?ui('rowSide').value:'l';
+ const muscles=binds.filter(bind=>bind.side===side&&bind.profile&&bind.item.role===0&&bind.item.emphasis!==0);
+ const samples=muscles.map(()=>[]);
+ for(let i=0;i<=100;i++){
+  const pose=matrices(side,mode,i/100,side);
+  const motion=jointMotion(pose);
+  muscles.forEach((bind,index)=>samples[index].push(shortening(bind,pose,motion)));
+ }
+ muscles.forEach(({item},index)=>{
+  const values=samples[index];
+  const min=Math.min(...values);
+  const max=Math.max(...values);
+  // Avoid magnifying small shifts of estimated attachments into a full bar.
+  if(max-min<.025)return;
+  const positions=values.map(value=>(max-value)/(max-min));
+  const button=document.createElement('button');
+  const label=document.createElement('span');
+  label.textContent=item.info.title;
+  const state=document.createElement('strong');
+  const track=document.createElement('span');
+  track.className='lengthTrack';
+  button.append(label,state,track);
+  button.onclick=()=>selectMuscle(item.base);
+  container.append(button);
+  lengthRows.push({positions,state,track});
+ });
+ updateLengths();
+}
+function updateLengths(){
+ if(!lengthRows.length)return;
+ const phase=Number(ui('phase').value);
+ if(phase===lastLengthPhase)return;
+ for(const {positions,state,track} of lengthRows){
+  const value=positions[phase];
+  track.style.setProperty('--position',100*value+'%');
+  const change=lastLengthPhase===null?0:value-positions[lastLengthPhase];
+  if(value<.001)state.textContent='am kürzesten';
+  else if(value>.999)state.textContent='am längsten';
+  else if(Math.abs(change)<.0001)state.textContent='Zwischenstellung';
+  else state.textContent=change>0?'wird länger':'wird kürzer';
+ }
+ lastLengthPhase=phase;
+}
 function configureLoad(mode){
+ ui('lengthPanel').ontoggle=()=>prepareLengths(ui('exercise').value);
  loadMeshes.length=0;
  const model=resistance[mode];
  ui('loadPanel').hidden=!model;
@@ -418,6 +504,7 @@ function updateLoad(mode,pose,side){
   load=showLever('loadBar','loadText',arm.arm,leverScale(model));
  }
  ui('angleKey').hidden=!!model.leg||!ui('jointAngles').checked;
+ updateLengths();
  plotLevers(mode);
  for(const {mesh,hip,weight} of loadMeshes){
   const level=(hip?hipLoad:load)*weight;
@@ -469,6 +556,7 @@ function renderRoles(mode){
    if(mesh.name==='Muskeln')mesh.material.color.setHex(color).convertSRGBToLinear();
   }
  }
+ prepareLengths(mode);
  if(!rules)return;
  roleNames.forEach((label,index)=>{
   const group=document.createElement('div');
