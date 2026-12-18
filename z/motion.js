@@ -867,7 +867,7 @@ function transform(bind,pose,previous,motion,mode,phase){
   const lat=bind.profile?.type==='lat';
   const relativeBlade=lat||lowerTrap?pose.torso.clone().invert().multiply(pose.scapula):null;
   const bladeTurn=relativeBlade?.elements[8]??0;
-  const wrap=lat?smooth(motion.raise+2*Math.abs(bladeTurn),0,.22):0;
+  const wrap=lat||lowerTrap?smooth(motion.raise+2*Math.abs(bladeTurn),0,.22):0;
   // Upward rotation lifts the blade off the lower ribs even when the arm
   // reaches forward. Retraction alone should not pull the lumbar fibres.
   const glide=smooth(Math.abs(relativeBlade?.elements[1]??0),.005,.095);
@@ -897,16 +897,18 @@ function transform(bind,pose,previous,motion,mode,phase){
     }
     if(lowerTrap){
      // Keep the superficial trapezius above the medial lat and rhomboids.
-     const offset=(.015*glide+.019*smooth(Math.abs(bladeTurn),.16,.33))
-      *smooth(Math.abs(x),.001,.023)*(1-smooth(Math.abs(x),.052,.105))
-      *smooth(y,1.10,1.22)*(1-smooth(y,1.30,1.39));
+     const offset=(.009*wrap+.010*glide+.012*smooth(Math.abs(bladeTurn),.16,.33))
+      *smooth(lateralDistance,.001,.019)*(1-smooth(lateralDistance,.098,.148))
+      *smooth(y,1.08,1.18)*(1-smooth(y,1.30,1.39));
      for(let j=0;j<3;j++)out[i+j]-=a[j+8]*offset;
     }
     if(lat){
      // Carry the sheet over the inferior scapular angle. Fade towards the
      // spine, the lumbar origin and the tendon attached to the upper arm.
      const lateral=Math.abs(x);
-     const coverage=smooth(lateral,.002,.063)*(1-smooth(lateral,.124,.177))
+     // Leave the medial fibres on the rib cage under the lower trapezius.
+     const edge=.014+(.029+.079*glide*glide)*smooth(y,1.09,1.28);
+     const coverage=smooth(lateral,edge-.025,edge+.035)*(1-smooth(lateral,.124,.177))
        *smooth(y,1.06,1.19)*(1-w);
      const blade=pose.scapula.elements;
      // Reduce scapular drag near the spine and lower ribs during elevation.
