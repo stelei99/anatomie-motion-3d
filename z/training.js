@@ -70,7 +70,7 @@ muscle('Rhomboid major muscle','Großer Rautenmuskel','Dornfortsätze der Brustw
 muscle('Rhomboid minor muscle','Kleiner Rautenmuskel','Nackenband und Dornfortsätze von C7 und Th1','Innerer Schulterblattrand auf Höhe der Schulterblattgräte','Zieht das Schulterblatt zur Wirbelsäule und hilft, es am Brustkorb zu halten.');
 const backMuscles=/^Latissimus|^Rhomboid|^Scapular spinal|^Transverse part|^Ascending part/;
 const roleNames=['Hauptmuskeln','Hilfsmuskeln','Stabilisatoren'];
-const roleColors=[0xe01939,0xff9637,0x36bd65,0xb458ef];
+const roleColors=[0xe01939,0xff9637,0xe5cf70,0xb458ef];
 const roles={
  press:[/^Clavicular part|^Acromial|triceps brachii/,/^Serratus|^Ascending part|^Descending part|^Supraspinatus/,/^Infraspinatus|^Rectus abdominis/],
  reverse:[backMuscles,/^Infraspinatus/,/^Longissimus|^Rectus abdominis/],
