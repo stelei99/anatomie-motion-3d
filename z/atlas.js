@@ -58,6 +58,10 @@ function frame(angle){
  const [x,y,h] = regions[key];
  followPoint=key==='Ganzkörper'?null:new THREE.Vector3(x,y,0);
  const mode=ui('exercise').value;
+ if(key==='Ganzkörper'&&(mode==='squat'||mode==='hinge')){
+  aim(new THREE.Vector3(0,.88,.17),Math.max(1.98,1.66/camera.aspect),angle??Math.PI/2);
+  return;
+ }
  if(key==='Ganzkörper'&&mode==='cablepull'){
   aim(new THREE.Vector3(0,.94,.18),Math.max(2.24,1.48/camera.aspect),angle??2.25);
   return;
@@ -96,6 +100,7 @@ function resize(){
  camera.aspect=canvas.clientWidth/canvas.clientHeight;
  camera.updateProjectionMatrix();
  frame();
+ plotLegs(ui("exercise").value);
 }
 resize();
 new ResizeObserver(resize).observe(canvas);

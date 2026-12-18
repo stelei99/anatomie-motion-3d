@@ -4,7 +4,7 @@ const routines = {
  curlCable:['Bizeps-Curl · Kabelzug','Die tiefe Rolle liegt hinter dem Körper. Beuge die Ellenbogen bei ruhigen Oberarmen.'],
  curl:['Bizeps-Curl · Kurzhanteln','Beobachte, wie der Unterarm zum Oberarm schwingt.'],
  squat:['Kniebeuge','Beim Aufstehen strecken sich Knie und Hüfte gemeinsam.'],
- hinge:['Hüftbeuge','Beim Aufrichten streckt sich die Hüfte. Der Rücken bleibt stabil.'],
+ hinge:['Rumänisches Kreuzheben','Beim Aufrichten streckt sich die Hüfte. Der Rücken bleibt stabil.'],
  latwide:['Latzug · breit','Ziehe die Ellenbogen seitlich nach unten. Die Hände bleiben weit auseinander.'],
  latclose:['Latzug · eng','Führe die Ellenbogen eng am Körper nach unten.'],
  rowclose:['Rudern · eng','Ziehe die Hände zum Bauch und führe die Ellenbogen dicht am Rumpf vorbei.'],
@@ -53,7 +53,7 @@ function bend(degrees,y,z){
 function exercisePose(mode,t){
  switch(mode){
   case 'squat':return {shin:28*t,thigh:-60*t,lean:36*t,reach:112*t,curl:8*t};
-  case 'hinge':return {shin:4*t,thigh:-22*t,lean:56*t,reach:56*t};
+  case 'hinge':return {shin:4*t,thigh:-22*t,lean:56*t,reach:35*t};
   case 'latwide':return {overhead:156-105*t,curl:6+106*t,retract:t};
   case 'latclose':return {reach:155-133*t,curl:5+107*t,retract:t};
   case 'rowclose':return {reach:78-104*t,curl:4+106*t,retract:t};
@@ -776,7 +776,8 @@ function changeMode(){
 
  if(mode==='legExtension'||mode==='legCurl')return frame(1.25);
  if(backFocus[mode])return frame(mode==='cablepull'?2.25:2.86);
- frame(['squat','hinge','row','calf','curl','curlCable','front','frontCable'].includes(mode)?1.2:undefined);
+ if(mode==='squat'||mode==='hinge')return frame(Math.PI/2);
+ frame(['row','calf','curl','curlCable','front','frontCable'].includes(mode)?1.2:undefined);
 }
 const exerciseGroups={
  Brust:['chest','incline','decline','butterfly','fly','highlow','lowhigh','pullover'],

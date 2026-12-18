@@ -95,6 +95,15 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 #loadPanel b{min-width:4em;text-align:right}
 #loadPanel span[id$="Joint"]{min-width:6em}
 #compare{font-size:14px;padding:5px 10px}
+#legCurve{width:100%;height:88px;min-height:0;touch-action:auto}
+#legPlot{width:100%}
+#legPlot summary{cursor:pointer}
+#loadPanel.legs #loadJoint{color:#43ecff}
+#loadPanel.legs #hipJoint{color:#64ef98}
+#loadPanel.legs #loadBar::-webkit-meter-optimum-value{background:#43ecff}
+#loadPanel.legs #hipBar::-webkit-meter-optimum-value{background:#64ef98}
+#loadPanel.legs #loadBar::-moz-meter-bar{background:#43ecff}
+#loadPanel.legs #hipBar::-moz-meter-bar{background:#64ef98}
 </style>
 <header><h1>Anatomie Motion 3D <b>· Z</b></h1><a href="../bewegungsanatomie.html">Bisherige Übungen</a></header>
 <nav id="areas" aria-label="Bereich">
@@ -120,6 +129,11 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 <small><span id="loadNote"></span> Rot zeigt Hebelarm und Trainingsfokus, keine gemessene Muskelaktivität.</small>
 <button id="compare" hidden></button>
 <label id="guideOption" hidden><input type="checkbox" id="guide"> Kraft und Hebelarm</label>
+<label id="angleOption" hidden><input type="checkbox" id="legAngles"> Beugewinkel</label>
+<small id="legKey" hidden>Gelb · angenommene Bodenkraft nach oben. Türkis · Knie. Grün · Hüfte. Am besten von der Seite betrachten.</small>
+<details id="legPlot" hidden><summary>Hebelarme im Bewegungsverlauf</summary>
+<canvas id="legCurve" aria-label="Geschätzte Hebelarme von Knie und Hüfte in Zentimetern"></canvas>
+<small>Vom Stand bis zum tiefsten Punkt · Die weiße Linie zeigt die aktuelle Position.</small></details>
 <small id="guideKey" hidden><strong style="color:#ffcb05">Gelber Pfeil</strong> · Kraftrichtung an der linken Hand<br><strong style="color:#43ecff">Türkis</strong> · Hebelarm zur Kraftlinie. <span id="guideView"></span></small>
 </div>
 <div id="focusLegend" hidden><b></b> · schematisch</div>
@@ -155,8 +169,8 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 <footer>Modell für die Webansicht aufbereitet und eingefärbt · <a href="https://github.com/Z-Anatomy/Unity-app_Z-Anatomy/tree/PC-Version/Resources/Models">Z-Anatomy – The open source atlas of anatomy</a> · Bearbeitung unter <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a><br>BodyParts3D – The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a></footer>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
-<script src="training.js?v=14"></script>
-<script src="motion.js?v=26"></script>
+<script src="training.js?v=15"></script>
+<script src="motion.js?v=27"></script>
 <script src="study.js?v=2"></script>
-<script src="atlas.js?v=18"></script>
+<script src="atlas.js?v=19"></script>
 </html>

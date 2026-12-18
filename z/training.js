@@ -160,7 +160,7 @@ const resistance={
  chest:{},incline:{},decline:{},
  row:{},rowone:{},rowclose:{pulley:[.16,.94,1.65]},rowwide:{pulley:[.28,1.26,1.65]},
  latwide:{pulley:[.42,2.4,.15]},latclose:{pulley:[.14,2.4,.15]},
- squat:{}
+ squat:{compare:"hinge"},hinge:{compare:"squat"}
 };
 // Draw in model space so the guide follows camera rotation and zoom.
 function createForceGuide(){
@@ -187,7 +187,22 @@ function createForceGuide(){
   mesh.position.lerpVectors(start,end,.5);
   mesh.quaternion.setFromUnitVectors(axis,direction.normalize());
  }
+ const hipLever=part(lever.geometry,0x64ef98,53);
+ const hipMarker=part(joint.geometry,0x64ef98,54);
+ function updateLegs({knee,hip}){
+  hipLever.visible=hipMarker.visible=true;
+  const ground=new THREE.Vector3(knee.x,.01,midfootZ);
+  segment(line,ground,ground.clone().setY(hip.y+.12));
+  segment(shaft,ground,ground.clone().setY(.19));
+  tip.position.copy(ground).setY(.21);
+  tip.quaternion.identity();
+  joint.position.copy(knee);
+  hipMarker.position.copy(hip);
+  segment(lever,knee,ground.clone().setY(knee.y));
+  segment(hipLever,hip,ground.clone().setY(hip.y));
+ }
  function update(hand,pivot,force){
+  hipLever.visible=hipMarker.visible=false;
   // The elbow reading uses the sagittal projection about the hinge axis.
   const along=pivot.clone().sub(hand).dot(force);
   const foot=hand.clone().addScaledVector(force,along);
@@ -199,7 +214,55 @@ function createForceGuide(){
   segment(lever,pivot,foot);
   joint.position.copy(pivot);
  }
- return {group,update};
+ return {group,update,updateLegs};
+}
+// Project the left leg into a common sagittal plane through the midfoot.
+const midfootZ=.02;
+function legGeometry(pose){
+ const kneeAngle=relativeX(pose.thigh,pose.shin);
+ const hipAngle=relativeX(pose.thigh,pose.torso);
+ const knee=new THREE.Vector3(.08,...kneeAxis(kneeAngle)).applyMatrix4(pose.shin);
+ const hip=new THREE.Vector3(.08,.86,-.025).applyMatrix4(pose.thigh);
+ return {knee,hip,kneeAngle,hipAngle,kneeArm:knee.z-midfootZ,hipArm:midfootZ-hip.z};
+}
+const legCurves=new Map();
+function plotLegs(mode){
+ const canvas=ui('legCurve');
+ if(!ui('legPlot').open||ui('legPlot').hidden||!canvas.clientWidth)return;
+ if(!legCurves.has(mode)){
+  const samples=Array.from({length:101},(_,i)=>legGeometry(matrices('l',mode,i/100)));
+  legCurves.set(mode,samples);
+ }
+ const samples=legCurves.get(mode);
+ const width=canvas.clientWidth;
+ const scale=Math.min(devicePixelRatio,2);
+ if(canvas.width!==Math.floor(width*scale)||canvas.height!==Math.floor(88*scale)){
+  canvas.width=width*scale;
+  canvas.height=88*scale;
+ }
+ const ctx=canvas.getContext('2d');
+ ctx.setTransform(scale,0,0,scale,0,0);
+ ctx.clearRect(0,0,width,88);
+ const x=t=>48+(width-54)*t/100;
+ const y=length=>79-230*Math.abs(length);
+ ctx.fillStyle='#bad6e2';
+ ctx.font='12px system-ui';
+ for(const cm of [0,10,20,30]){
+  const row=y(cm/100);
+  ctx.fillText(cm+' cm',0,row+4);
+  ctx.fillStyle='#345568';
+  ctx.fillRect(x(0),row,x(100)-x(0),1);
+  ctx.fillStyle='#bad6e2';
+ }
+ ctx.lineWidth=2;
+ for(const [key,color] of [['kneeArm','#43ecff'],['hipArm','#64ef98']]){
+  ctx.beginPath();
+  samples.forEach((point,i)=>ctx.lineTo(x(i),y(point[key])));
+  ctx.strokeStyle=color;
+  ctx.stroke();
+ }
+ ctx.fillStyle='white';
+ ctx.fillRect(x(Number(ui('phase').value))-1,4,2,80);
 }
 let forceGuide;
 const loadMeshes=[];
@@ -208,21 +271,25 @@ function configureLoad(mode){
  loadMeshes.length=0;
  const model=resistance[mode];
  ui('loadPanel').hidden=!model;
- ui('guideOption').hidden=!['curl','curlCable','front','frontCable','lateral','lateralCable'].includes(mode);
+ const legs=!!model?.compare;
+ ui('loadPanel').classList.toggle('legs',legs);
+ ui('legPlot').hidden=ui('angleOption').hidden=!legs;
+ ui('legPlot').ontoggle=()=>plotLegs(mode);
+ ui('legAngles').onchange=applyMotion;
+ ui('guideOption').hidden=!legs&&!['curl','curlCable','front','frontCable','lateral','lateralCable'].includes(mode);
  ui('guideView').textContent=isLateral(mode)?'Am besten von vorne betrachten.':'Am besten von der Seite betrachten.';
  ui('guide').onchange=applyMotion;
  if(!model)return;
- const squat=mode==='squat';
- ui('loadJoint').textContent=squat?'Knie':model.elbow?'Ellenbogen':'Schulter';
- ui('hipLoad').hidden=!squat;
- ui('loadNote').textContent=squat
-  ? 'Geschätzter Hebelarm bei senkrechter Bodenreaktion durch den Mittelfuß.'
+ ui('loadJoint').textContent=legs?'Knie':model.elbow?'Ellenbogen':'Schulter';
+ ui('hipLoad').hidden=!legs;
+ ui('loadNote').textContent=legs
+  ? 'Geschätzte Hebelarme bei senkrechter Bodenkraft durch den Mittelfuß.'
   : 'Geschätzter Hebelarm bei '+(model.pulley?'konstantem Seilzug.':'senkrechter Gewichtskraft.');
- const alternate=mode.endsWith('Cable')?mode.slice(0,-5):mode+'Cable';
+ const alternate=model.compare||(mode.endsWith('Cable')?mode.slice(0,-5):mode+'Cable');
  const compare=ui('compare');
  compare.hidden=!routines[alternate];
  if(compare.hidden)return;
- compare.textContent=mode.endsWith('Cable')?'Zur Kurzhantel':'Zum Kabelzug';
+ compare.textContent=legs?routines[alternate][0]:mode.endsWith('Cable')?'Zur Kurzhantel':'Zum Kabelzug';
  compare.onclick=()=>{
   pause();
   ui('exercise').value=alternate;
@@ -241,19 +308,22 @@ function showLever(bar,text,length,reference){
 function updateLoad(mode,pose,side){
  const model=resistance[mode];
  const showGuide=!ui('guideOption').hidden&&ui('guide').checked;
- ui('guideKey').hidden=!showGuide;
+ ui('guideKey').hidden=!showGuide||!!model?.compare;
+ ui('legKey').hidden=!showGuide||!model?.compare;
  if(showGuide&&!forceGuide)forceGuide=createForceGuide();
  if(forceGuide)forceGuide.group.visible=showGuide;
  if(!model)return;
  let load,hipLoad;
- if(mode==='squat'){
-  // Horizontal distances to a fixed vertical line through the midfoot.
-  const knee=new THREE.Vector3(.08,...kneeAxis(relativeX(pose.thigh,pose.shin))).applyMatrix4(pose.shin);
-  const hip=new THREE.Vector3(.09,.86,-.025).applyMatrix4(pose.thigh);
-  const kneeArm=knee.z-.02;
-  const hipArm=.02-hip.z;
-  load=showLever('loadBar','loadText',Math.abs(kneeArm),.23);
-  hipLoad=showLever('hipBar','hipText',Math.abs(hipArm),.25);
+ if(model.compare){
+  const leg=legGeometry(pose);
+  const {kneeArm,hipArm}=leg;
+  if(showGuide)forceGuide.updateLegs(leg);
+  const angle=value=>ui('legAngles').checked?' '+Math.round(value/rad)+'°':'';
+  ui('loadJoint').textContent='Knie'+angle(leg.kneeAngle);
+  ui('hipJoint').textContent='Hüfte'+angle(leg.hipAngle);
+  load=showLever('loadBar','loadText',Math.abs(kneeArm),.30);
+  hipLoad=showLever('hipBar','hipText',Math.abs(hipArm),.30);
+  plotLegs(mode);
   // Only an external flexion moment calls for an opposing extensor moment.
   if(kneeArm<0)load=0;
   if(hipArm<0)hipLoad=0;
@@ -316,7 +386,7 @@ function renderRoles(mode){
   const color=focusReds[item.emphasis]??(rules?(roleColors[item.role]??0xb89c99):colors.Muskeln);
   for(const mesh of item.meshes){
    if(resistance[mode]&&item.role===0&&mesh.name==='Muskeln'){
-    const hip=mode==='squat'&&item.base.startsWith('Gluteus');
+    const hip=mode==='hinge'||(mode==='squat'&&item.base.startsWith('Gluteus'));
     const weight=item.emphasis===undefined?1:[.32,.68,1][item.emphasis];
     loadMeshes.push({mesh,hip,weight});
    }
