@@ -106,7 +106,10 @@ function setupAdjustments(mode){
   'Die Breite entspricht dem Abstand der Sprunggelenke. Die Winkel gelten am tiefsten Punkt. Die Hebelarme zeigen die Seitenansicht.';
  function update(){
   leverCurves.clear();
-  prepareLengths(mode);
+  if(pull){
+   renderRoles(mode);
+   muscleDetails();
+  }else prepareLengths(mode);
   applyMotion();
  }
  const controls=pull?pullControls(mode):bench?pressControls:squatControls;
@@ -1025,7 +1028,7 @@ function changeMode({keepPhase=false}={}){
  ui('rowSide').hidden=mode!=='rowone';
 
  if(mode==='legExtension'||mode==='legCurl'||mode==='calf')return frame(Math.PI/2);
- if(backFocus[mode])return frame(mode==='cablepull'?2.25:2.86);
+ if(pullSettings[mode]||backFocus[mode])return frame(mode==='cablepull'?2.25:2.86);
  if(mode==='squat'||mode==='hinge')return frame(Math.PI/2);
  frame(['row','curl','curlCable','front','frontCable'].includes(mode)?1.2:undefined);
 }

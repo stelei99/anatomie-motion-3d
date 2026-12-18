@@ -95,18 +95,31 @@ roles.butterfly=roles.highlow=roles.lowhigh=roles.fly;
 // Relative emphasis within each exercise. Both rhomboids share one rating.
 const backParts=[/^Latissimus/,/^Transverse part/,/^Ascending part/,/^Rhomboid/,/^Scapular spinal/,/^Infraspinatus/];
 const backFocus={
- latwide:   [2,0,1,1,0],
- latclose:  [2,0,1,1,0],
- row:       [2,1,0,1,1],
- rowclose:  [2,1,0,1,0],
- rowone:    [2,1,0,1,1],
- rowwide:   [0,2,1,2,2],
  cablepull: [2],
  facepull:  [undefined,2,1,1,2,2],
  reversefly:[0,2,1,1,2],
  reverse:   [0,2,1,1,2]
 };
+// Use the model's end pose to classify the arm path. These bands are visual
+// teaching cues for this rig, not EMG values or anatomical cutoffs.
+function pullingFocus(mode){
+ const pose=matrices('l',mode,1,'l');
+ const elbow=new THREE.Vector3(.227,...elbowAxis).applyMatrix4(pose.arm);
+ const socket=shoulderCenter(1).applyMatrix4(pose.arm);
+ const outward=(elbow.x-socket.x)/elbow.distanceTo(socket);
+ if(mode.startsWith('lat')){
+  const leaned=pullSettings[mode].lean>=12;
+  return [2,leaned?1:0,1,1,outward>.45||leaned?1:0];
+ }
+ if(outward<.32)return [2,1,0,1,0];
+ if(outward<.53)return [2,2,1,1,1];
+ if(outward<.90)return [1,2,1,2,2];
+ return [0,2,1,2,2];
+}
 for(const mode of ['latwide','latclose','rowclose','rowone','rowwide'])roles[mode]=roles.row;
+function getBackFocus(mode){
+ return pullSettings[mode]?pullingFocus(mode):backFocus[mode];
+}
 roles.reversefly=roles.reverse;
 roles.facepull=[/^Rhomboid|^Scapular spinal|^Transverse part|^Ascending part|^Infraspinatus/,roles.row[1],/^Rectus abdominis|^Longissimus/];
 roles.pullover=[/pectoralis major|^Latissimus/,/^Teres major|^Long head of triceps/,/^Infraspinatus|^Rectus abdominis/];
@@ -341,12 +354,13 @@ const movementFamilies=[
  ['front','frontCable']
 ];
 function comparisonFocus(mode){
- const focus=backFocus[mode]||chestFocus[mode];
+ const back=getBackFocus(mode);
+ const focus=back||chestFocus[mode];
  const names=[];
  for(const item of items){
   if(!item.info||!item.name.endsWith('.l')||!roles[mode][0].test(item.base))continue;
   if(focus){
-   const part=backFocus[mode]?backParts.findIndex(pattern=>pattern.test(item.base)):
+   const part=back?backParts.findIndex(pattern=>pattern.test(item.base)):
     item.base.startsWith('Clavicular')?0:item.base.startsWith('Sternocostal')?1:2;
    if(focus[part]!==2&&!(mode==='pullover'&&item.base.startsWith('Latissimus')))continue;
   }
@@ -674,7 +688,7 @@ function alignRowSelection(){
 function renderRoles(mode){
  configureLoad(mode);
  const rules=roles[mode];
- const back=backFocus[mode];
+ const back=getBackFocus(mode);
  const focus=back||chestFocus[mode];
  const workingSide=mode==='rowone'?ui('rowSide').value:'l';
  ui('focusLegend').querySelector('b').textContent=mode==='pullover'?'Brust und Rücken':back?'Rückenfokus':'Brustfokus';
