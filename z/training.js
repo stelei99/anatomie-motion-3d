@@ -160,7 +160,10 @@ const resistance={
  chest:{},incline:{},decline:{},
  row:{},rowone:{},rowclose:{pulley:[.16,.94,1.65]},rowwide:{pulley:[.28,1.26,1.65]},
  latwide:{pulley:[.42,2.4,.15]},latclose:{pulley:[.14,2.4,.15]},
- squat:{compare:"hinge"},hinge:{compare:"squat"}
+ squat:{leg:'both',compare:'hinge'},hinge:{leg:'both',compare:'squat'},
+ legExtension:{leg:'knee',compare:'legCurl',pulley:[.08,.03,-.35]},
+ legCurl:{leg:'knee',compare:'legExtension',pulley:[.08,1.18,1.35]},
+ calf:{leg:'ankle'}
 };
 // Draw in model space so the guide follows camera rotation and zoom.
 function createForceGuide(){
@@ -201,15 +204,15 @@ function createForceGuide(){
   segment(lever,knee,ground.clone().setY(knee.y));
   segment(hipLever,hip,ground.clone().setY(hip.y));
  }
- function update(hand,pivot,force){
+ function update(contact,pivot,force){
   hipLever.visible=hipMarker.visible=false;
   // The elbow reading uses the sagittal projection about the hinge axis.
-  const along=pivot.clone().sub(hand).dot(force);
-  const foot=hand.clone().addScaledVector(force,along);
-  segment(line,hand.clone().addScaledVector(force,Math.min(0,along)-.06),
-   hand.clone().addScaledVector(force,Math.max(.18,along)+.06));
-  segment(shaft,hand,hand.clone().addScaledVector(force,.14));
-  tip.position.copy(hand).addScaledVector(force,.16);
+  const along=pivot.clone().sub(contact).dot(force);
+  const foot=contact.clone().addScaledVector(force,along);
+  segment(line,contact.clone().addScaledVector(force,Math.min(0,along)-.06),
+   contact.clone().addScaledVector(force,Math.max(.18,along)+.06));
+  segment(shaft,contact,contact.clone().addScaledVector(force,.14));
+  tip.position.copy(contact).addScaledVector(force,.16);
   tip.quaternion.setFromUnitVectors(axis,force);
   segment(lever,pivot,foot);
   joint.position.copy(pivot);
@@ -218,10 +221,22 @@ function createForceGuide(){
 }
 // Project the left leg into a common sagittal plane through the midfoot.
 const midfootZ=.02;
-function legGeometry(pose){
+function legGeometry(pose,model){
+ if(model.leg==='ankle'){
+  const angle=relativeX(pose.shin,pose.foot);
+  const pivot=new THREE.Vector3(.08,.076,-.048).applyMatrix4(pose.foot);
+  const contact=new THREE.Vector3(.08,.012,.104);
+  return {angle,pivot,contact,force:new THREE.Vector3(0,1,0),arm:contact.z-pivot.z};
+ }
  const kneeAngle=relativeX(pose.thigh,pose.shin);
  const hipAngle=relativeX(pose.thigh,pose.torso);
  const knee=new THREE.Vector3(.08,...kneeAxis(kneeAngle)).applyMatrix4(pose.shin);
+ if(model.leg==='knee'){
+  const contact=new THREE.Vector3(.08,.125,-.04).applyMatrix4(pose.shin);
+  const force=new THREE.Vector3(...model.pulley).sub(contact).normalize();
+  const arm=contact.clone().sub(knee).cross(force).x;
+  return {angle:kneeAngle,pivot:knee,contact,force,arm};
+ }
  const hip=new THREE.Vector3(.08,.86,-.025).applyMatrix4(pose.thigh);
  return {knee,hip,kneeAngle,hipAngle,kneeArm:knee.z-midfootZ,hipArm:midfootZ-hip.z};
 }
@@ -229,8 +244,10 @@ const legCurves=new Map();
 function plotLegs(mode){
  const canvas=ui('legCurve');
  if(!ui('legPlot').open||ui('legPlot').hidden||!canvas.clientWidth)return;
+ const model=resistance[mode];
+ if(!model?.leg)return;
  if(!legCurves.has(mode)){
-  const samples=Array.from({length:101},(_,i)=>legGeometry(matrices('l',mode,i/100)));
+  const samples=Array.from({length:101},(_,i)=>legGeometry(matrices('l',mode,i/100),model));
   legCurves.set(mode,samples);
  }
  const samples=legCurves.get(mode);
@@ -244,10 +261,11 @@ function plotLegs(mode){
  ctx.setTransform(scale,0,0,scale,0,0);
  ctx.clearRect(0,0,width,88);
  const x=t=>48+(width-54)*t/100;
- const y=length=>79-230*Math.abs(length);
+ const maxCm=legScale(model)*100;
+ const y=length=>79-69*Math.abs(length)*100/maxCm;
  ctx.fillStyle='#bad6e2';
  ctx.font='12px system-ui';
- for(const cm of [0,10,20,30]){
+ for(let cm=0;cm<=maxCm;cm+=10){
   const row=y(cm/100);
   ctx.fillText(cm+' cm',0,row+4);
   ctx.fillStyle='#345568';
@@ -255,7 +273,8 @@ function plotLegs(mode){
   ctx.fillStyle='#bad6e2';
  }
  ctx.lineWidth=2;
- for(const [key,color] of [['kneeArm','#43ecff'],['hipArm','#64ef98']]){
+ const lines=model.leg==='both'?[['kneeArm','#43ecff'],['hipArm','#64ef98']]:[['arm','#43ecff']];
+ for(const [key,color] of lines){
   ctx.beginPath();
   samples.forEach((point,i)=>ctx.lineTo(x(i),y(point[key])));
   ctx.strokeStyle=color;
@@ -267,11 +286,15 @@ function plotLegs(mode){
 let forceGuide;
 const loadMeshes=[];
 const loadPalette=focusReds.map(hex=>new THREE.Color(hex).convertSRGBToLinear());
+function legScale(model){
+ if(model.leg==='ankle')return .20;
+ return model.leg==='knee' ? .40 : .30;
+}
 function configureLoad(mode){
  loadMeshes.length=0;
  const model=resistance[mode];
  ui('loadPanel').hidden=!model;
- const legs=!!model?.compare;
+ const legs=!!model?.leg;
  ui('loadPanel').classList.toggle('legs',legs);
  ui('legPlot').hidden=ui('angleOption').hidden=!legs;
  ui('legPlot').ontoggle=()=>plotLegs(mode);
@@ -281,10 +304,23 @@ function configureLoad(mode){
  ui('guide').onchange=applyMotion;
  if(!model)return;
  ui('loadJoint').textContent=legs?'Knie':model.elbow?'Ellenbogen':'Schulter';
- ui('hipLoad').hidden=!legs;
- ui('loadNote').textContent=legs
-  ? 'Geschätzte Hebelarme bei senkrechter Bodenkraft durch den Mittelfuß.'
-  : 'Geschätzter Hebelarm bei '+(model.pulley?'konstantem Seilzug.':'senkrechter Gewichtskraft.');
+ ui('hipLoad').hidden=model.leg!=='both';
+ if(model.leg==='knee'){
+  const extend=mode==='legExtension';
+  ui('loadNote').textContent=extend?'Modell mit tiefem Kabelzug von hinten am Unterschenkel.':'Modell mit erhöhtem Kabelzug von vorne am Unterschenkel.';
+  ui('legKey').textContent='Gelb · Seilzug am Unterschenkel. Türkis · Hebelarm am Knie.';
+  ui('curveRange').textContent=extend?'Von 90° bis 5° Kniebeugung':'Von 5° bis 90° Kniebeugung';
+ }else if(model.leg==='ankle'){
+  ui('loadNote').textContent='Angenommene senkrechte Bodenkraft am Vorfuß. Der Winkel zeigt die Fußsenkung ab dem Stand.';
+  ui('legKey').textContent='Gelb · Bodenkraft. Türkis · Hebelarm am Sprunggelenk.';
+  ui('curveRange').textContent='Vom Stand bis zum höchsten Fersenstand';
+ }else if(legs){
+  ui('loadNote').textContent='Geschätzte Hebelarme bei senkrechter Bodenkraft durch den Mittelfuß.';
+  ui('legKey').textContent='Gelb · Bodenkraft. Türkis · Knie. Grün · Hüfte.';
+  ui('curveRange').textContent='Vom Stand bis zum tiefsten Punkt';
+ }else{
+  ui('loadNote').textContent='Geschätzter Hebelarm bei '+(model.pulley?'konstantem Seilzug.':'senkrechter Gewichtskraft.');
+ }
  const alternate=model.compare||(mode.endsWith('Cable')?mode.slice(0,-5):mode+'Cable');
  const compare=ui('compare');
  compare.hidden=!routines[alternate];
@@ -292,6 +328,7 @@ function configureLoad(mode){
  compare.textContent=legs?routines[alternate][0]:mode.endsWith('Cable')?'Zur Kurzhantel':'Zum Kabelzug';
  compare.onclick=()=>{
   pause();
+  if(model.leg==='knee')ui('phase').value=100-Number(ui('phase').value);
   ui('exercise').value=alternate;
   ui('cue').textContent=routines[alternate][1]+' Bewegung schematisch.';
   renderRoles(alternate);
@@ -308,17 +345,23 @@ function showLever(bar,text,length,reference){
 function updateLoad(mode,pose,side){
  const model=resistance[mode];
  const showGuide=!ui('guideOption').hidden&&ui('guide').checked;
- ui('guideKey').hidden=!showGuide||!!model?.compare;
- ui('legKey').hidden=!showGuide||!model?.compare;
+ ui('guideKey').hidden=!showGuide||!!model?.leg;
+ ui('legKey').hidden=!showGuide||!model?.leg;
  if(showGuide&&!forceGuide)forceGuide=createForceGuide();
  if(forceGuide)forceGuide.group.visible=showGuide;
  if(!model)return;
  let load,hipLoad;
- if(model.compare){
-  const leg=legGeometry(pose);
+ const angle=value=>ui('legAngles').checked?' '+Math.round(value/rad)+'°':'';
+ if(model.leg==='knee'||model.leg==='ankle'){
+  const leg=legGeometry(pose,model);
+  if(showGuide)forceGuide.update(leg.contact,leg.pivot,leg.force);
+  ui('loadJoint').textContent=(model.leg==='knee'?'Knie':'Sprunggelenk')+angle(leg.angle);
+  load=showLever('loadBar','loadText',Math.abs(leg.arm),legScale(model));
+  plotLegs(mode);
+ }else if(model.leg==='both'){
+  const leg=legGeometry(pose,model);
   const {kneeArm,hipArm}=leg;
   if(showGuide)forceGuide.updateLegs(leg);
-  const angle=value=>ui('legAngles').checked?' '+Math.round(value/rad)+'°':'';
   ui('loadJoint').textContent='Knie'+angle(leg.kneeAngle);
   ui('hipJoint').textContent='Hüfte'+angle(leg.hipAngle);
   load=showLever('loadBar','loadText',Math.abs(kneeArm),.30);

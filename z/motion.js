@@ -774,10 +774,10 @@ function changeMode(){
  applyMotion();
  ui('rowSide').hidden=mode!=='rowone';
 
- if(mode==='legExtension'||mode==='legCurl')return frame(1.25);
+ if(mode==='legExtension'||mode==='legCurl'||mode==='calf')return frame(Math.PI/2);
  if(backFocus[mode])return frame(mode==='cablepull'?2.25:2.86);
  if(mode==='squat'||mode==='hinge')return frame(Math.PI/2);
- frame(['row','calf','curl','curlCable','front','frontCable'].includes(mode)?1.2:undefined);
+ frame(['row','curl','curlCable','front','frontCable'].includes(mode)?1.2:undefined);
 }
 const exerciseGroups={
  Brust:['chest','incline','decline','butterfly','fly','highlow','lowhigh','pullover'],
