@@ -84,6 +84,8 @@ const roles={
  front:[/^Clavicular part/,/^Clavicular head|^Serratus|^Ascending part|^Descending part/,/^Infraspinatus|^Rectus abdominis/],
  calf:[/gastrocnemius|^Soleus/,/^Fibularis longus/,/^Tibialis posterior/]
 };
+roles.curlCable=roles.curl;
+roles.frontCable=roles.front;
 roles.lateralCable=roles.lateral;
 roles.legExtension=[/^Rectus femoris|^Vastus/,/^Articularis genus/,/^Rectus abdominis/];
 roles.legCurl=[/^Semitendinosus|^Semimembranosus|head of biceps femoris/,/gastrocnemius|^Sartorius|^Gracilis/,/^Rectus abdominis/];
@@ -148,21 +150,82 @@ function selectMuscle(base){
 function isLateral(mode){
  return mode==='lateral'||mode==='lateralCable';
 }
+// Fixed pulley positions in model metres. A missing pulley means gravity.
+const resistance={
+ curl:{elbow:true},curlCable:{elbow:true,pulley:[.27,.12,-.55]},
+ lateral:{},lateralCable:{pulley:[-.36,.15,.12]},
+ front:{},frontCable:{pulley:[.27,.12,-.55]},
+ pullover:{},cablepull:{pulley:[.26,2.25,1.3]},
+ butterfly:{pulley:[1.2,1.35,-.35]},fly:{},
+ chest:{},incline:{},decline:{},
+ row:{},rowone:{},rowclose:{pulley:[.16,.94,1.65]},rowwide:{pulley:[.28,1.26,1.65]},
+ latwide:{pulley:[.42,2.4,.15]},latclose:{pulley:[.14,2.4,.15]},
+ squat:{}
+};
 const loadMeshes=[];
 const loadPalette=focusReds.map(hex=>new THREE.Color(hex).convertSRGBToLinear());
-function updateLoad(mode,pose){
- if(!isLateral(mode))return;
- // External torque per unit force, normalised by the shoulder-to-hand span.
- const hand=new THREE.Vector3(.27,.806,.025).applyMatrix4(pose.hand);
- const lever=hand.clone().sub(shoulderCenter(1)).normalize();
- const force=mode==='lateral'?new THREE.Vector3(0,-1,0):new THREE.Vector3(-.36,.15,.12).sub(hand).normalize();
- const load=Math.min(1,Math.abs(lever.cross(force).z));
- const index=load<.5?0:1;
- for(const mesh of loadMeshes){
-  mesh.material.color.lerpColors(loadPalette[index],loadPalette[index+1],2*load-index);
+function configureLoad(mode){
+ loadMeshes.length=0;
+ const model=resistance[mode];
+ ui('loadPanel').hidden=!model;
+ if(!model)return;
+ const squat=mode==='squat';
+ ui('loadJoint').textContent=squat?'Knie':model.elbow?'Ellenbogen':'Schulter';
+ ui('hipLoad').hidden=!squat;
+ ui('loadNote').textContent=squat
+  ? 'Geschätzter Hebelarm bei senkrechter Bodenreaktion durch den Mittelfuß.'
+  : 'Geschätzter Hebelarm bei '+(model.pulley?'konstantem Seilzug.':'senkrechter Gewichtskraft.');
+ const alternate=mode.endsWith('Cable')?mode.slice(0,-5):mode+'Cable';
+ const compare=ui('compare');
+ compare.hidden=!routines[alternate];
+ if(compare.hidden)return;
+ compare.textContent=mode.endsWith('Cable')?'Zur Kurzhantel':'Zum Kabelzug';
+ compare.onclick=()=>{
+  pause();
+  ui('exercise').value=alternate;
+  ui('cue').textContent=routines[alternate][1]+' Bewegung schematisch.';
+  renderRoles(alternate);
+  refresh();
+  applyMotion();
+ };
+}
+function showLever(bar,text,length,reference){
+ const ratio=Math.min(1,length/reference);
+ ui(bar).value=ratio;
+ ui(text).textContent=Math.round(length*100)+' cm';
+ return ratio;
+}
+function updateLoad(mode,pose,side){
+ const model=resistance[mode];
+ if(!model)return;
+ let load,hipLoad;
+ if(mode==='squat'){
+  // Horizontal distances to a fixed vertical line through the midfoot.
+  const knee=new THREE.Vector3(.08,...kneeAxis(relativeX(pose.thigh,pose.shin))).applyMatrix4(pose.shin);
+  const hip=new THREE.Vector3(.09,.86,-.025).applyMatrix4(pose.thigh);
+  const kneeArm=knee.z-.02;
+  const hipArm=.02-hip.z;
+  load=showLever('loadBar','loadText',Math.abs(kneeArm),.23);
+  hipLoad=showLever('hipBar','hipText',Math.abs(hipArm),.25);
+  // Only an external flexion moment calls for an opposing extensor moment.
+  if(kneeArm<0)load=0;
+  if(hipArm<0)hipLoad=0;
+ }else{
+  const sign=side==='r'?-1:1;
+  const hand=new THREE.Vector3(sign*.27,.806,.025).applyMatrix4(pose.hand);
+  const pivot=model.elbow?new THREE.Vector3(sign*.227,...elbowAxis):shoulderCenter(sign);
+  pivot.applyMatrix4(pose.arm);
+  const force=new THREE.Vector3(0,-1,0);
+  if(model.pulley)force.fromArray(model.pulley).sub(hand).normalize();
+  const torque=hand.sub(pivot).cross(force);
+  const distance=model.elbow?Math.abs(torque.x):torque.length();
+  load=showLever('loadBar','loadText',distance,model.elbow ? .30 : .59);
  }
- ui('loadBar').value=load;
- ui('loadText').textContent=focusLabels[Math.round(load*2)];
+ for(const {mesh,hip,weight} of loadMeshes){
+  const level=(hip?hipLoad:load)*weight;
+  const index=level<.5?0:1;
+  mesh.material.color.lerpColors(loadPalette[index],loadPalette[index+1],2*level-index);
+ }
 }
 function alignRowSelection(){
  if(!selected?.info||selected.hit!=='Muskeln')return;
@@ -182,8 +245,7 @@ function alignRowSelection(){
  selected.hit='Muskeln';
 }
 function renderRoles(mode){
- loadMeshes.length=0;
- ui('loadPanel').hidden=!isLateral(mode);
+ configureLoad(mode);
  const rules=roles[mode];
  const back=backFocus[mode];
  const focus=back||chestFocus[mode];
@@ -201,7 +263,11 @@ function renderRoles(mode){
   if(mode==='pullover'&&(item.base.startsWith('Latissimus')||item.role===1))item.emphasis=1;
   const color=focusReds[item.emphasis]??(rules?(roleColors[item.role]??0xb89c99):colors.Muskeln);
   for(const mesh of item.meshes){
-   if(isLateral(mode)&&item.role===0&&mesh.name==='Muskeln')loadMeshes.push(mesh);
+   if(resistance[mode]&&item.role===0&&mesh.name==='Muskeln'){
+    const hip=mode==='squat'&&item.base.startsWith('Gluteus');
+    const weight=item.emphasis===undefined?1:[.32,.68,1][item.emphasis];
+    loadMeshes.push({mesh,hip,weight});
+   }
    if(mesh.name==='Muskeln')mesh.material.color.setHex(color).convertSRGBToLinear();
   }
  }

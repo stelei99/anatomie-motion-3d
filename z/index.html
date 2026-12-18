@@ -66,8 +66,8 @@ dd{margin:0}
 #muscleDetails button{padding:6px 9px;margin:3px 4px 2px 0;font-size:14px}
 #selection{font-weight:600}
 #selection small{font-weight:400}
-#loadBar{flex:1;min-width:50px;height:18px}
-#loadBar::-webkit-meter-optimum-value{background:linear-gradient(90deg,#ffa19b,#f24448,#a00623)}
+#loadPanel meter{flex:1;min-width:50px;height:18px}
+#loadPanel meter::-webkit-meter-optimum-value{background:linear-gradient(90deg,#ffa19b,#f24448,#a00623)}
 #quiz{margin:8px 0}
 #quiz button{margin:3px;padding:6px;font-size:14px}
 #quiz p{margin:5px 0}
@@ -91,6 +91,10 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
  #areas button{padding:8px 4px}
  #training{margin-top:8px}
 }
+#loadPanel>div{width:100%}
+#loadPanel b{min-width:4em;text-align:right}
+#loadPanel span[id$="Joint"]{min-width:6em}
+#compare{font-size:14px;padding:5px 10px}
 </style>
 <header><h1>Anatomie Motion 3D <b>· Z</b></h1><a href="../bewegungsanatomie.html">Bisherige Übungen</a></header>
 <nav id="areas" aria-label="Bereich">
@@ -110,7 +114,12 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 <div id="manual" hidden><select id="joint" aria-label="Bewegung"></select><select id="limb" aria-label="Körperseite"><option value="both">Beide</option><option value="l">Links</option><option value="r">Rechts</option></select>
 <button id="neutral">Nullstellung</button></div>
 <div id="angles" hidden><input type="range" id="angle" aria-label="Gelenkwinkel"><output id="degrees"></output></div>
-<div id="loadPanel" hidden><span>Schulterlast</span><meter id="loadBar" min="0" max="1" aria-label="Relativer Hebelarm"></meter><b id="loadText"></b><small>Rot zeigt den geschätzten Hebelarm des Widerstands am Schultergelenk. Die Muskelaktivität kann abweichen.</small></div>
+<div id="loadPanel" hidden>
+<div><span id="loadJoint"></span><meter id="loadBar" min="0" max="1" aria-labelledby="loadJoint"></meter><b id="loadText"></b></div>
+<div id="hipLoad" hidden><span id="hipJoint">Hüfte</span><meter id="hipBar" min="0" max="1" aria-labelledby="hipJoint"></meter><b id="hipText"></b></div>
+<small><span id="loadNote"></span> Rot zeigt Hebelarm und Trainingsfokus, keine gemessene Muskelaktivität.</small>
+<button id="compare" hidden></button>
+</div>
 <div id="focusLegend" hidden><b></b> · schematisch</div>
 <select id="rowSide" hidden aria-label="Zugarm"><option value="l">Linker Arm</option><option value="r">Rechter Arm</option></select>
 <details id="instructions"><summary>Ausführung</summary><small id="cue"></small></details>
@@ -144,8 +153,8 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 <footer>Modell für die Webansicht aufbereitet und eingefärbt · <a href="https://github.com/Z-Anatomy/Unity-app_Z-Anatomy/tree/PC-Version/Resources/Models">Z-Anatomy – The open source atlas of anatomy</a> · Bearbeitung unter <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a><br>BodyParts3D – The Database Center for Life Science · <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a></footer>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.146.0/examples/js/controls/OrbitControls.js"></script>
-<script src="training.js?v=12"></script>
-<script src="motion.js?v=24"></script>
+<script src="training.js?v=13"></script>
+<script src="motion.js?v=25"></script>
 <script src="study.js?v=2"></script>
 <script src="atlas.js?v=18"></script>
 </html>

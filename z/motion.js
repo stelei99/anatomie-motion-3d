@@ -1,7 +1,8 @@
 'use strict';
 const routines = {
  atlas:['Anatomieatlas',''],
- curl:['Bizeps-Curl','Beobachte, wie der Unterarm zum Oberarm schwingt.'],
+ curlCable:['Bizeps-Curl · Kabelzug','Die tiefe Rolle liegt hinter dem Körper. Beuge die Ellenbogen bei ruhigen Oberarmen.'],
+ curl:['Bizeps-Curl · Kurzhanteln','Beobachte, wie der Unterarm zum Oberarm schwingt.'],
  squat:['Kniebeuge','Beim Aufstehen strecken sich Knie und Hüfte gemeinsam.'],
  hinge:['Hüftbeuge','Beim Aufrichten streckt sich die Hüfte. Der Rücken bleibt stabil.'],
  latwide:['Latzug · breit','Ziehe die Ellenbogen seitlich nach unten. Die Hände bleiben weit auseinander.'],
@@ -18,13 +19,14 @@ const routines = {
  lateralCable:['Seitheben · Kabelzug','Tiefe Rolle auf der Gegenseite. Der schräge Zug belastet die Schulter schon unten.'],
  legExtension:['Beinstrecken · sitzend','Strecke die Knie, während die Oberschenkel ruhig bleiben.'],
  legCurl:['Beinbeugen · sitzend','Ziehe die Fersen im Bogen unter die Knie.'],
- front:['Frontheben','Die Arme heben sich nach vorne.'],
+ frontCable:['Frontheben · Kabelzug','Der Zug kommt von hinten unten. Hebe die Arme nach vorne.'],
+ front:['Frontheben · Kurzhanteln','Die Arme heben sich nach vorne.'],
  press:['Schulterdrücken','Von hinten sichtbar: Die unteren Schulterblattwinkel drehen beim Hochdrücken nach außen.'],
  reverse:['Reverse Fly','In der Vorneigung öffnen sich die Arme seitlich. Die Ellenbogen bleiben leicht gebeugt.'],
  chest:['Bankdrücken in Rückenlage','Die Hände starten auf Brustwarzenhöhe und bewegen sich beim Drücken leicht kopfwärts bis über die Augen.'],
  incline:['Schrägbankdrücken','30° Neigung · Die Hände starten über der oberen Brust und drücken nach oben.'],
  decline:['Negativbankdrücken','15° Gefälle · Die Hände starten über der unteren Brust und drücken nach oben.'],
- butterfly:['Butterfly','Führe die Arme auf Brusthöhe zusammen. Die Ellenbogen bleiben leicht gebeugt.'],
+ butterfly:['Butterfly · Kabelzug','Führe die Arme auf Brusthöhe zusammen. Die Ellenbogen bleiben leicht gebeugt.'],
  highlow:['Kabelzug von oben nach unten','Führe die Hände von außen nach unten vor den Oberbauch.'],
  lowhigh:['Kabelzug von unten nach oben','Führe die Hände von unten im Bogen vor die obere Brust.'],
  fly:['Fliegende in Rückenlage','Die Arme schließen sich im Bogen über der Brust. Der Ellenbogenwinkel bleibt nahezu gleich.'],
@@ -62,9 +64,11 @@ function exercisePose(mode,t){
   case 'facepull':return {spread:90,sweep:83-67*t,curl:6+108*t,twist:48*t,retract:t};
   case 'reversefly':return {spread:90,sweep:81-79*t,curl:10,retract:t};
   case 'row':return {shin:6,thigh:-20,lean:56,reach:56-76*t,curl:78*t};
+  case 'curlCable':
   case 'curl':return {curl:105*t};
   case 'lateralCable':
   case 'lateral':return {raise:78*t};
+  case 'frontCable':
   case 'front':return {reach:85*t};
   case 'press':return {overhead:72+85*t,curl:100-94*t};
   case 'reverse':return {shin:6,thigh:-20,lean:62,spread:72,sweep:60-57*t,curl:8};
@@ -607,7 +611,7 @@ function transform(bind,pose,previous,motion,mode,phase){
   // The abdominal and sternocostal fibres share the same path to the arm.
   const lowerChest=chest&&!item.name.startsWith('Clavicular');
   const overheadChest=lowerChest&&mode==='press';
-  const forwardLift=lowerChest&&(mode==='front'||mode==='squat') ? .020*smooth(motion.reach,0,.9) : 0;
+  const forwardLift=lowerChest&&(mode==='front'||mode==='frontCable'||mode==='squat') ? .020*smooth(motion.reach,0,.9) : 0;
   // Taper the anterior offset towards sternum and humeral insertion.
   const chestWrap=item.name.startsWith('Clavicular') ? .029+.013*smooth(motion.raise,1.2,2.7) : .024;
   const lowerTrap=item.name.startsWith('Ascending part of trapezius');
@@ -697,7 +701,8 @@ function applyMotion(){
  const previous=poses;
  const workingSide=ui('rowSide').value;
  poses={l:matrices('l',mode,t,workingSide),r:matrices('r',mode,t,workingSide)};
- updateLoad(mode,poses.l);
+ const loadSide=mode==='rowone'?workingSide:'l';
+ updateLoad(mode,poses[loadSide],loadSide);
  updateLigaments(poses);
  const motion={l:jointMotion(poses.l),r:jointMotion(poses.r)};
  for(const bind of binds)transform(bind,poses[bind.side],previous[bind.side],motion[bind.side],mode,t);
@@ -752,13 +757,13 @@ function changeMode(){
 
  if(mode==='legExtension'||mode==='legCurl')return frame(1.25);
  if(backFocus[mode])return frame(mode==='cablepull'?2.25:2.86);
- frame(['squat','hinge','row','calf'].includes(mode)?1.2:undefined);
+ frame(['squat','hinge','row','calf','curl','curlCable','front','frontCable'].includes(mode)?1.2:undefined);
 }
 const exerciseGroups={
  Brust:['chest','incline','decline','butterfly','fly','highlow','lowhigh','pullover'],
  Rücken:['latwide','latclose','row','rowclose','rowwide','rowone','cablepull','facepull'],
- Schultern:['lateral','lateralCable','front','press','reversefly','reverse'],
- Arme:['curl'],
+ Schultern:['lateral','lateralCable','front','frontCable','press','reversefly','reverse'],
+ Arme:['curl','curlCable'],
  'Beine und Gesäß':['squat','hinge','legExtension','legCurl','calf']
 };
 const lastMode={training:'squat',atlas:'atlas',learn:'atlas'};
