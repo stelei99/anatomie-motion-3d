@@ -130,7 +130,7 @@ const chestFocus={
  butterfly:[1,2,1],fly:[1,2,1],highlow:[0,1,2],lowhigh:[2,1,0]
 };
 // Compare mean external moments per unit force over the selected movement.
-function benchFocus(mode){
+function pressFocus(mode){
  let shoulder=0,elbow=0;
  for(const sample of leverSamples(mode)){
   shoulder+=sample.arm;
@@ -140,7 +140,13 @@ function benchFocus(mode){
  const rating=value=>value/peak>=.75?2:value/peak>=.35?1:0;
  return [rating(shoulder),rating(elbow)];
 }
+function isPress(mode){
+ return mode==='press'||!!benchPaths[mode];
+}
 function getFocus(mode){
+ if(mode==='press')return pressFocus(mode);
+ if(isLateral(mode))return [2,1];
+ if(mode==='hinge')return [2];
  if(mode==='squat'){
   // Trunk–tibia bias at peak knee flexion (Straub & Powers, 2024).
   const tilt=squatSettings.lean-squatSettings.shin;
@@ -149,12 +155,15 @@ function getFocus(mode){
   return [2,2];
  }
  if(benchPaths[mode]){
-  const [shoulder,elbow]=benchFocus(mode);
+  const [shoulder,elbow]=pressFocus(mode);
   return [...chestFocus[mode].map(rating=>Math.max(0,rating+shoulder-2)),elbow];
  }
  return getBackFocus(mode)||chestFocus[mode];
 }
 function focusPart(mode,base){
+ if(mode==='press')return base.includes('triceps brachii')?1:0;
+ if(isLateral(mode))return base.startsWith('Supraspinatus')?1:0;
+ if(mode==='hinge')return 0;
  if(mode==='squat')return base.startsWith('Gluteus')?1:0;
  if(benchPaths[mode]&&base.includes('triceps brachii'))return 3;
  if(pullSettings[mode]||backFocus[mode])return backParts.findIndex(pattern=>pattern.test(base));
@@ -313,7 +322,7 @@ function armGeometry(pose,model,side,mode){
  }
  const trunk=new THREE.Vector3().setFromMatrixColumn(pose.torso,1);
  const point={contact,pivot,force,arm:torque.length(),angle:upperArm.angleTo(trunk)};
- if(benchPaths[mode]){
+ if(isPress(mode)){
   const elbow=new THREE.Vector3(sign*.227,...elbowAxis).applyMatrix4(pose.arm);
   const hinge=new THREE.Vector3().setFromMatrixColumn(pose.arm,0);
   // External flexion moment about the elbow hinge, opposed by the triceps.
@@ -345,7 +354,7 @@ function plotLevers(mode){
  const model=resistance[mode];
  const samples=leverSamples(mode);
  const lines=model.leg==='both'?[['kneeArm','#43ecff'],['hipArm','#64ef98']]:[['arm','#43ecff']];
- if(benchPaths[mode])lines.push(['elbowArm','#ffcb05']);
+ if(isPress(mode))lines.push(['elbowArm','#ffcb05']);
  drawLevers(canvas,leverScale(model)*100,lines.map(([key,color])=>({samples,key,color})));
 }
 function drawLevers(canvas,maxCm,lines){
@@ -473,12 +482,14 @@ const loadMeshes=[];
 // Keep the centimetre gauges absolute. For the colour, show where each
 // joint is within its own movement, weighted by the exercise focus.
 function colourScale(mode){
- if(mode!=='squat'&&!benchPaths[mode])return null;
- const first=mode==='squat'?'kneeArm':'arm';
- const second=mode==='squat'?'hipArm':'elbowArm';
+ const legs=mode==='squat'||mode==='hinge';
+ if(!legs&&!isPress(mode)&&!isLateral(mode))return null;
  const samples=leverSamples(mode);
  const peak=key=>Math.max(.03,...samples.map(point=>point[key]));
- return {primary:peak(first),secondary:peak(second)};
+ if(legs)return {primary:peak('kneeArm'),secondary:peak('hipArm')};
+ // Both lateral raises use the same scale so the colours can be compared directly.
+ if(isLateral(mode))return {primary:leverScale(resistance[mode])};
+ return {primary:peak('arm'),secondary:peak('elbowArm')};
 }
 let colourPeaks=null;
 const loadPalette=focusReds.map(hex=>new THREE.Color(hex).convertSRGBToLinear());
@@ -639,7 +650,7 @@ function configureLoad(mode){
  if(!model)return;
  ui('loadJoint').textContent=legs?'Knie':model.elbow?'Ellenbogen':'Schulter';
  ui('hipLoad').hidden=model.leg!=='both';
- ui('elbowLoad').hidden=!benchPaths[mode];
+ ui('elbowLoad').hidden=!isPress(mode);
  if(model.leg==='knee'){
   const extend=mode==='legExtension';
   ui('loadNote').textContent=extend?'Modell mit tiefem Kabelzug von hinten am Unterschenkel.':'Modell mit erhöhtem Kabelzug von vorne am Unterschenkel.';
@@ -660,11 +671,12 @@ function configureLoad(mode){
   ui('curveRange').textContent=model.elbow?'Ellenbogen · Start bis Endposition':'Schulter · Start bis Endposition';
   ui('loadNote').textContent='Geschätzter Hebelarm bei '+(model.pulley?'konstantem Seilzug.':'senkrechter Gewichtskraft.');
  }
- if(benchPaths[mode]){
+ if(isPress(mode)){
   ui('curveRange').textContent='Türkis – Schulter · Gelb – Ellenbogen';
   ui('loadNote').textContent='Geschätzte Hebelarme bei senkrechter Gewichtskraft. Am Ellenbogen zählt das äußere Beugemoment.';
  }
  ui('colourNote').textContent=colourPeaks?'Rot zeigt den Trainingsfokus und den relativen Hebelarm je Gelenk. Die Muskelaktivität ist geschätzt.':'Rot zeigt Hebelarm und Trainingsfokus, keine gemessene Muskelaktivität.';
+ if(isLateral(mode))ui('colourNote').textContent='Beide Varianten nutzen dieselbe Rotskala für den Schulterhebelarm. Die Muskelgewichtung ist schematisch.';
  setupPair(mode);
  const compare=ui('compare');
  const variant=ui('partner').value;
@@ -714,10 +726,10 @@ function updateLoad(mode,pose,side){
   if(showGuide)forceGuide.update(arm.contact,arm.pivot,arm.force);
   ui('loadJoint').textContent=(model.elbow?'Ellenbogen':'Schulter')+angle(arm.angle);
   load=showLever('loadBar','loadText',arm.arm,leverScale(model));
-  if(benchPaths[mode]){
+  if(colourPeaks)load=Math.min(1,arm.arm/colourPeaks.primary);
+  if(isPress(mode)){
    ui('elbowJoint').textContent='Ellenbogen'+angle(arm.elbowAngle);
    showLever('elbowBar','elbowText',arm.elbowArm,.30);
-   load=Math.min(1,arm.arm/colourPeaks.primary);
    elbowLoad=Math.min(1,arm.elbowArm/colourPeaks.secondary);
   }
  }
@@ -727,6 +739,7 @@ function updateLoad(mode,pose,side){
   const values=model.leg==='both'
    ?[compare('Knie',reference.kneeArm,'loadText'),compare('Hüfte',reference.hipArm,'hipText')]
    :[compare(ui('loadJoint').textContent.split(' ')[0],reference.arm,'loadText')];
+  if(isPress(mode))values.push(compare('Ellenbogen',reference.elbowArm,'elbowText'));
   ui('difference').textContent='Hebelarm (Referenz → Abweichung) · '+values.join(' · ');
  }
  ui('angleKey').hidden=!!model.leg||!ui('jointAngles').checked;
@@ -764,6 +777,9 @@ function renderRoles(mode){
  const workingSide=mode==='rowone'?ui('rowSide').value:'l';
  let legend=back?'Rückenfokus':'Brustfokus';
  if(mode==='pullover')legend='Brust und Rücken';
+ if(mode==='press')legend='Schulter und Trizeps';
+ if(isLateral(mode))legend='Seitliche Schulter';
+ if(mode==='hinge')legend='Gesäß und Oberschenkelrückseite';
  if(benchPaths[mode])legend='Brust und Trizeps';
  if(mode==='squat'){
   const [knee,hip]=focus;
@@ -786,7 +802,7 @@ function renderRoles(mode){
    if(resistance[mode]&&item.role===0&&mesh.name==='Muskeln'){
     const hip=mode==='hinge'||(mode==='squat'&&item.base.startsWith('Gluteus'));
     const weight=item.emphasis===undefined?1:[.32,.68,1][item.emphasis];
-    const elbow=!!benchPaths[mode]&&item.base.includes('triceps brachii');
+    const elbow=isPress(mode)&&item.base.includes('triceps brachii');
     loadMeshes.push({mesh,hip,elbow,weight});
    }
    if(mesh.name==='Muskeln')mesh.material.color.setHex(color).convertSRGBToLinear();
@@ -798,7 +814,7 @@ function renderRoles(mode){
  headings.forEach((label,index)=>{
   const group=document.createElement('div');
   const heading=document.createElement('strong');
-  heading.textContent=(back||benchPaths[mode]||mode==='squat')&&index===0?'Trainingsfokus':label;
+  heading.textContent=(back||colourPeaks)&&index===0?'Trainingsfokus':label;
   group.style.setProperty('--role','#'+roleColors[index].toString(16).padStart(6,'0'));
   group.append(heading);
   for(const item of items){
