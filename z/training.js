@@ -477,11 +477,23 @@ function updatePair(mode){
  }
  drawLevers(ui('pairCurve'),100*Math.max(leverScale(resistance[mode]),leverScale(resistance[other])),lines);
 }
+const jointFocus={
+ curl:'Ellenbogenbeuger',curlCable:'Ellenbogenbeuger',
+ front:'Vordere Schulter',frontCable:'Vordere Schulter',
+ legExtension:'Kniestrecker',legCurl:'Kniebeuger',calf:'Wade'
+};
+let liveHeading;
 let forceGuide;
 const loadMeshes=[];
 // Keep the centimetre gauges absolute. For the colour, show where each
 // joint is within its own movement, weighted by the exercise focus.
 function colourScale(mode){
+ if(jointFocus[mode]){
+  // Keep the reference peak fixed when switching equipment or shortening the motion.
+  const variants=movementFamilies.find(group=>group.includes(mode))||[mode];
+  const arms=variants.flatMap(id=>leverSamples(id).map(point=>Math.abs(point.arm)));
+  return {primary:Math.max(.03,...arms)};
+ }
  const legs=mode==='squat'||mode==='hinge';
  if(!legs&&!isPress(mode)&&!isLateral(mode))return null;
  const samples=leverSamples(mode);
@@ -677,6 +689,11 @@ function configureLoad(mode){
  }
  ui('colourNote').textContent=colourPeaks?'Rot zeigt den Trainingsfokus und den relativen Hebelarm je Gelenk. Die Muskelaktivität ist geschätzt.':'Rot zeigt Hebelarm und Trainingsfokus, keine gemessene Muskelaktivität.';
  if(isLateral(mode))ui('colourNote').textContent='Beide Varianten nutzen dieselbe Rotskala für den Schulterhebelarm. Die Muskelgewichtung ist schematisch.';
+ if(jointFocus[mode]){
+  ui('colourNote').textContent=model.leg
+   ?'Je länger der äußere Hebelarm, desto dunkler das Rot. Als Vergleich dient die vollständige Bewegung.'
+   :'Kurzhantel und Kabelzug nutzen dieselbe Rotskala. Je länger der äußere Hebelarm, desto dunkler das Rot.';
+ }
  setupPair(mode);
  const compare=ui('compare');
  const variant=ui('partner').value;
@@ -706,6 +723,7 @@ function updateLoad(mode,pose,side){
   if(showGuide)forceGuide.update(leg.contact,leg.pivot,leg.force);
   ui('loadJoint').textContent=(model.leg==='knee'?'Knie':'Sprunggelenk')+angle(leg.angle);
   load=showLever('loadBar','loadText',Math.abs(leg.arm),leverScale(model));
+  if(colourPeaks)load=Math.min(1,Math.abs(leg.arm)/colourPeaks.primary);
  }else if(model.leg==='both'){
   const leg=legGeometry(pose,model);
   const {kneeArm,hipArm}=leg;
@@ -745,6 +763,15 @@ function updateLoad(mode,pose,side){
  ui('angleKey').hidden=!!model.leg||!ui('jointAngles').checked;
  updateLengths();
  plotLevers(mode);
+ if(liveHeading){
+  const label='Hauptmuskeln · Hebelarm '+ui('loadText').textContent;
+  if(liveHeading.textContent!==label){
+   liveHeading.textContent=label;
+   const index=load<.5?0:1;
+   const tint=loadPalette[index].clone().lerp(loadPalette[index+1],2*load-index);
+   liveHeading.parentElement.style.setProperty('--role','#'+tint.convertLinearToSRGB().getHexString());
+  }
+ }
  for(const {mesh,hip,elbow,weight} of loadMeshes){
   const current=elbow?elbowLoad:hip?hipLoad:load;
   const level=current*weight;
@@ -785,8 +812,9 @@ function renderRoles(mode){
   const [knee,hip]=focus;
   legend=knee===hip?'Knie und Hüfte':knee>hip?'Fokus Knie':'Fokus Hüfte';
  }
- ui('focusLegend').querySelector('b').textContent=legend;
- ui('focusLegend').hidden=!focus;
+ ui('focusLegend').querySelector('b').textContent=jointFocus[mode]||legend;
+ ui('focusLegend').hidden=!focus&&!jointFocus[mode];
+ liveHeading=null;
  ui('training').hidden=!rules;
  const buttons=ui('roleList');
  buttons.replaceChildren();
@@ -815,6 +843,7 @@ function renderRoles(mode){
   const group=document.createElement('div');
   const heading=document.createElement('strong');
   heading.textContent=(back||colourPeaks)&&index===0?'Trainingsfokus':label;
+  if(index===0&&jointFocus[mode])liveHeading=heading;
   group.style.setProperty('--role','#'+roleColors[index].toString(16).padStart(6,'0'));
   group.append(heading);
   for(const item of items){
