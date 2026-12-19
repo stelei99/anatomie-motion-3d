@@ -103,13 +103,11 @@ function setupAdjustments(mode){
   'Minus führt die Ellenbogen enger, Plus weiter nach außen. Die Winkel ändern die Führung gegenüber der Standardbewegung.':
   bench?
   'Minus führt die Ellenbogen näher zum Körper, Plus weiter nach außen. Der Bewegungsumfang begrenzt das Absenken. Die Regler gelten für alle drei Bankneigungen.':
-  'Die Breite entspricht dem Abstand der Sprunggelenke. Die Winkel gelten am tiefsten Punkt. Die Hebelarme zeigen die Seitenansicht.';
+  'Die Breite entspricht dem Abstand der Sprunggelenke. Der Fokus folgt der Neigung von Rumpf und Schienbein am tiefsten Punkt. Die Hebelarme zeigen die Seitenansicht.';
  function update(){
   leverCurves.clear();
-  if(pull){
-   renderRoles(mode);
-   muscleDetails();
-  }else prepareLengths(mode);
+  renderRoles(mode);
+  muscleDetails();
   applyMotion();
  }
  const controls=pull?pullControls(mode):bench?pressControls:squatControls;

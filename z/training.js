@@ -74,7 +74,7 @@ const roleColors=[0xb51f35,0xe17c52,0xddbb68,0xbe7892];
 const roles={
  press:[/^Clavicular part|^Acromial|triceps brachii/,/^Serratus|^Ascending part|^Descending part|^Supraspinatus/,/^Infraspinatus|^Rectus abdominis/],
  reverse:[backMuscles,/^Infraspinatus/,/^Longissimus|^Rectus abdominis/],
- chest:[/pectoralis major/,/^Clavicular part|triceps brachii/,/^Infraspinatus|^Serratus/],
+ chest:[/pectoralis major|triceps brachii/,/^Clavicular part/,/^Infraspinatus|^Serratus/],
  fly:[/pectoralis major/,/^Clavicular part/,/^Infraspinatus|^Serratus|biceps brachii/],
  curl:[/biceps brachii|^Brachialis/,/^Brachioradialis/,/^Infraspinatus|^Rectus abdominis/],
  squat:[/^Vastus|^Rectus femoris|^Gluteus maximus/,/^Adductor magnus|^Soleus/,/^Longissimus|^Gluteus medius|^Rectus abdominis/],
@@ -129,6 +129,37 @@ const chestFocus={
  chest:[1,2,1],incline:[2,1,0],decline:[0,1,2],
  butterfly:[1,2,1],fly:[1,2,1],highlow:[0,1,2],lowhigh:[2,1,0]
 };
+// Compare mean external moments per unit force over the selected movement.
+function benchFocus(mode){
+ let shoulder=0,elbow=0;
+ for(const sample of leverSamples(mode)){
+  shoulder+=sample.arm;
+  elbow+=sample.elbowArm;
+ }
+ const peak=Math.max(shoulder,elbow,1e-8);
+ const rating=value=>value/peak>=.75?2:value/peak>=.35?1:0;
+ return [rating(shoulder),rating(elbow)];
+}
+function getFocus(mode){
+ if(mode==='squat'){
+  // Trunk–tibia bias at peak knee flexion (Straub & Powers, 2024).
+  const tilt=squatSettings.lean-squatSettings.shin;
+  if(tilt>10)return [1,2];
+  if(tilt< -10)return [2,1];
+  return [2,2];
+ }
+ if(benchPaths[mode]){
+  const [shoulder,elbow]=benchFocus(mode);
+  return [...chestFocus[mode].map(rating=>Math.max(0,rating+shoulder-2)),elbow];
+ }
+ return getBackFocus(mode)||chestFocus[mode];
+}
+function focusPart(mode,base){
+ if(mode==='squat')return base.startsWith('Gluteus')?1:0;
+ if(benchPaths[mode]&&base.includes('triceps brachii'))return 3;
+ if(pullSettings[mode]||backFocus[mode])return backParts.findIndex(pattern=>pattern.test(base));
+ return base.startsWith('Clavicular')?0:base.startsWith('Sternocostal')?1:2;
+}
 const focusReds=[0xe89a90,0xcf5156,0xb51f35];
 const focusLabels=['gering','mittel','stark'];
 function initTraining(){
@@ -256,7 +287,7 @@ function legGeometry(pose,model){
  const hip=new THREE.Vector3(.08,.86,-.025).applyMatrix4(pose.thigh);
  return {knee,hip,kneeAngle,hipAngle,kneeArm:knee.z-midfootZ,hipArm:midfootZ-hip.z};
 }
-function armGeometry(pose,model,side){
+function armGeometry(pose,model,side,mode){
  const sign=side==='r'?-1:1;
  const contact=new THREE.Vector3(sign*.27,.806,.025).applyMatrix4(pose.hand);
  const pivot=model.elbow?new THREE.Vector3(sign*.227,...elbowAxis):shoulderCenter(sign);
@@ -281,7 +312,15 @@ function armGeometry(pose,model,side){
   return {contact,pivot,force,arm:torque.length(),angle};
  }
  const trunk=new THREE.Vector3().setFromMatrixColumn(pose.torso,1);
- return {contact,pivot,force,arm:torque.length(),angle:upperArm.angleTo(trunk)};
+ const point={contact,pivot,force,arm:torque.length(),angle:upperArm.angleTo(trunk)};
+ if(benchPaths[mode]){
+  const elbow=new THREE.Vector3(sign*.227,...elbowAxis).applyMatrix4(pose.arm);
+  const hinge=new THREE.Vector3().setFromMatrixColumn(pose.arm,0);
+  // External flexion moment about the elbow hinge, opposed by the triceps.
+  point.elbowArm=Math.max(0,-contact.clone().sub(elbow).cross(force).dot(hinge));
+  point.elbowAngle=-relativeX(pose.arm,pose.forearm);
+ }
+ return point;
 }
 const leverCurves=new Map();
 function leverSamples(mode){
@@ -291,7 +330,7 @@ function leverSamples(mode){
  if(!leverCurves.has(key)){
   const samples=Array.from({length:101},(_,i)=>{
    const pose=matrices(side,mode,i/100,side);
-   const point=model.leg?legGeometry(pose,model):armGeometry(pose,model,side);
+   const point=model.leg?legGeometry(pose,model):armGeometry(pose,model,side,mode);
    return point;
   });
   leverCurves.set(key,samples);
@@ -306,6 +345,7 @@ function plotLevers(mode){
  const model=resistance[mode];
  const samples=leverSamples(mode);
  const lines=model.leg==='both'?[['kneeArm','#43ecff'],['hipArm','#64ef98']]:[['arm','#43ecff']];
+ if(benchPaths[mode])lines.push(['elbowArm','#ffcb05']);
  drawLevers(canvas,leverScale(model)*100,lines.map(([key,color])=>({samples,key,color})));
 }
 function drawLevers(canvas,maxCm,lines){
@@ -354,14 +394,12 @@ const movementFamilies=[
  ['front','frontCable']
 ];
 function comparisonFocus(mode){
- const back=getBackFocus(mode);
- const focus=back||chestFocus[mode];
+ const focus=getFocus(mode);
  const names=[];
  for(const item of items){
   if(!item.info||!item.name.endsWith('.l')||!roles[mode][0].test(item.base))continue;
   if(focus){
-   const part=back?backParts.findIndex(pattern=>pattern.test(item.base)):
-    item.base.startsWith('Clavicular')?0:item.base.startsWith('Sternocostal')?1:2;
+   const part=focusPart(mode,item.base);
    if(focus[part]!==2&&!(mode==='pullover'&&item.base.startsWith('Latissimus')))continue;
   }
   names.push(item.info.title);
@@ -393,7 +431,7 @@ function setupPair(mode){
    ui('name'+key).textContent=routines[id][0];
    ui('focus'+key).textContent=comparisonFocus(id);
   }
-  ui('pairNote').textContent='Gleicher Bewegungsfortschritt. Weiß markiert die aktuelle Position.';
+  ui('pairNote').textContent='Gleicher Bewegungsfortschritt. Weiß markiert die aktuelle Position.'+(benchPaths[mode]?' Gestrichelt – Ellenbogen.':'');
   updatePair(mode);
  }
  picker.onchange=populate;
@@ -422,12 +460,27 @@ function updatePair(mode){
    lines.push({samples,key:'arm',color});
    const joint=model.elbow?'Ellenbogen':model.leg==='ankle'?'Sprunggelenk':model.leg?'Knie':model.horizontal?'Schulter quer':'Schulter';
    ui('values'+key).textContent=joint+' '+degrees(point.angle)+' · '+cm(point.arm);
+   if(benchPaths[id]){
+    lines.push({samples,key:'elbowArm',color,dashed:true});
+    ui('values'+key).textContent+='\nEllenbogen '+degrees(point.elbowAngle)+' · '+cm(point.elbowArm);
+   }
   }
  }
  drawLevers(ui('pairCurve'),100*Math.max(leverScale(resistance[mode]),leverScale(resistance[other])),lines);
 }
 let forceGuide;
 const loadMeshes=[];
+// Keep the centimetre gauges absolute. For the colour, show where each
+// joint is within its own movement, weighted by the exercise focus.
+function colourScale(mode){
+ if(mode!=='squat'&&!benchPaths[mode])return null;
+ const first=mode==='squat'?'kneeArm':'arm';
+ const second=mode==='squat'?'hipArm':'elbowArm';
+ const samples=leverSamples(mode);
+ const peak=key=>Math.max(.03,...samples.map(point=>point[key]));
+ return {primary:peak(first),secondary:peak(second)};
+}
+let colourPeaks=null;
 const loadPalette=focusReds.map(hex=>new THREE.Color(hex).convertSRGBToLinear());
 function leverScale(model){
  if(!model.leg)return model.elbow ? .30 : .60;
@@ -570,6 +623,7 @@ function configureLoad(mode){
   prepareLengths(ui('exercise').value);
  };
  loadMeshes.length=0;
+ colourPeaks=colourScale(mode);
  const model=resistance[mode];
  ui('loadPanel').hidden=!model;
  const legs=!!model?.leg;
@@ -585,6 +639,7 @@ function configureLoad(mode){
  if(!model)return;
  ui('loadJoint').textContent=legs?'Knie':model.elbow?'Ellenbogen':'Schulter';
  ui('hipLoad').hidden=model.leg!=='both';
+ ui('elbowLoad').hidden=!benchPaths[mode];
  if(model.leg==='knee'){
   const extend=mode==='legExtension';
   ui('loadNote').textContent=extend?'Modell mit tiefem Kabelzug von hinten am Unterschenkel.':'Modell mit erhöhtem Kabelzug von vorne am Unterschenkel.';
@@ -605,6 +660,11 @@ function configureLoad(mode){
   ui('curveRange').textContent=model.elbow?'Ellenbogen · Start bis Endposition':'Schulter · Start bis Endposition';
   ui('loadNote').textContent='Geschätzter Hebelarm bei '+(model.pulley?'konstantem Seilzug.':'senkrechter Gewichtskraft.');
  }
+ if(benchPaths[mode]){
+  ui('curveRange').textContent='Türkis – Schulter · Gelb – Ellenbogen';
+  ui('loadNote').textContent='Geschätzte Hebelarme bei senkrechter Gewichtskraft. Am Ellenbogen zählt das äußere Beugemoment.';
+ }
+ ui('colourNote').textContent=colourPeaks?'Rot zeigt den Trainingsfokus und den relativen Hebelarm je Gelenk. Die Muskelaktivität ist geschätzt.':'Rot zeigt Hebelarm und Trainingsfokus, keine gemessene Muskelaktivität.';
  setupPair(mode);
  const compare=ui('compare');
  const variant=ui('partner').value;
@@ -627,7 +687,7 @@ function updateLoad(mode,pose,side){
  if(showGuide&&!forceGuide)forceGuide=createForceGuide();
  if(forceGuide)forceGuide.group.visible=showGuide;
  if(!model)return;
- let load,hipLoad;
+ let load,hipLoad,elbowLoad;
  const angle=value=>ui('jointAngles').checked?' '+Math.round(value/rad)+'°':'';
  if(model.leg==='knee'||model.leg==='ankle'){
   const leg=legGeometry(pose,model);
@@ -645,11 +705,21 @@ function updateLoad(mode,pose,side){
   // Only an external flexion moment calls for an opposing extensor moment.
   if(kneeArm<0)load=0;
   if(hipArm<0)hipLoad=0;
+  if(colourPeaks){
+   load=THREE.MathUtils.clamp(kneeArm/colourPeaks.primary,0,1);
+   hipLoad=THREE.MathUtils.clamp(hipArm/colourPeaks.secondary,0,1);
+  }
  }else{
-  const arm=armGeometry(pose,model,side);
+  const arm=armGeometry(pose,model,side,mode);
   if(showGuide)forceGuide.update(arm.contact,arm.pivot,arm.force);
   ui('loadJoint').textContent=(model.elbow?'Ellenbogen':'Schulter')+angle(arm.angle);
   load=showLever('loadBar','loadText',arm.arm,leverScale(model));
+  if(benchPaths[mode]){
+   ui('elbowJoint').textContent='Ellenbogen'+angle(arm.elbowAngle);
+   showLever('elbowBar','elbowText',arm.elbowArm,.30);
+   load=Math.min(1,arm.arm/colourPeaks.primary);
+   elbowLoad=Math.min(1,arm.elbowArm/colourPeaks.secondary);
+  }
  }
  if(deviation){
   const reference=leverSamples(mode)[Number(ui('phase').value)];
@@ -662,8 +732,9 @@ function updateLoad(mode,pose,side){
  ui('angleKey').hidden=!!model.leg||!ui('jointAngles').checked;
  updateLengths();
  plotLevers(mode);
- for(const {mesh,hip,weight} of loadMeshes){
-  const level=(hip?hipLoad:load)*weight;
+ for(const {mesh,hip,elbow,weight} of loadMeshes){
+  const current=elbow?elbowLoad:hip?hipLoad:load;
+  const level=current*weight;
   const index=level<.5?0:1;
   mesh.material.color.lerpColors(loadPalette[index],loadPalette[index+1],2*level-index);
  }
@@ -688,10 +759,17 @@ function alignRowSelection(){
 function renderRoles(mode){
  configureLoad(mode);
  const rules=roles[mode];
- const back=getBackFocus(mode);
- const focus=back||chestFocus[mode];
+ const back=pullSettings[mode]||backFocus[mode];
+ const focus=getFocus(mode);
  const workingSide=mode==='rowone'?ui('rowSide').value:'l';
- ui('focusLegend').querySelector('b').textContent=mode==='pullover'?'Brust und Rücken':back?'Rückenfokus':'Brustfokus';
+ let legend=back?'Rückenfokus':'Brustfokus';
+ if(mode==='pullover')legend='Brust und Rücken';
+ if(benchPaths[mode])legend='Brust und Trizeps';
+ if(mode==='squat'){
+  const [knee,hip]=focus;
+  legend=knee===hip?'Knie und Hüfte':knee>hip?'Fokus Knie':'Fokus Hüfte';
+ }
+ ui('focusLegend').querySelector('b').textContent=legend;
  ui('focusLegend').hidden=!focus;
  ui('training').hidden=!rules;
  const buttons=ui('roleList');
@@ -700,7 +778,7 @@ function renderRoles(mode){
   item.role=rules&&item.info?rules.findIndex(pattern=>pattern.test(item.base)):-1;
   if(item.info&&deviation?.additional?.test(item.base))item.role=3;
   if(mode==='rowone'&&item.role>=0&&item.role<2&&!item.name.endsWith('.'+workingSide))item.role=-1;
-  const part=back?backParts.findIndex(pattern=>pattern.test(item.base)):item.base.startsWith('Clavicular')?0:item.base.startsWith('Sternocostal')?1:2;
+  const part=focusPart(mode,item.base);
   item.emphasis=focus&&item.role===0?focus[part]:undefined;
   if(mode==='pullover'&&(item.base.startsWith('Latissimus')||item.role===1))item.emphasis=1;
   const color=focusReds[item.emphasis]??(rules?(roleColors[item.role]??0xb99088):colors.Muskeln);
@@ -708,7 +786,8 @@ function renderRoles(mode){
    if(resistance[mode]&&item.role===0&&mesh.name==='Muskeln'){
     const hip=mode==='hinge'||(mode==='squat'&&item.base.startsWith('Gluteus'));
     const weight=item.emphasis===undefined?1:[.32,.68,1][item.emphasis];
-    loadMeshes.push({mesh,hip,weight});
+    const elbow=!!benchPaths[mode]&&item.base.includes('triceps brachii');
+    loadMeshes.push({mesh,hip,elbow,weight});
    }
    if(mesh.name==='Muskeln')mesh.material.color.setHex(color).convertSRGBToLinear();
   }
@@ -719,7 +798,7 @@ function renderRoles(mode){
  headings.forEach((label,index)=>{
   const group=document.createElement('div');
   const heading=document.createElement('strong');
-  heading.textContent=back&&index===0?'Trainingsfokus':label;
+  heading.textContent=(back||benchPaths[mode]||mode==='squat')&&index===0?'Trainingsfokus':label;
   group.style.setProperty('--role','#'+roleColors[index].toString(16).padStart(6,'0'));
   group.append(heading);
   for(const item of items){

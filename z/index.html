@@ -189,7 +189,8 @@ main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none
 <div id="loadPanel" hidden>
 <div><span id="loadJoint"></span><meter id="loadBar" min="0" max="1" aria-labelledby="loadJoint"></meter><b id="loadText"></b></div>
 <div id="hipLoad" hidden><span id="hipJoint">Hüfte</span><meter id="hipBar" min="0" max="1" aria-labelledby="hipJoint"></meter><b id="hipText"></b></div>
-<small><span id="loadNote"></span> Rot zeigt Hebelarm und Trainingsfokus, keine gemessene Muskelaktivität.</small>
+<div id="elbowLoad" hidden><span id="elbowJoint">Ellenbogen</span><meter id="elbowBar" min="0" max="1" aria-labelledby="elbowJoint"></meter><b id="elbowText"></b></div>
+<small><span id="loadNote"></span> <span id="colourNote"></span></small>
 <button id="compare" hidden></button>
 <label id="guideOption" hidden><input type="checkbox" id="guide"> Kraft und Hebelarm</label>
 <label id="angleOption" hidden><input type="checkbox" id="jointAngles"> Gelenkwinkel</label>
@@ -261,9 +262,9 @@ main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none
  desktopLayout.addEventListener('change',placeAnalysis);
  placeAnalysis();
 </script>
-<script src="training.js?v=27"></script>
+<script src="training.js?v=28"></script>
 <script src="contact.js?v=1"></script>
-<script src="motion.js?v=41"></script>
+<script src="motion.js?v=42"></script>
 <script src="study.js?v=2"></script>
 <script src="atlas.js?v=24"></script>
 </html>
