@@ -526,14 +526,109 @@ function chestAttachment(bind,outer){
  }
  return center.divideScalar(count);
 }
-// Use the deformation model for broad muscles and the driving joint for
-// muscles animated by the elbow and ankle slide routines. Positive = shorter.
+// The two axes in each OpenSim table use the same positive directions as jointMotion.
+const headGroups=[
+ {
+  title:'Bizeps',modes:['curl','curlCable'],table:'arm',direction:1,
+  hint:'Beide Köpfe ziehen über Schulter und Ellenbogen. Vergleiche die Referenz mit nach vorn wandernden Ellenbogen.',
+  parts:{BIClong:'Long head of biceps brachii',BICshort:'Short head of biceps brachii'}
+ },
+ {
+  title:'Trizeps',modes:['press','chest','incline','decline'],table:'arm',direction:-1,
+  hint:'Nur der lange Kopf überquert auch die Schulter. Die Balken beziehen sich auf die Ellenbogenstreckung.',
+  parts:{TRIlong:'Long head of triceps brachii',TRIlat:'Lateral head of triceps brachii',TRImed:'Medial head of triceps brachii'}
+ },
+ {
+  title:'Quadrizeps',modes:['legExtension','squat'],table:'thigh',direction:1,
+  hint:'Alle vier Anteile strecken das Knie. Die Hüftstellung beeinflusst zusätzlich die Länge des geraden Oberschenkelmuskels.',
+  parts:{rect_fem_r:'Rectus femoris muscle',vas_lat_r:'Vastus lateralis muscle',vas_med_r:'Vastus medialis muscle',vas_int_r:'Vastus intermedius muscle'}
+ },
+ {
+  title:'Wadenmuskulatur',modes:['calf'],table:'calf',direction:-1,
+  hint:'Beuge die Knie unter „Übung anpassen“. Beide Köpfe des Zwillingswadenmuskels verkürzen sich dabei. Der Schollenmuskel wirkt nur am Sprunggelenk.',
+  parts:{med_gas_r:'Medial head of gastrocnemius',lat_gas_r:'Lateral head of gastrocnemius',soleus_r:'Soleus muscle'}
+ },
+ {
+  title:'Oberschenkelrückseite',modes:['legCurl','hinge'],table:'thigh',direction:-1,
+  hint:'Der kurze Kopf des Beinbizeps wirkt nur am Knie. Die anderen drei Muskeln strecken auch die Hüfte.',
+  parts:{bifemlh_r:'Long head of biceps femoris',bifemsh_r:'Short head of biceps femoris',semiten_r:'Semitendinosus muscle',semimem_r:'Semimembranosus muscle'}
+ }
+];
+const headParts=new Map();
+for(const group of headGroups){
+ for(const [key,base] of Object.entries(group.parts)){
+  headParts.set(base,{table:group.table,key});
+ }
+}
+function gridPosition(axis,radians){
+ const position=THREE.MathUtils.clamp((radians/rad-axis[0])/(axis[1]-axis[0]),0,axis.length-1);
+ const index=Math.min(Math.floor(position),axis.length-2);
+ return {index,fraction:position-index};
+}
+function headSample(part,motion,column){
+ const {table,key}=part;
+ const {x,y,muscles}=headData[table];
+ const a=gridPosition(x,table==='arm'?motion.raise:table==='calf'?motion.knee:motion.hip);
+ const b=gridPosition(y,table==='arm'?motion.elbow:table==='calf'?motion.ankle:motion.knee);
+ const rows=muscles[key];
+ const start=a.index*y.length+b.index;
+ const along=index=>THREE.MathUtils.lerp(rows[index][column],rows[index+1][column],b.fraction);
+ return THREE.MathUtils.lerp(along(start),along(start+y.length),a.fraction);
+}
+let headRows=[];
+function setupHeads(mode){
+ const group=headGroups.find(entry=>entry.modes.includes(mode));
+ const panel=ui('headPanel');
+ panel.hidden=!group;
+ panel.ontoggle=()=>{if(!panel.hidden)applyMotion()};
+ headRows=[];
+ ui('headRows').replaceChildren();
+ if(!group)return;
+ ui('headTitle').textContent=group.title;
+ ui('headHint').textContent=group.hint;
+ for(const base of Object.values(group.parts)){
+  if(!roles[mode][0].test(base))continue;
+  const button=document.createElement('button');
+  button.dataset.base=base;
+  button.textContent=anatomy.get(base).title;
+  button.onclick=()=>selectMuscle(base);
+  const track=document.createElement('span');
+  const bar=document.createElement('i');
+  track.append(bar);
+  button.append(track);
+  ui('headRows').append(button);
+  headRows.push({base,bar,part:headParts.get(base),direction:group.direction});
+ }
+}
+function headWeights(mode,pose,load){
+ if(!headRows.length||!ui('headPanel').open)return null;
+ const motion=jointMotion(pose);
+ const column=mode==='hinge'?2:1;
+ const weights=new Map();
+ for(const row of headRows){
+  const moment=headSample(row.part,motion,column);
+  weights.set(row.base,Math.max(0,row.direction*moment));
+ }
+ // The strongest contributor at this pose follows the joint load.
+ const peak=Math.max(1e-6,...weights.values());
+ ui('headZero').hidden=load>.01;
+ for(const {base,bar} of headRows){
+  const weight=weights.get(base)/peak;
+  weights.set(base,weight);
+  const level=load*weight;
+  bar.style.transform='scaleX('+level+')';
+  const label=level<.01?'kaum':focusLabels[Math.round(level*2)];
+  bar.parentElement.setAttribute('aria-label','Relativer Modellwert '+label);
+ }
+ return weights;
+}
+
 function shortening(bind,pose,motion){
+ const part=headParts.get(bind.item.base);
+ // Negative musculotendon length in metres increases with shortening.
+ if(part)return -headSample(part,motion,0)/1000;
  switch(bind.profile.type){
-  case 'biceps':
   case 'brachialis':return motion.elbow;
-  case 'triceps':return -motion.elbow;
-  case 'calf':return motion.ankle;
   case 'chest':{
    bind.lengthOrigin??=chestAttachment(bind,false);
    bind.lengthInsertion??=chestAttachment(bind,true);
@@ -592,7 +687,8 @@ function prepareLengths(mode){
   const values=reference[index];
   const min=Math.min(...values,...current[index]);
   const max=Math.max(...values,...current[index]);
-  if(max-min<.025)return;
+  const threshold=headParts.has(item.base) ? .002 : .025;
+  if(max-min<threshold)return;
   const relative=value=>(max-value)/(max-min);
   const positions=current[index].map(relative);
   const baseline=deviation?values.map(relative):null;
@@ -650,6 +746,7 @@ function updateLengths(){
  }
 }
 function configureLoad(mode){
+ setupHeads(mode);
  ui('hold').onclick=toggleHold;
  ui('lengthPanel').ontoggle=()=>{
   if(holding&&!ui('lengthPanel').open)toggleHold();
@@ -782,9 +879,11 @@ function updateLoad(mode,pose,side){
    liveHeading.parentElement.style.setProperty('--role','#'+tint.convertLinearToSRGB().getHexString());
   }
  }
- for(const {mesh,hip,elbow,weight} of loadMeshes){
+ const groupLoad=isPress(mode)?elbowLoad:mode==='hinge'?hipLoad:load;
+ const weights=headWeights(mode,pose,groupLoad);
+ for(const {mesh,hip,elbow,weight,base} of loadMeshes){
   const current=elbow?elbowLoad:hip?hipLoad:load;
-  const level=current*weight;
+  const level=current*(weights?.get(base)??weight);
   const index=level<.5?0:1;
   mesh.material.color.lerpColors(loadPalette[index],loadPalette[index+1],2*level-index);
  }
@@ -841,7 +940,7 @@ function renderRoles(mode){
     const hip=mode==='hinge'||(mode==='squat'&&item.base.startsWith('Gluteus'));
     const weight=item.emphasis===undefined?1:[.32,.68,1][item.emphasis];
     const elbow=isPress(mode)&&item.base.includes('triceps brachii');
-    loadMeshes.push({mesh,hip,elbow,weight});
+    loadMeshes.push({mesh,hip,elbow,weight,base:item.base});
    }
    if(mesh.name==='Muskeln')mesh.material.color.setHex(color).convertSRGBToLinear();
   }
@@ -996,7 +1095,7 @@ function muscleDetails(){
  const panel=ui('muscleDetails');
  panel.replaceChildren();
  if(selected?.info&&!ui('muscleSide').disabled)ui('muscleSide').value=selected.name.endsWith('.r')?'r':'l';
- for(const button of ui('roleList').querySelectorAll('button')){
+ for(const button of document.querySelectorAll('#roleList button,#headRows button')){
   button.setAttribute('aria-pressed',String(selected?.name===button.dataset.base+'.'+ui('muscleSide').value));
  }
  if(!selected)return;

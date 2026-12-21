@@ -64,7 +64,8 @@ const pressControls=[
  ['elbows','Ellenbogen',-40,20,'°'],
  ['range','Bewegungsumfang',55,100,' %']
 ];
-const initialSettings={...squatSettings,...pressSettings};
+const calfSettings={knee:0};
+const initialSettings={...squatSettings,...pressSettings,...calfSettings};
 const pullDefaults={
  row:{width:50,lean:56},rowone:{width:25,lean:60},
  rowclose:{width:40,lean:0},rowwide:{width:72,lean:0},
@@ -88,9 +89,10 @@ function setupAdjustments(mode){
  const panel=ui('adjust');
  const bench=Object.hasOwn(benchPaths,mode);
  const pull=pullSettings[mode];
- panel.hidden=!pull&&!bench&&mode!=='squat';
+ const calf=mode==='calf';
+ panel.hidden=!pull&&!bench&&!calf&&mode!=='squat';
  if(panel.hidden)return;
- const settings=pull??(bench?pressSettings:squatSettings);
+ const settings=calf?calfSettings:pull??(bench?pressSettings:squatSettings);
  const rows=ui('adjustRows');
  rows.replaceChildren();
  ui('benchLabel').hidden=!bench;
@@ -110,7 +112,8 @@ function setupAdjustments(mode){
   muscleDetails();
   applyMotion();
  }
- const controls=pull?pullControls(mode):bench?pressControls:squatControls;
+ if(calf)ui('adjustHint').textContent='Vergleiche bei gleicher Fußstellung die Wadenmuskeln unter „Muskelköpfe vergleichen“.';
+ const controls=calf?[['knee','Kniebeugung',0,60,'°']]:pull?pullControls(mode):bench?pressControls:squatControls;
  for(const [key,title,min,max,unit] of controls){
   const label=document.createElement('label');
   const input=document.createElement('input');
@@ -175,7 +178,7 @@ function exercisePose(mode,t){
   case 'decline':
   case 'chest':return {spread:64,sweep:-12+90*t,curl:benchBottomCurl(mode)*(1-t)};
   case 'fly':return {spread:82,sweep:4+82*t,curl:9};
-  case 'calf':return {heel:21*t};
+  case 'calf':return {heel:21*t,thigh:-calfSettings.knee,lean:calfSettings.knee*.55};
   default:return {};
  }
 }
