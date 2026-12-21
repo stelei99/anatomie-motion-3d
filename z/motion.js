@@ -64,8 +64,20 @@ const pressControls=[
  ['elbows','Ellenbogen',-40,20,'°'],
  ['range','Bewegungsumfang',55,100,' %']
 ];
-const calfSettings={knee:0};
-const initialSettings={...squatSettings,...pressSettings,...calfSettings};
+const seatedControls=[['hip','Hüftbeugung',45,90,'°'],['turn','Beindrehung',-15,15,'°']];
+const legControls={
+ squat:squatControls,
+ calf:[['knee','Kniebeugung',0,60,'°'],['width','Standbreite',16,40,' cm'],['toes','Fußwinkel',-10,25,'°']],
+ legExtension:seatedControls,legCurl:seatedControls,
+ hinge:[['depth','Kniebeugung unten',10,40,'°']]
+};
+const legDefaults={
+ squat:{...squatSettings},calf:{knee:0,width:16,toes:0},
+ legExtension:{hip:90,turn:0},legCurl:{hip:90,turn:0},hinge:{depth:26}
+};
+const legSettings={squat:squatSettings,calf:{...legDefaults.calf},legExtension:{...legDefaults.legExtension},
+ legCurl:{...legDefaults.legCurl},hinge:{...legDefaults.hinge}};
+const initialSettings={...pressSettings};
 const pullDefaults={
  row:{width:50,lean:56},rowone:{width:25,lean:60},
  rowclose:{width:40,lean:0},rowwide:{width:72,lean:0},
@@ -89,10 +101,11 @@ function setupAdjustments(mode){
  const panel=ui('adjust');
  const bench=Object.hasOwn(benchPaths,mode);
  const pull=pullSettings[mode];
- const calf=mode==='calf';
- panel.hidden=!pull&&!bench&&!calf&&mode!=='squat';
+ const leg=legSettings[mode];
+ panel.hidden=!pull&&!bench&&!leg;
  if(panel.hidden)return;
- const settings=calf?calfSettings:pull??(bench?pressSettings:squatSettings);
+ panel.querySelector('summary').textContent=leg?'Beinstellung anpassen':'Übung anpassen';
+ const settings=leg??pull??pressSettings;
  const rows=ui('adjustRows');
  rows.replaceChildren();
  ui('benchLabel').hidden=!bench;
@@ -112,8 +125,11 @@ function setupAdjustments(mode){
   muscleDetails();
   applyMotion();
  }
- if(calf)ui('adjustHint').textContent='Vergleiche bei gleicher Fußstellung die Wadenmuskeln unter „Muskelköpfe vergleichen“.';
- const controls=calf?[['knee','Kniebeugung',0,60,'°']]:pull?pullControls(mode):bench?pressControls:squatControls;
+ if(mode==='calf')ui('adjustHint').textContent='Minus dreht die Füße nach innen, Plus nach außen. Die Kniebeugung verändert die Balken. Standbreite und Fußwinkel zeigen die Haltung.';
+ if(mode==='hinge')ui('adjustHint').textContent='Vergleiche die Beinbeuger bei gleicher Rumpfneigung am tiefsten Punkt.';
+ if(legControls[mode]===seatedControls)ui('adjustHint').textContent='Bei 90° sitzt du aufrecht. Kleinere Winkel neigen den Rumpf zurück. Minus dreht die Beine nach innen, Plus nach außen. Die Balken berücksichtigen Hüft- und Kniebeugung.';
+ if(mode==='squat')ui('adjustHint').textContent+=' Standbreite und Fußwinkel zeigen die Haltung.';
+ const controls=legControls[mode]??(pull?pullControls(mode):pressControls);
  for(const [key,title,min,max,unit] of controls){
   const label=document.createElement('label');
   const input=document.createElement('input');
@@ -125,6 +141,7 @@ function setupAdjustments(mode){
    input.setAttribute('aria-valuetext',output.value);
   }
   input.oninput=()=>{
+   if(leg)ui('headPanel').open=true;
    settings[key]=Number(input.value);
    display();
    update();
@@ -141,18 +158,18 @@ function setupAdjustments(mode){
  };
  ui('adjustReset').onclick=()=>{
   if(pull)Object.assign(pull,pullDefaults[mode],{elbows:0});
-  else for(const key in settings)settings[key]=initialSettings[key];
+  else Object.assign(settings,legDefaults[mode]??initialSettings);
   setupAdjustments(mode);
   update();
  };
 }
-function exercisePose(mode,t){
+function exercisePose(mode,t,leg=legSettings[mode]){
  switch(mode){
   case 'squat':{
-   const {shin,depth,lean}=squatSettings;
+   const {shin,depth,lean}=leg;
    return {shin:shin*t,thigh:(shin-depth)*t,lean:lean*t,reach:112*t,curl:8*t};
   }
-  case 'hinge':return {shin:4*t,thigh:-22*t,lean:56*t,reach:35*t};
+  case 'hinge':return {shin:4*t,thigh:(4-leg.depth)*t,lean:56*t,reach:35*t};
   case 'latwide':return {overhead:156-105*t,curl:6+92*t,retract:t};
   case 'latclose':return {reach:155-133*t,curl:5+107*t,retract:t};
   case 'rowclose':return {reach:78-104*t,curl:4+106*t,retract:t};
@@ -178,7 +195,7 @@ function exercisePose(mode,t){
   case 'decline':
   case 'chest':return {spread:64,sweep:-12+90*t,curl:benchBottomCurl(mode)*(1-t)};
   case 'fly':return {spread:82,sweep:4+82*t,curl:9};
-  case 'calf':return {heel:21*t,thigh:-calfSettings.knee,lean:calfSettings.knee*.55};
+  case 'calf':return {heel:21*t,thigh:-leg.knee,lean:leg.knee*.55};
   default:return {};
  }
 }
@@ -395,13 +412,13 @@ function setupTechnique(mode){
  ui('example').onclick=()=>show(true);
  panel.ontoggle=()=>{if(!panel.open&&deviation)show(false)};
 }
-function matrices(side,mode,t,workingSide='l',example=null){
+function matrices(side,mode,t,workingSide='l',example=null,leg=legSettings[mode]){
  if(mode==='rowone'&&side!==workingSide)t=0;
  const sign=side==='l'?1:-1;
  const bench=benchPaths[mode];
  if(bench)t=1-(1-t)*pressSettings.range/100;
  const free=mode==='manual';
- const a=free?manualAngles[side]:exercisePose(mode,t);
+ const a=free?manualAngles[side]:exercisePose(mode,t,leg);
  const pull=pullSettings[mode];
  if(pull){
   const bent=mode==='row'||mode==='rowone';
@@ -417,8 +434,15 @@ function matrices(side,mode,t,workingSide='l',example=null){
  if(mode==='legExtension'||mode==='legCurl'){
   const progress=mode==='legCurl'?t:1-t;
   const angle=(5+85*progress)*rad;
-  torso=new THREE.Matrix4();
+  torso=bend(leg.hip-90,.86,-.025);
   thigh=bend(-90,.86,-.025);
+  if(leg.turn){
+   // Move the knee outward enough to clear the opposite foot during external rotation.
+   const hip=[sign*.08,.86,-.025];
+   const spread=Math.max(0,leg.turn)*1.12;
+   thigh.premultiply(pivot('Z',-sign*leg.turn,...hip));
+   thigh.premultiply(pivot('Y',sign*spread,...hip));
+  }
   shin=thigh.clone().multiply(bend(angle/rad,...kneeAxis(angle)));
   kneecap=thigh.clone().multiply(bend(.52*angle/rad,...kneeAxis(angle)));
   foot=shin.clone();
@@ -436,19 +460,23 @@ function matrices(side,mode,t,workingSide='l',example=null){
   kneecap=shin.clone().multiply(bend(-flexion*.48,...kneeCenter));
   torso=thigh.clone().multiply(bend((a.lean||0)-(a.thigh||0),.86,-.025));
  }
- if(mode==='squat'){
-  // Keep the hip attached and both soles level as the stance widens.
+ if(mode==='squat'||mode==='calf'){
   const ankle=new THREE.Vector3(sign*.08,...ankleCenter);
   const hip=new THREE.Vector3(sign*.08,.86,-.025).applyMatrix4(thigh);
-  const offset=sign*(squatSettings.width-16)/200;
+  const offset=sign*(leg.width-16)/200;
+  // Rotate the whole foot trajectory so that the forefoot stays planted.
+  const turn=pivot('Y',sign*leg.toes,sign*.08,.078,-.034);
+  turn.elements[12]+=offset;
+  foot.premultiply(turn);
+  const shift=ankle.clone().applyMatrix4(foot).sub(ankle);
   const vertical=hip.y-ankle.y;
-  const angle=Math.asin(offset/vertical);
+  const angle=Math.asin(shift.x/vertical);
   const spread=pivot('Z',angle/rad,...ankle.toArray());
-  spread.elements[12]+=offset;
+  spread.elements[12]+=shift.x;
+  spread.elements[14]+=shift.z;
   for(const segment of [shin,thigh,kneecap])segment.premultiply(spread);
   torso.elements[13]+=vertical*(Math.cos(angle)-1);
-  foot=pivot('Y',sign*squatSettings.toes,...ankle.toArray());
-  foot.elements[12]+=offset;
+  torso.elements[14]+=shift.z;
  }
  const head=torso.clone().multiply(pivot('Y',a.turn||0,0,1.48,-.04));
  const arm=upperArm(torso,sign,a);
@@ -474,6 +502,10 @@ function matrices(side,mode,t,workingSide='l',example=null){
   const supine=bend(-90+(bench?.tilt??0),.86,0);
   for(const segment of Object.values(segments))segment.premultiply(supine);
  }
+ // Keep sagittal angles independent of foot yaw and lateral stance width.
+ if(mode==='calf')segments.plantarFlexion=footAngle*rad;
+ if(mode==='squat'||mode==='hinge')segments.hipFlexion=((a.lean||0)-(a.thigh||0))*rad;
+ if(legControls[mode]===seatedControls)segments.hipFlexion=leg.hip*rad;
  return segments;
 }
 function posedPoint(key,point){
@@ -588,8 +620,8 @@ function relativeX(parent,child){
 function jointMotion(pose){
  const elbow=-relativeX(pose.arm,pose.forearm);
  const knee=relativeX(pose.thigh,pose.shin);
- const hip=relativeX(pose.thigh,pose.torso);
- const ankle=relativeX(pose.shin,pose.foot);
+ const hip=pose.hipFlexion??relativeX(pose.thigh,pose.torso);
+ const ankle=pose.plantarFlexion??relativeX(pose.shin,pose.foot);
  const shoulder=pose.torso.clone().invert().multiply(pose.arm).elements;
  return {elbow,knee,hip,ankle,raise:Math.acos(THREE.MathUtils.clamp(shoulder[5],-1,1)),reach:-Math.atan2(shoulder[6],shoulder[5])};
 }

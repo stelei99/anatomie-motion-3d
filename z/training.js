@@ -279,18 +279,21 @@ function createForceGuide(){
 const midfootZ=.02;
 function legGeometry(pose,model){
  if(model.leg==='ankle'){
-  const angle=relativeX(pose.shin,pose.foot);
+  const angle=pose.plantarFlexion??relativeX(pose.shin,pose.foot);
   const pivot=new THREE.Vector3(.08,.076,-.048).applyMatrix4(pose.foot);
-  const contact=new THREE.Vector3(.08,.012,.104);
-  return {angle,pivot,contact,force:new THREE.Vector3(0,1,0),arm:contact.z-pivot.z};
+  const contact=new THREE.Vector3(.08,.012,.104).applyMatrix4(pose.foot);
+  return {angle,pivot,contact,force:new THREE.Vector3(0,1,0),arm:Math.hypot(contact.x-pivot.x,contact.z-pivot.z)};
  }
  const kneeAngle=relativeX(pose.thigh,pose.shin);
- const hipAngle=relativeX(pose.thigh,pose.torso);
+ const hipAngle=pose.hipFlexion??relativeX(pose.thigh,pose.torso);
  const knee=new THREE.Vector3(.08,...kneeAxis(kneeAngle)).applyMatrix4(pose.shin);
  if(model.leg==='knee'){
   const contact=new THREE.Vector3(.08,.125,-.04).applyMatrix4(pose.shin);
-  const force=new THREE.Vector3(...model.pulley).sub(contact).normalize();
-  const arm=contact.clone().sub(knee).cross(force).x;
+  // Keep the pulley in the plane of knee flexion when turning the thigh.
+  const plane=pose.thigh.clone().multiply(bend(90,.86,-.025));
+  const force=new THREE.Vector3(...model.pulley).applyMatrix4(plane).sub(contact).normalize();
+  const axis=new THREE.Vector3().setFromMatrixColumn(plane,0);
+  const arm=contact.clone().sub(knee).cross(force).dot(axis);
   return {angle:kneeAngle,pivot:knee,contact,force,arm};
  }
  const hip=new THREE.Vector3(.08,.86,-.025).applyMatrix4(pose.thigh);
@@ -575,7 +578,21 @@ function headSample(part,motion,column){
  const along=index=>THREE.MathUtils.lerp(rows[index][column],rows[index+1][column],b.fraction);
  return THREE.MathUtils.lerp(along(start),along(start+y.length),a.fraction);
 }
+function stanceHint(mode){
+ const settings=legSettings[mode];
+ if(!settings)return '';
+ if(mode==='calf'&&settings.toes){
+  return settings.toes>0?'Fußspitzen außen · Bei stehendem Wadenheben fand eine Studie mehr Aktivität im inneren als im äußeren Kopf.':
+   'Fußspitzen innen · Die Studie fand in dieser Stellung keinen eindeutigen Unterschied zwischen den beiden Köpfen.';
+ }
+ if(mode==='legExtension'&&settings.turn){
+  return settings.turn>0?'Außendrehung · In einer Studie zeigte der gerade Oberschenkelmuskel hier die höchste Aktivität.':
+   'Innendrehung · Eine Studie fand beim äußeren breiten Muskel besonders im mittleren Bewegungsabschnitt eine höhere Aktivität.';
+ }
+ return '';
+}
 let headRows=[];
+let compareStance=false;
 function setupHeads(mode){
  const group=headGroups.find(entry=>entry.modes.includes(mode));
  const panel=ui('headPanel');
@@ -586,6 +603,13 @@ function setupHeads(mode){
  if(!group)return;
  ui('headTitle').textContent=group.title;
  ui('headHint').textContent=group.hint;
+ const settings=legSettings[mode];
+ compareStance=!!settings&&Object.keys(settings).some(key=>settings[key]!==legDefaults[mode][key]);
+ ui('stanceKey').hidden=!compareStance;
+ const hint=stanceHint(mode);
+ ui('stanceStudy').hidden=!hint;
+ ui('stanceFinding').textContent=hint;
+ ui('stanceSource').href='https://pubmed.ncbi.nlm.nih.gov/'+(mode==='calf'?'28515978':'25148303')+'/';
  for(const base of Object.values(group.parts)){
   if(!roles[mode][0].test(base))continue;
   const button=document.createElement('button');
@@ -595,13 +619,13 @@ function setupHeads(mode){
   const track=document.createElement('span');
   const bar=document.createElement('i');
   track.append(bar);
+  if(compareStance)track.className='stanceTrack';
   button.append(track);
   ui('headRows').append(button);
   headRows.push({base,bar,part:headParts.get(base),direction:group.direction});
  }
 }
-function headWeights(mode,pose,load){
- if(!headRows.length||!ui('headPanel').open)return null;
+function relativeMoments(mode,pose){
  const motion=jointMotion(pose);
  const column=mode==='hinge'?2:1;
  const weights=new Map();
@@ -611,11 +635,29 @@ function headWeights(mode,pose,load){
  }
  // The strongest contributor at this pose follows the joint load.
  const peak=Math.max(1e-6,...weights.values());
+ for(const [base,moment] of weights)weights.set(base,moment/peak);
+ return weights;
+}
+// Use the same 30 cm gauge as the knee and hip meters for both stances.
+function stanceLoad(mode,pose){
+ const leg=legGeometry(pose,resistance[mode]);
+ const lever=mode==='hinge'?leg.hipArm:mode==='squat'?leg.kneeArm:Math.abs(leg.arm);
+ return THREE.MathUtils.clamp(lever/leverScale(resistance[mode]),0,1);
+}
+function headWeights(mode,pose,load){
+ if(!headRows.length||!ui('headPanel').open)return null;
+ const weights=relativeMoments(mode,pose);
+ let standard,standardLoad;
+ if(compareStance){
+  const t=Number(ui('phase').value)/100;
+  const reference=matrices('l',mode,deviation?.phase?.(t)??t,'l',deviation,legDefaults[mode]);
+  standard=relativeMoments(mode,reference);
+  standardLoad=stanceLoad(mode,reference);
+ }
  ui('headZero').hidden=load>.01;
  for(const {base,bar} of headRows){
-  const weight=weights.get(base)/peak;
-  weights.set(base,weight);
-  const level=load*weight;
+  if(standard)bar.parentElement.style.setProperty('--standard',100*standardLoad*standard.get(base)+'%');
+  const level=load*weights.get(base);
   bar.style.transform='scaleX('+level+')';
   const label=level<.01?'kaum':focusLabels[Math.round(level*2)];
   bar.parentElement.setAttribute('aria-label','Relativer Modellwert '+label);
@@ -879,11 +921,12 @@ function updateLoad(mode,pose,side){
    liveHeading.parentElement.style.setProperty('--role','#'+tint.convertLinearToSRGB().getHexString());
   }
  }
- const groupLoad=isPress(mode)?elbowLoad:mode==='hinge'?hipLoad:load;
+ let groupLoad=isPress(mode)?elbowLoad:load;
+ if(legSettings[mode]&&ui('headPanel').open)groupLoad=stanceLoad(mode,pose);
  const weights=headWeights(mode,pose,groupLoad);
  for(const {mesh,hip,elbow,weight,base} of loadMeshes){
   const current=elbow?elbowLoad:hip?hipLoad:load;
-  const level=current*(weights?.get(base)??weight);
+  const level=weights?.has(base)?groupLoad*weights.get(base):current*weight;
   const index=level<.5?0:1;
   mesh.material.color.lerpColors(loadPalette[index],loadPalette[index+1],2*level-index);
  }

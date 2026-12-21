@@ -109,6 +109,8 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 #headRows button{display:grid;grid-template-columns:1.55fr 1fr;align-items:center;text-align:left;gap:8px;width:100%;font-size:14px;padding:8px;margin:4px 0}
 #headRows button[aria-pressed=true]{border-color:#ffcb05}
 #headRows span{border-radius:4px;background:#34566c;overflow:hidden}
+#headRows .stanceTrack{position:relative}
+.stanceTrack::after{content:'';position:absolute;inset:0 auto 0 clamp(0px,var(--standard),calc(100% - 2px));width:2px;background:white}
 #headRows i{display:block;height:9px;background:linear-gradient(90deg,#efaa96,#cd354a);transform-origin:left}
 #lengthPanel summary{cursor:pointer}
 #workControls{margin-top:10px}
@@ -216,6 +218,8 @@ main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none
 <details id="headPanel" hidden><summary>Muskelköpfe vergleichen</summary>
 <strong id="headTitle"></strong>
 <div id="headRows"></div>
+<small id="stanceKey" hidden>Weißer Strich · Standardstellung in derselben Bewegungsphase. Die Balken berücksichtigen die Gelenkbeugung. Eine Drehung allein ändert die Gewichtung im Modell nicht.</small>
+<small id="stanceStudy" hidden><span id="stanceFinding"></span> <a id="stanceSource" target="_blank" rel="noopener">EMG-Studie</a></small>
 <small id="headZero" hidden>In dieser Position ergibt sich im Modell kaum ein äußeres Drehmoment für die Gruppe.</small>
 <small id="headHint"></small>
 <small>Der längste Balken folgt dem äußeren Hebelarm. Die übrigen zeigen das mögliche Drehmoment im Verhältnis dazu, bei gleicher Aktivierung. Die Rotfärbung folgt diesem Vergleich, solange er geöffnet ist.</small>
@@ -278,9 +282,9 @@ main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none
  placeAnalysis();
 </script>
 <script src="head-data.js?v=1"></script>
-<script src="training.js?v=32"></script>
+<script src="training.js?v=33"></script>
 <script src="contact.js?v=1"></script>
-<script src="motion.js?v=43"></script>
+<script src="motion.js?v=44"></script>
 <script src="study.js?v=2"></script>
 <script src="atlas.js?v=24"></script>
 </html>
