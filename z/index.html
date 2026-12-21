@@ -109,11 +109,13 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 #workControls{margin-top:10px}
 #hold{font-size:14px}
 #hold[aria-pressed=true]{background:#ffcb05;color:#052640}
-#lengthRows .workType{grid-column:1/-1;color:#c3e4f5;font-size:13px}
+#lengthRows .workType{grid-column:1/-1;color:#c3e4f5;font-size:13px;min-height:1.3em}
 :is(#motion,#analysis) #lengthRows{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:10px 0}
 #lengthRows button{display:grid;grid-template-columns:1fr auto;gap:6px 12px;text-align:left;background:#0a2a3e;padding:9px}
 #lengthRows strong{font-size:13px;color:#ffdc5f;align-self:center}
 .lengthTrack{grid-column:1/-1;background:#34566c;height:6px;margin:4px 6px;border-radius:4px}
+.compareLength{position:relative}
+.compareLength::before{content:'';position:absolute;top:-5px;height:16px;width:2px;left:var(--reference);transform:translateX(-50%);background:white;z-index:1}
 .lengthTrack::after{content:'';display:block;width:12px;height:12px;position:relative;top:-3px;left:var(--position);transform:translateX(-50%);background:#ffcb05;border-radius:50%}
 :is(#motion,#analysis) .lengthScale{justify-content:space-between;margin-top:8px;color:#c5deeb;font-size:13px}
 #pair{width:100%;min-width:0}
@@ -210,7 +212,7 @@ main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none
 <div id="workControls"><button type="button" id="hold" aria-pressed="false">Unter Spannung halten</button><small id="workPhase"></small></div>
 <div class="lengthScale"><span>Kürzeste Stellung</span><span>Längste Stellung</span></div>
 <div id="lengthRows"></div>
-<small>Modellannahme für aktive Hauptmuskeln. Jeder Balken zeigt die relative Länge innerhalb dieser Übung. Muskel für Details antippen.</small>
+<small><span id="lengthReference" hidden>Der weiße Strich zeigt die Referenz bei gleichem Bewegungsfortschritt. </span>Der gelbe Punkt zeigt die geschätzte Länge jedes Muskels innerhalb der Übung. Die Arbeitsform setzt Muskelspannung voraus.</small>
 </details>
 <details id="leverPlot" hidden><summary>Hebelarme im Bewegungsverlauf</summary>
 <canvas id="leverCurve" aria-label="Geschätzte Hebelarme in Zentimetern"></canvas>
@@ -262,7 +264,7 @@ main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none
  desktopLayout.addEventListener('change',placeAnalysis);
  placeAnalysis();
 </script>
-<script src="training.js?v=30"></script>
+<script src="training.js?v=31"></script>
 <script src="contact.js?v=1"></script>
 <script src="motion.js?v=42"></script>
 <script src="study.js?v=2"></script>

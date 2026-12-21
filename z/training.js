@@ -545,7 +545,7 @@ function shortening(bind,pose,motion){
  }
 }
 let lengthRows=[];
-let lastLengthPhase=null;
+
 let holding=false;
 let resumeAfterHold=false;
 function setHolding(active){
@@ -565,28 +565,37 @@ function toggleHold(){
  setHolding(true);
  updateLengths();
 }
+function sampleLengths(muscles,side,mode,example){
+ const samples=muscles.map(()=>[]);
+ for(let i=0;i<=100;i++){
+  const t=i/100;
+  const phase=example?.phase?.(t)??t;
+  const pose=matrices(side,mode,phase,side,example);
+  const motion=jointMotion(pose);
+  muscles.forEach((bind,index)=>samples[index].push(shortening(bind,pose,motion)));
+ }
+ return samples;
+}
 function prepareLengths(mode){
  const container=ui('lengthRows');
  container.replaceChildren();
  lengthRows=[];
- lastLengthPhase=null;
  ui('workPhase').textContent='';
  if(!ui('lengthPanel').open||!resistance[mode])return;
  const side=mode==='rowone'?ui('rowSide').value:'l';
- const muscles=binds.filter(bind=>bind.side===side&&bind.profile&&bind.item.role===0&&bind.item.emphasis!==0);
- const samples=muscles.map(()=>[]);
- for(let i=0;i<=100;i++){
-  const pose=matrices(side,mode,i/100,side);
-  const motion=jointMotion(pose);
-  muscles.forEach((bind,index)=>samples[index].push(shortening(bind,pose,motion)));
- }
+ const muscles=binds.filter(bind=>bind.side===side&&bind.profile&&bind.item.role===0);
+ const reference=sampleLengths(muscles,side,mode,null);
+ const current=deviation?sampleLengths(muscles,side,mode,deviation):reference;
+ ui('lengthReference').hidden=!deviation;
  muscles.forEach(({item},index)=>{
-  const values=samples[index];
-  const min=Math.min(...values);
-  const max=Math.max(...values);
-  // Avoid magnifying small shifts of estimated attachments into a full bar.
+  // Keep the scale fixed for both techniques, including shortened repetitions.
+  const values=reference[index];
+  const min=Math.min(...values,...current[index]);
+  const max=Math.max(...values,...current[index]);
   if(max-min<.025)return;
-  const positions=values.map(value=>(max-value)/(max-min));
+  const relative=value=>(max-value)/(max-min);
+  const positions=current[index].map(relative);
+  const baseline=deviation?values.map(relative):null;
   const button=document.createElement('button');
   const label=document.createElement('span');
   label.textContent=item.info.title;
@@ -598,46 +607,47 @@ function prepareLengths(mode){
   button.append(label,state,track,work);
   button.onclick=()=>selectMuscle(item.base);
   container.append(button);
-  lengthRows.push({positions,state,track,work});
+  if(baseline)track.classList.add('compareLength');
+  lengthRows.push({positions,baseline,state,track,work});
  });
+ ui('hold').disabled=!lengthRows.length;
+ if(!lengthRows.length)ui('workPhase').textContent='Zu geringe Längenänderung für einen Vergleich';
  updateLengths();
 }
 function updateLengths(){
  if(!lengthRows.length)return;
  const phase=Number(ui('phase').value);
- const moved=lastLengthPhase!==null&&phase!==lastLengthPhase;
  const endpoint=phase===0||phase===100;
  const status=ui('workPhase');
  if(holding)status.textContent='Simulierte Haltephase';
+ else if(!playing)status.textContent='Standbild';
  else if(endpoint)status.textContent='Umkehrpunkt';
- else if(playing)status.textContent='In Bewegung';
- else status.textContent='Standbild';
- for(const row of lengthRows){
-  const {positions,state,track,work}=row;
+ else status.textContent=Math.sin(cycle)>0?'Hinbewegung':'Rückbewegung';
+ for(const {positions,baseline,state,track,work} of lengthRows){
   const value=positions[phase];
-  track.style.setProperty('--position',100*value+'%');
-  // Use the local slope even when the slider skips several positions.
-  if(moved&&!endpoint){
-   const direction=Math.sign(phase-lastLengthPhase);
-   const change=direction*(positions[phase+1]-positions[phase-1]);
-   row.action=Math.abs(change)<.0001?'':change>0?'exzentrisch':'konzentrisch';
-  }
-  if(endpoint)row.action='';
+  const percent=100*THREE.MathUtils.clamp(value,0,1);
+  track.style.setProperty('--position',percent+'%');
+  if(baseline)track.style.setProperty('--reference',100*baseline[phase]+'%');
   if(holding){
    state.textContent='hält';
-   work.textContent='Isometrisch · Spannung bei gleicher Länge';
-  }else if(endpoint||!row.action){
+   work.textContent='Isometrisch · Länge bleibt gleich';
+  }else if(!playing||endpoint){
    state.textContent=value<.001?'am kürzesten':value>.999?'am längsten':'Zwischenstellung';
    work.textContent='';
   }else{
-   const shorter=row.action==='konzentrisch';
-   state.textContent=shorter?'wird kürzer':'wird länger';
-   work.textContent=shorter?'Konzentrisch':'Exzentrisch';
-   if(!playing)status.textContent='Letzte Bewegung';
+   // Use the animation direction even on repeated frames and after a variant switch.
+   const before=positions[Math.max(0,phase-2)];
+   const after=positions[Math.min(100,phase+2)];
+   const change=Math.sign(Math.sin(cycle))*(after-before);
+   if(Math.abs(change)<.001){
+    state.textContent='kaum Änderung';
+    work.textContent='';
+   }else{
+    state.textContent=change<0?'wird kürzer':'wird länger';
+    work.textContent=change<0?'Konzentrisch':'Exzentrisch';
+   }
   }
-  work.hidden=!work.textContent;
  }
- lastLengthPhase=phase;
 }
 function configureLoad(mode){
  ui('hold').onclick=toggleHold;
