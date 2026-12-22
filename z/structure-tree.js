@@ -62,6 +62,7 @@ const structureTree=(()=>{
    const region=item.region??atlasRegions.find(([,pattern])=>pattern.test(name))?.[0]??'Kopf';
    for(const mesh of item.meshes){
     const path=[region,mesh.name];
+    if(item.group)path.push(item.group);
     if(item.bandGroup)path.push(item.bandGroup);
     const group=atlasGroups.find(([,pattern])=>pattern.test(name))?.[0];
     if(group&&['Muskeln','Sehnen','Knochen'].includes(mesh.name))path.push(group);

@@ -221,11 +221,11 @@ function updateExtensors(poses){
  }
 }
 function registerPassive(side,region,title,latin,layer,geometry,passive){
- const label=title+(side==='l'?' · links':' · rechts');
+ const label=title+(side==='l'?' · links':side==='r'?' · rechts':'');
  const material=new THREE.MeshPhongMaterial({color:new THREE.Color(colors[layer]).convertSRGBToLinear(),side:THREE.DoubleSide});
  const mesh=new THREE.Mesh(geometry,material);
  mesh.name=layer;
- const item={name:latin+'.'+side,label,latin,passive,region,meshes:[mesh],key:(region+' '+label+' '+latin).toLowerCase()};
+ const item={name:side?latin+'.'+side:latin,label,latin,passive,region,meshes:[mesh],key:(region+' '+label+' '+latin).toLowerCase()};
  mesh.userData.item=item;
  items.push(item);
  scene.add(mesh);
