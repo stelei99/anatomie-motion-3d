@@ -59,9 +59,10 @@ const structureTree=(()=>{
  function init(){
   for(const item of items){
    const name=item.name.replace(/\.[lr]$/,'');
-   const region=item.passive?'Knie':atlasRegions.find(([,pattern])=>pattern.test(name))?.[0]??'Kopf';
+   const region=item.region??atlasRegions.find(([,pattern])=>pattern.test(name))?.[0]??'Kopf';
    for(const mesh of item.meshes){
     const path=[region,mesh.name];
+    if(item.bandGroup)path.push(item.bandGroup);
     const group=atlasGroups.find(([,pattern])=>pattern.test(name))?.[0];
     if(group&&['Muskeln','Sehnen','Knochen'].includes(mesh.name))path.push(group);
     const key=normalize([...path,item.label,item.key,item.latin].join(' '));

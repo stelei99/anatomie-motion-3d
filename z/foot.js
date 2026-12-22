@@ -96,18 +96,83 @@ function plantarGeometry(sign){
  return geometry;
 }
 
-function showFoot(){
+function showFoot(ankle=false){
  remember();
- ui('focus').value='Fuß';
+ ui('focus').value=ankle?'Sprunggelenk':'Fuß';
  isolated=selected=null;
- layers=new Set(['Knochen','Sehnen','Faszien']);
+ layers=new Set(ankle?['Knochen','Bänder']:['Knochen','Sehnen','Faszien']);
  const shown=new Set(binds.filter(({item,kind,side})=>{
   if(side!=='l')return false;
-  if(item.base==='Calcaneal tendon'||item.base==='Plantar aponeurosis')return true;
+  if(!ankle&&(item.base==='Calcaneal tendon'||item.base==='Plantar aponeurosis'))return true;
   return (kind==='foot'||kind==='shin')&&item.meshes.some(mesh=>mesh.name==='Knochen');
  }).map(bind=>bind.item));
+ if(ankle)for(const item of items)if(item.bandGroup&&item.name.endsWith('.l'))shown.add(item);
  hidden=new Set(items.filter(item=>!shown.has(item)));
- frame(2.35);
+ frame();
  refresh();
  ui('view').scrollIntoView({block:'center'});
+}
+
+// Approximate footprints on the left Z-Anatomy bones, in mm. Each row gives
+// the two anchors, section radii, outward guide direction and bow height.
+const ankleGroups={
+ 'Außenbänder':[
+  ['Vorderes Sprungbein-Wadenbein-Band','Ligamentum talofibulare anterius','ATFL',
+   [99,69,-36],[88,69,-30],3.2,1.1,[.55,0,1],3,
+   'Verläuft vom Außenknöchel zum Sprungbein und begrenzt dessen Vorschub.'],
+  ['Fersenbein-Wadenbein-Band','Ligamentum calcaneofibulare','CFL',
+   [103,60,-44],[91,42,-63],2.6,1.3,[1,0,0],3,
+   'Verbindet Außenknöchel und Fersenbein und begrenzt das Einwärtskippen des Fußes.'],
+  ['Hinteres Sprungbein-Wadenbein-Band','Ligamentum talofibulare posterius','PTFL',
+   [97,67,-56],[78,62,-64],3.4,1.4,[0,0,-1],2,
+   'Zieht vom Außenknöchel zur Rückseite des Sprungbeins und begrenzt dessen Verschiebung nach hinten.']
+ ],
+ 'Innenband · Deltaband':[
+  ['Schienbein-Kahnbein-Anteil','Pars tibionavicularis','',
+   [52,79,-29],[54,58,-6],3.8,1,[-1,0,0],3,
+   'Vorderer Faserzug des Deltabands vom Innenknöchel zum Kahnbein.'],
+  ['Schienbein-Fersenbein-Anteil','Pars tibiocalcanea','',
+   [50,79,-35],[59,53,-41],4,1.2,[-1,0,0],4,
+   'Zieht vom Innenknöchel zur Sprungbeinstütze am Fersenbein und begrenzt das Auswärtskippen.'],
+  ['Vorderer Schienbein-Sprungbein-Anteil','Pars tibiotalaris anterior','',
+   [56,78,-31],[60,70,-24],2.5,1,[-1,0,0],2,
+   'Tiefer Faserzug vom Innenknöchel zum vorderen Abschnitt des Sprungbeins.'],
+  ['Hinterer Schienbein-Sprungbein-Anteil','Pars tibiotalaris posterior','',
+   [51,81,-44],[56,69,-51],4.6,1.7,[-1,0,0],2,
+   'Stabilisiert die Innenseite zwischen Innenknöchel und hinterem Sprungbein.']
+ ],
+ 'Syndesmose':[
+  ['Vorderes Schienbein-Wadenbein-Band','Ligamentum tibiofibulare anterius','AITFL',
+   [96,100,-32],[98,77,-35],4.3,1.2,[.6,0,1],5,
+   'Verbindet Schienbein und Wadenbein vorn an der Sprunggelenkgabel.'],
+  ['Hinteres Schienbein-Wadenbein-Band','Ligamentum tibiofibulare posterius','PITFL',
+   [83,95,-59],[94,80,-58],4.6,1.5,[0,0,-1],4,
+   'Verstärkt den hinteren Teil der Sprunggelenkgabel.'],
+  ['Zwischenknochenband','Ligamentum tibiofibulare interosseum','IOL',
+   [81,125,-48],[96,122,-45],6,2.4,[0,0,1],0,
+   'Liegt zwischen den beiden Unterschenkelknochen und begrenzt ihr Auseinanderweichen.']
+ ]
+};
+function addAnkleStructures(){
+ for(const side of ['l','r']){
+  const sign=side==='l'?1:-1;
+  const mirror=([x,y,z])=>new THREE.Vector3(sign*x,y,z);
+  for(const [group,rows] of Object.entries(ankleGroups)){
+   for(const [title,latin,abbr,start,end,width,depth,axis,bow,note] of rows){
+    const geometry=bandGeometry();
+    const item=registerPassive(side,'Fuß und Sprunggelenk',title,latin,'Bänder',geometry,note);
+    item.bandGroup=group;
+    item.key+=' '+group.toLowerCase()+' '+abbr.toLowerCase();
+    item.anchors=[start,end].map(p=>mirror(p).multiplyScalar(.001));
+    const uv=[];
+    for(let row=0;row<=bandRows;row++){
+     for(let j=0;j<bandSides;j++)uv.push(Math.cos(2*Math.PI*j/bandSides),row/bandRows);
+    }
+    geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    item.meshes[0].material.map=footFibres;
+    movingBands.push({item,side,width,depth,bow,axis:mirror(axis),
+     from:'shin',to:group==='Syndesmose'?'shin':'foot'});
+   }
+  }
+ }
 }

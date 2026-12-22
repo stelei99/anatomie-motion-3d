@@ -220,21 +220,22 @@ function updateExtensors(poses){
   geometry.boundingBox=geometry.boundingSphere=null;
  }
 }
+function registerPassive(side,region,title,latin,layer,geometry,passive){
+ const label=title+(side==='l'?' · links':' · rechts');
+ const material=new THREE.MeshPhongMaterial({color:new THREE.Color(colors[layer]).convertSRGBToLinear(),side:THREE.DoubleSide});
+ const mesh=new THREE.Mesh(geometry,material);
+ mesh.name=layer;
+ const item={name:latin+'.'+side,label,latin,passive,region,meshes:[mesh],key:(region+' '+label+' '+latin).toLowerCase()};
+ mesh.userData.item=item;
+ items.push(item);
+ scene.add(mesh);
+ return item;
+}
 function addKneeStructures(kneeBones){
  for(const side of ['l','r']){
   const sign=side==='l'?1:-1;
   const point=([x,y,z])=>new THREE.Vector3(sign*x,y,z).multiplyScalar(.001);
-  function register(title,latin,layer,geometry,passive){
-   const label=title+(sign===1?' · links':' · rechts');
-   const material=new THREE.MeshPhongMaterial({color:new THREE.Color(colors[layer]).convertSRGBToLinear(),side:THREE.DoubleSide});
-   const mesh=new THREE.Mesh(geometry,material);
-   mesh.name=layer;
-   const item={name:latin+'.'+side,label,latin,passive,meshes:[mesh],key:('Knie '+label+' '+latin).toLowerCase()};
-   mesh.userData.item=item;
-   items.push(item);
-   scene.add(mesh);
-   return item;
-  }
+  const register=registerPassive.bind(null,side,'Knie');
   const tendon=register('Quadrizepssehne','Tendo musculi quadricipitis femoris','Sehnen',bandGeometry(),
    'Bündelt den Zug der vier Quadrizepsköpfe und überträgt ihn auf den oberen Rand der Kniescheibe.');
   const ligament=register('Kniescheibenband','Ligamentum patellae','Bänder',bandGeometry(),
@@ -296,16 +297,23 @@ function bandGeometry(){
 function updateLigaments(poses){
  updateExtensors(poses);
  const across=new THREE.Vector3(),normal=new THREE.Vector3(),vertex=new THREE.Vector3();
- for(const {item,side,guides,width,depth,bow} of movingBands){
+ for(const {item,side,guides,width,depth,bow,axis,from='thigh',to='shin'} of movingBands){
   const geometry=item.meshes[0].geometry;
   const position=geometry.attributes.position;
-  const {thigh,shin}=poses[side];
-  const start=item.anchors[0].clone().applyMatrix4(thigh);
-  const end=item.anchors[1].clone().applyMatrix4(shin);
-  const lateral=new THREE.Vector3(side==='l'?1:-1,0,0).transformDirection(shin);
-  const path=guides?guides.map(point=>point.clone().applyMatrix4(shin)):
-   [start.clone().lerp(end,.5).addScaledVector(lateral,bow*.001)];
-  const curve=new THREE.CatmullRomCurve3([start,...path,end]);
+  const pose=poses[side];
+  const start=item.anchors[0].clone().applyMatrix4(pose[from]);
+  const end=item.anchors[1].clone().applyMatrix4(pose[to]);
+  const lateral=axis?axis.clone():new THREE.Vector3(side==='l'?1:-1,0,0);
+  lateral.transformDirection(pose.shin);
+  const middle=start.clone().lerp(end,.5);
+  let curve;
+  if(axis){
+   curve=new THREE.QuadraticBezierCurve3(start,middle.addScaledVector(lateral,bow*.002),end);
+  }else{
+   const path=guides?guides.map(point=>point.clone().applyMatrix4(pose.shin)):
+    [middle.addScaledVector(lateral,bow*.001)];
+   curve=new THREE.CatmullRomCurve3([start,...path,end]);
+  }
   for(let row=0;row<=bandRows;row++){
    const t=row/bandRows;
    const tangent=curve.getTangent(t);
@@ -333,7 +341,7 @@ function showKnee(){
  remember();
  ui('focus').value='Knie';
  isolated=selected=null;
- const kneeItem=item=>item.passive||/^(Tibia|Fibula|Femur|Patella)\./.test(item.name);
+ const kneeItem=item=>item.region==='Knie'||/^(Tibia|Fibula|Femur|Patella)\./.test(item.name);
  hidden=new Set(items.filter(item=>!kneeItem(item)||item.name.endsWith('.r')));
  layers=new Set(['Knochen','Sehnen','Bänder','Menisken','Gelenkknorpel']);
  frame(.68);

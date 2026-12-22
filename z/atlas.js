@@ -5,7 +5,7 @@ const defaults = Object.keys(colors).slice(0,3);
 const regions = {
  Ganzkörper:[0,.86,1.96], Kopf:[0,1.55,.48], Schultergürtel:[0,1.37,.68], Schulter:[.16,1.37,.46],
  Ellenbogen:[.22,1.10,.42], Hand:[.28,.77,.36], Brust:[0,1.27,.68],
- Rücken:[0,1.2,.88], Becken:[0,.90,.44], 'Hüfte und Gesäß':[0,.87,.62], Knie:[.09,.45,.4], Fuß:[.10,.11,.4]
+ Rücken:[0,1.2,.88], Becken:[0,.90,.44], 'Hüfte und Gesäß':[0,.87,.62], Knie:[.09,.45,.4], Fuß:[.10,.11,.4], Sprunggelenk:[.078,.075,.165]
 };
 const german = {
  'Calcaneal tendon':'Achillessehne',
@@ -58,8 +58,9 @@ let followPoint=null;
 function frame(angle){
  const key = ui('focus').value;
  const [x,y,h] = regions[key];
- followPoint=key==='Ganzkörper'?null:new THREE.Vector3(x,y,0);
+ followPoint=key==='Ganzkörper'?null:new THREE.Vector3(x,y,key==='Sprunggelenk'?-.04:0);
  const mode=ui('exercise').value;
+ if(key==='Sprunggelenk'&&angle===undefined)angle=1.15;
  if(key==='Fuß'&&angle===undefined)angle=2.35;
  if(key==='Ganzkörper'&&(mode==='squat'||mode==='hinge')){
   aim(new THREE.Vector3(0,.88,.17),Math.max(1.98,1.66/camera.aspect),angle??Math.PI/2);
@@ -625,18 +626,20 @@ async function load(){
  }
  if(cursor!==data.length)throw Error('Unvollständige Geometrie');
  addKneeStructures(kneeBones);
+ addAnkleStructures();
  initTraining();
  structureTree.init();
  initFasciaFocus();
- ui('footView').onclick=showFoot;
+ ui('footView').onclick=()=>showFoot();
+ ui('ankleView').onclick=()=>showFoot(true);
  initMotion();
  const query=new URLSearchParams(location.search);
  const focus=query.get('fokus');
  const upperArm=Object.hasOwn(humerusParts,focus);
  const landmark=items.find(item=>item.bonePart===focus&&focus!=='body'&&
   /^(Ilium|Ischium|Femur|Tibia|Fibula)\./.test(item.name)&&item.name.endsWith('.l'));
- if(focus==='fuss'){
-  showFoot();
+ if(focus==='fuss'||focus==='sprunggelenk'){
+  showFoot(focus==='sprunggelenk');
  }else if(focus==='knie'){
   showKnee();
  }else if(landmark){
