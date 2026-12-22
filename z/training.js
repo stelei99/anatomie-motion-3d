@@ -169,7 +169,7 @@ function focusPart(mode,base){
  if(pullSettings[mode]||backFocus[mode])return backParts.findIndex(pattern=>pattern.test(base));
  return base.startsWith('Clavicular')?0:base.startsWith('Sternocostal')?1:2;
 }
-const focusReds=[0xe89a90,0xcf5156,0xb51f35];
+const focusReds=[0xffc7b5,0xeb6261,0x790d25];
 const focusLabels=['gering','mittel','stark'];
 function initTraining(){
  focusLabels.forEach((label,index)=>{
@@ -507,7 +507,20 @@ function colourScale(mode){
  return {primary:peak('arm'),secondary:peak('elbowArm')};
 }
 let colourPeaks=null;
-const loadPalette=focusReds.map(hex=>new THREE.Color(hex).convertSRGBToLinear());
+// Spread midrange loads across more of the ramp while preserving the endpoints.
+// Interpolate in display space so the model and comparison bars share one scale.
+const loadStops=[focusReds[0],0xffac97,focusReds[1],0x9e112d,focusReds[2]];
+const loadPalette=Array.from({length:257},(_,step)=>{
+ const t=step/256;
+ const position=2*(t+THREE.MathUtils.smoothstep(t,0,1));
+ const index=Math.min(Math.floor(position),loadStops.length-2);
+ const color=new THREE.Color(loadStops[index]).lerp(new THREE.Color(loadStops[index+1]),position-index);
+ const css='#'+color.getHexString();
+ return {css,linear:color.convertSRGBToLinear()};
+});
+function loadTint(level){
+ return loadPalette[Math.round(THREE.MathUtils.clamp(level,0,1)*(loadPalette.length-1))];
+}
 function leverScale(model){
  if(!model.leg)return model.elbow ? .30 : .60;
  if(model.leg==='ankle')return .20;
@@ -679,6 +692,7 @@ function headWeights(mode,pose,load){
   if(standard)bar.parentElement.style.setProperty('--standard',100*standardLoad*standard.get(base)+'%');
   const level=load*weights.get(base);
   bar.style.transform='scaleX('+level+')';
+  bar.style.backgroundColor=loadTint(level).css;
   const label=level<.01?'kaum':focusLabels[Math.round(level*2)];
   bar.parentElement.setAttribute('aria-label','Relativer Modellwert '+label);
  }
@@ -937,9 +951,7 @@ function updateLoad(mode,pose,side){
   const label='Hauptmuskeln · Hebelarm '+ui('loadText').textContent;
   if(liveHeading.textContent!==label){
    liveHeading.textContent=label;
-   const index=load<.5?0:1;
-   const tint=loadPalette[index].clone().lerp(loadPalette[index+1],2*load-index);
-   liveHeading.parentElement.style.setProperty('--role','#'+tint.convertLinearToSRGB().getHexString());
+   liveHeading.parentElement.style.setProperty('--role',loadTint(load).css);
   }
  }
  let groupLoad=isPress(mode)?elbowLoad:load;
@@ -948,8 +960,7 @@ function updateLoad(mode,pose,side){
  for(const {mesh,hip,elbow,weight,base} of loadMeshes){
   const current=elbow?elbowLoad:hip?hipLoad:load;
   const level=weights?.has(base)?groupLoad*weights.get(base):current*weight;
-  const index=level<.5?0:1;
-  mesh.material.color.lerpColors(loadPalette[index],loadPalette[index+1],2*level-index);
+  mesh.material.color.copy(loadTint(level).linear);
  }
 }
 function alignRowSelection(){
