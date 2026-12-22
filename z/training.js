@@ -335,13 +335,13 @@ function armGeometry(pose,model,side,mode){
  return point;
 }
 const leverCurves=new Map();
-function leverSamples(mode){
+function leverSamples(mode,standard=false){
  const model=resistance[mode];
  const side=mode==='rowone'?ui('rowSide').value:'l';
- const key=mode+':'+side;
+ const key=mode+':'+side+(standard?':standard':'');
  if(!leverCurves.has(key)){
   const samples=Array.from({length:101},(_,i)=>{
-   const pose=matrices(side,mode,i/100,side);
+   const pose=matrices(side,mode,i/100,side,null,standard?legDefaults[mode]:legSettings[mode]);
    const point=model.leg?legGeometry(pose,model):armGeometry(pose,model,side,mode);
    return point;
   });
@@ -491,20 +491,23 @@ const loadMeshes=[];
 // Keep the centimetre gauges absolute. For the colour, show where each
 // joint is within its own movement, weighted by the exercise focus.
 function colourScale(mode){
- if(jointFocus[mode]){
-  // Keep the reference peak fixed when switching equipment or shortening the motion.
-  const variants=movementFamilies.find(group=>group.includes(mode))||[mode];
-  const arms=variants.flatMap(id=>leverSamples(id).map(point=>Math.abs(point.arm)));
-  return {primary:Math.max(.03,...arms)};
+ const model=resistance[mode];
+ if(!model)return null;
+ // The calf focus is calibrated to the 20 cm ankle scale.
+ if(mode==='calf')return {primary:leverScale(model)};
+ if(model.leg||isPress(mode)){
+  const samples=leverSamples(mode);
+  // Keep the white reference and the adjusted stance on one scale.
+  const poses=model.leg&&compareStance?samples.concat(leverSamples(mode,true)):samples;
+  const peak=key=>Math.max(.03,...poses.map(point=>point[key]));
+  if(model.leg==='both')return {primary:peak('kneeArm'),secondary:peak('hipArm')};
+  if(model.leg==='knee')return {primary:Math.max(.03,...poses.map(point=>Math.abs(point.arm)))};
+  return {primary:peak('arm'),secondary:peak('elbowArm')};
  }
- const legs=mode==='squat'||mode==='hinge';
- if(!legs&&!isPress(mode)&&!isLateral(mode))return null;
- const samples=leverSamples(mode);
- const peak=key=>Math.max(.03,...samples.map(point=>point[key]));
- if(legs)return {primary:peak('kneeArm'),secondary:peak('hipArm')};
- // Both lateral raises use the same scale so the colours can be compared directly.
- if(isLateral(mode))return {primary:leverScale(resistance[mode])};
- return {primary:peak('arm'),secondary:peak('elbowArm')};
+ // Variants share a colour range even when their lever arms differ.
+ const variants=movementFamilies.find(group=>group.includes(mode))||[mode];
+ const arms=variants.flatMap(id=>leverSamples(id).map(point=>Math.abs(point.arm)));
+ return {primary:Math.max(.03,...arms)};
 }
 let colourPeaks=null;
 // Spread midrange loads across more of the ramp while preserving the endpoints.
@@ -671,11 +674,9 @@ function relativeMoments(mode,pose,settings){
  for(const [base,moment] of weights)weights.set(base,moment/peak);
  return weights;
 }
-// Use the same 30 cm gauge as the knee and hip meters for both stances.
-function stanceLoad(mode,pose){
- const leg=legGeometry(pose,resistance[mode]);
- const lever=mode==='hinge'?leg.hipArm:mode==='squat'?leg.kneeArm:Math.abs(leg.arm);
- return THREE.MathUtils.clamp(lever/leverScale(resistance[mode]),0,1);
+function legColourLoad(leg,model){
+ if(model.leg==='both')return THREE.MathUtils.clamp(leg.kneeArm/colourPeaks.primary,0,1);
+ return Math.min(1,Math.abs(leg.arm)/colourPeaks.primary);
 }
 function headWeights(mode,pose,load){
  if(!headRows.length||(mode!=='calf'&&!ui('headPanel').open))return null;
@@ -685,7 +686,9 @@ function headWeights(mode,pose,load){
   const t=Number(ui('phase').value)/100;
   const reference=matrices('l',mode,deviation?.phase?.(t)??t,'l',deviation,legDefaults[mode]);
   standard=relativeMoments(mode,reference,legDefaults[mode]);
-  standardLoad=stanceLoad(mode,reference);
+  const model=resistance[mode];
+  const leg=legGeometry(reference,model);
+  standardLoad=mode==='hinge'?THREE.MathUtils.clamp(leg.hipArm/colourPeaks.secondary,0,1):legColourLoad(leg,model);
  }
  ui('headZero').hidden=load>.01;
  for(const {base,bar} of headRows){
@@ -870,8 +873,8 @@ function configureLoad(mode){
   ui('curveRange').textContent='Türkis – Schulter · Gelb – Ellenbogen';
   ui('loadNote').textContent='Geschätzte Hebelarme bei senkrechter Gewichtskraft. Am Ellenbogen zählt das äußere Beugemoment.';
  }
- ui('colourNote').textContent=colourPeaks?'Rot zeigt den Trainingsfokus und den relativen Hebelarm je Gelenk. Die Muskelaktivität ist geschätzt.':'Rot zeigt Hebelarm und Trainingsfokus, keine gemessene Muskelaktivität.';
- if(isLateral(mode))ui('colourNote').textContent='Beide Varianten nutzen dieselbe Rotskala für den Schulterhebelarm. Die Muskelgewichtung ist schematisch.';
+ ui('colourNote').textContent='Rot zeigt den geschätzten Trainingsfokus. Die Farbskala richtet sich nach dem Hebelarm im Bewegungsverlauf.';
+ if(!isPress(mode)&&movementFamilies.some(group=>group.includes(mode)))ui('colourNote').textContent='Ähnliche Varianten teilen sich eine Rotskala für den Schulterhebelarm. Die Muskelgewichtung ist schematisch.';
  if(jointFocus[mode]){
   ui('colourNote').textContent=model.leg
    ?'Je länger der äußere Hebelarm, desto dunkler das Rot. Als Vergleich dient die vollständige Bewegung.'
@@ -890,7 +893,6 @@ function showLever(bar,text,length,reference){
  const ratio=Math.min(1,length/reference);
  ui(bar).value=ratio;
  ui(text).textContent=Math.round(length*100)+' cm';
- return ratio;
 }
 function updateLoad(mode,pose,side){
  const model=resistance[mode];
@@ -906,29 +908,25 @@ function updateLoad(mode,pose,side){
   const leg=legGeometry(pose,model);
   if(showGuide)forceGuide.update(leg.contact,leg.pivot,leg.force);
   ui('loadJoint').textContent=(model.leg==='knee'?'Knie':'Sprunggelenk')+angle(leg.angle);
-  load=showLever('loadBar','loadText',Math.abs(leg.arm),leverScale(model));
-  if(colourPeaks)load=Math.min(1,Math.abs(leg.arm)/colourPeaks.primary);
+  showLever('loadBar','loadText',Math.abs(leg.arm),leverScale(model));
+  load=legColourLoad(leg,model);
  }else if(model.leg==='both'){
   const leg=legGeometry(pose,model);
   const {kneeArm,hipArm}=leg;
   if(showGuide)forceGuide.updateLegs(leg);
   ui('loadJoint').textContent='Knie'+angle(leg.kneeAngle);
   ui('hipJoint').textContent='Hüfte'+angle(leg.hipAngle);
-  load=showLever('loadBar','loadText',Math.abs(kneeArm),.30);
-  hipLoad=showLever('hipBar','hipText',Math.abs(hipArm),.30);
+  showLever('loadBar','loadText',Math.abs(kneeArm),.30);
+  showLever('hipBar','hipText',Math.abs(hipArm),.30);
   // Only an external flexion moment calls for an opposing extensor moment.
-  if(kneeArm<0)load=0;
-  if(hipArm<0)hipLoad=0;
-  if(colourPeaks){
-   load=THREE.MathUtils.clamp(kneeArm/colourPeaks.primary,0,1);
-   hipLoad=THREE.MathUtils.clamp(hipArm/colourPeaks.secondary,0,1);
-  }
+  load=legColourLoad(leg,model);
+  hipLoad=THREE.MathUtils.clamp(hipArm/colourPeaks.secondary,0,1);
  }else{
   const arm=armGeometry(pose,model,side,mode);
   if(showGuide)forceGuide.update(arm.contact,arm.pivot,arm.force);
   ui('loadJoint').textContent=(model.elbow?'Ellenbogen':'Schulter')+angle(arm.angle);
-  load=showLever('loadBar','loadText',arm.arm,leverScale(model));
-  if(colourPeaks)load=Math.min(1,arm.arm/colourPeaks.primary);
+  showLever('loadBar','loadText',arm.arm,leverScale(model));
+  load=Math.min(1,arm.arm/colourPeaks.primary);
   if(isPress(mode)){
    ui('elbowJoint').textContent='Ellenbogen'+angle(arm.elbowAngle);
    showLever('elbowBar','elbowText',arm.elbowArm,.30);
@@ -954,8 +952,7 @@ function updateLoad(mode,pose,side){
    liveHeading.parentElement.style.setProperty('--role',loadTint(load).css);
   }
  }
- let groupLoad=isPress(mode)?elbowLoad:load;
- if(legSettings[mode]&&(mode==='calf'||ui('headPanel').open))groupLoad=stanceLoad(mode,pose);
+ const groupLoad=isPress(mode)?elbowLoad:mode==='hinge'?hipLoad:load;
  const weights=headWeights(mode,pose,groupLoad);
  for(const {mesh,hip,elbow,weight,base} of loadMeshes){
   const current=elbow?elbowLoad:hip?hipLoad:load;
@@ -1026,7 +1023,7 @@ function renderRoles(mode){
  headings.forEach((label,index)=>{
   const group=document.createElement('div');
   const heading=document.createElement('strong');
-  heading.textContent=(back||colourPeaks)&&index===0?'Trainingsfokus':label;
+  heading.textContent=colourPeaks&&index===0?'Trainingsfokus':label;
   if(index===0&&jointFocus[mode])liveHeading=heading;
   group.style.setProperty('--role','#'+roleColors[index].toString(16).padStart(6,'0'));
   group.append(heading);
