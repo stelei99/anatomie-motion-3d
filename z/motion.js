@@ -222,6 +222,21 @@ const elbowAxis=[1.100,-.030];
 function shoulderCenter(sign){
  return new THREE.Vector3(sign*.170,1.384,-.024);
 }
+// Patella centre in the femoral frame, sampled every 15 degrees of flexion.
+// Fit to the atlas surfaces in mm with room for both cartilage layers.
+const patellarTrack=new THREE.CatmullRomCurve3([
+ [457.6,15.3],[450.1,14.5],[443.2,11.4],[437.1,7.3],[432.7,1.6],
+ [429.4,-4.3],[426,-9.5],[423.8,-15.1],[422.3,-20.8],[421.7,-26.6]
+].map(([y,z])=>new THREE.Vector3(.078,y/1000,z/1000)),false,'catmullrom');
+function patellaPose(thigh,sign,degrees){
+ const flex=THREE.MathUtils.clamp(degrees,0,135);
+ const center=patellarTrack.getPoint(flex/135);
+ center.x*=sign;
+ const rotation=new THREE.Matrix4().makeRotationX(.72*flex*rad);
+ const rest=new THREE.Vector3(sign*.084,.445,.007);
+ rotation.setPosition(center.sub(rest.applyMatrix4(rotation)));
+ return thigh.clone().multiply(rotation);
+}
 function kneeAxis(flexion){
  // Shift posteriorly in deep flexion to clear the tibial plateau.
  const deep=smooth(flexion,75*rad,105*rad);
@@ -440,7 +455,8 @@ function matrices(side,mode,t,workingSide='l',example=null,leg=legSettings[mode]
  const footAngle=free?-(a.ankle||0):(a.heel||0)-(a.shin||0);
  const kneeCenter=kneeAxis(flexion*rad);
  const ankleCenter=ankleAxis(footAngle*rad);
- let foot,shin,thigh,torso,kneecap;
+ let foot,shin,thigh,torso;
+ let kneeFlexion=flexion;
  if(mode==='legExtension'||mode==='legCurl'){
   const progress=mode==='legCurl'?t:1-t;
   const angle=(5+85*progress)*rad;
@@ -454,20 +470,18 @@ function matrices(side,mode,t,workingSide='l',example=null,leg=legSettings[mode]
    thigh.premultiply(pivot('Y',sign*spread,...hip));
   }
   shin=thigh.clone().multiply(bend(angle/rad,...kneeAxis(angle)));
-  kneecap=thigh.clone().multiply(bend(.52*angle/rad,...kneeAxis(angle)));
+  kneeFlexion=angle/rad;
   foot=shin.clone();
  }else if(free){
   torso=bend(a.lean||0,.86,-.025);
   thigh=bend(-(a.hip||0),.86,-.025);
   shin=thigh.clone().multiply(bend(flexion,...kneeCenter));
-  kneecap=thigh.clone().multiply(bend(flexion*.52,...kneeCenter));
   foot=shin.clone().multiply(bend(footAngle,...ankleCenter));
  }else{
   // Closed chain: both feet stay on the ground, except for the heel lift.
   foot=bend(a.heel||0,.012,.104);
   shin=foot.clone().multiply(bend(-footAngle,...ankleCenter));
   thigh=shin.clone().multiply(bend(-flexion,...kneeCenter));
-  kneecap=shin.clone().multiply(bend(-flexion*.48,...kneeCenter));
   torso=thigh.clone().multiply(bend((a.lean||0)-(a.thigh||0),.86,-.025));
  }
  if(mode==='squat'||mode==='calf'){
@@ -484,7 +498,7 @@ function matrices(side,mode,t,workingSide='l',example=null,leg=legSettings[mode]
   const spread=pivot('Z',angle/rad,...ankle.toArray());
   spread.elements[12]+=shift.x;
   spread.elements[14]+=shift.z;
-  for(const segment of [shin,thigh,kneecap])segment.premultiply(spread);
+  for(const segment of [shin,thigh])segment.premultiply(spread);
   torso.elements[13]+=vertical*(Math.cos(angle)-1);
   torso.elements[14]+=shift.z;
  }
@@ -507,6 +521,7 @@ function matrices(side,mode,t,workingSide='l',example=null,leg=legSettings[mode]
   const downward=bend(18,center.y,center.z);
   for(const segment of [arm,forearm,radius,hand])segment.premultiply(downward);
  }
+ const kneecap=patellaPose(thigh,sign,kneeFlexion);
  const segments={torso,head,clavicle,scapula,arm,forearm,radius,hand,thigh,shin,kneecap,foot};
  if(lyingDown(mode)){
   const supine=bend(-90+(bench?.tilt??0),.86,0);

@@ -52,7 +52,9 @@ function meniscusGeometry(medial,sign){
   const height=THREE.MathUtils.lerp(rim[k][2],rim[k+1][2],u-k);
   for(const [width,rise] of section){
    const v=start.clone().lerp(end,width);
-   positions.push(sign*v.x/1000,(v.y+height*rise)/1000,v.z/1000);
+   // Seat the thin inner lip above the cartilage on the tibial plateau.
+   const lift=.8*(1-THREE.MathUtils.smoothstep(width,.15,.8));
+   positions.push(sign*v.x/1000,(v.y+height*rise+lift)/1000,v.z/1000);
   }
   if(!i)continue;
   for(let j=0;j<size;j++){
@@ -78,7 +80,81 @@ function meniscusGeometry(medial,sign){
  geometry.computeVertexNormals();
  return geometry;
 }
-function addKneeStructures(){
+// Positive distances mark the joint-facing part of each original bone.
+// Coordinates are in mm, folded onto the left knee for bilateral symmetry.
+const cartilagePatches=[
+ {bone:'Femur',segment:'thigh',title:'Gelenkknorpel am Oberschenkel',latin:'Cartilago articularis femoris',
+  note:'Überzieht die Gelenkrollen und die Gleitrinne der Kniescheibe.',thickness:1.35,
+  margin(x,y,z,n){
+   const groove=Math.min(471-y,z+19,22-Math.abs(x-77),16*(n.z-.25));
+   const condyles=Math.min(464-y,Math.abs(x-76)-8,17-Math.abs(Math.abs(x-76)-21),
+    Math.max(448-y,-z-43),16*(Math.max(-n.y,-n.z)-.4));
+   return Math.max(groove,condyles);
+  }},
+ {bone:'Tibia',segment:'shin',title:'Gelenkknorpel am Schienbein',latin:'Cartilago articularis tibiae',
+  note:'Bedeckt die beiden Gelenkflächen des Schienbeins unter den Menisken.',thickness:.8,
+  margin(x,y,z,n){
+   const medial=x<76;
+   const dx=(x-(medial?55:96))/(medial?16:17);
+   const dz=(z+(medial?34:31))/(medial?24:20);
+   return Math.min(15*(1-Math.hypot(dx,dz)),y-416,15*(n.y-.45));
+  }},
+ {bone:'Patella',segment:'kneecap',title:'Kniescheibenknorpel',latin:'Cartilago articularis patellae',
+  note:'Liegt auf der Rückseite der Kniescheibe und gleitet in der Rinne des Oberschenkelknochens.',thickness:2.25,
+  margin(x,y,z,n){
+   return Math.min(y-435,15*(-n.z-.25),15*(1-Math.hypot((x-84)/21,(y-449)/15)));
+  }}
+];
+function cartilageGeometry(source,patch){
+ const {position,normal}=source.attributes;
+ const points=[],indices=[];
+ const vertices=new Map(),edges=new Map();
+ function sample(i){
+  if(!vertices.has(i)){
+   const p=new THREE.Vector3().fromBufferAttribute(position,i).multiplyScalar(1000);
+   const n=new THREE.Vector3().fromBufferAttribute(normal,i);
+   const distance=patch.margin(Math.abs(p.x),p.y,p.z,n);
+   const vertex={p,distance};
+   if(distance>0){
+    vertex.index=points.length/3;
+    const thickness=patch.thickness*THREE.MathUtils.smoothstep(distance,0,3);
+    const top=p.clone().addScaledVector(n,thickness);
+    points.push(top.x,top.y,top.z,p.x,p.y,p.z);
+   }
+   vertices.set(i,vertex);
+  }
+  return vertices.get(i);
+ }
+ // Clip triangles at the contour. Both surfaces meet at the tapered edge.
+ const faces=source.index.array;
+ for(let i=0;i<faces.length;i+=3){
+  const ring=[];
+  for(let j=0;j<3;j++){
+   const a=faces[i+j],b=faces[i+(j+1)%3];
+   const start=sample(a),end=sample(b);
+   if(start.distance>0)ring.push(start.index);
+   if((start.distance>0)===(end.distance>0))continue;
+   const key=Math.min(a,b)*position.count+Math.max(a,b);
+   if(!edges.has(key)){
+    const p=start.p.clone().lerp(end.p,start.distance/(start.distance-end.distance));
+    edges.set(key,points.length/3);
+    points.push(p.x,p.y,p.z,p.x,p.y,p.z);
+   }
+   ring.push(edges.get(key));
+  }
+  for(let j=2;j<ring.length;j++){
+   const a=ring[0],b=ring[j-1],c=ring[j];
+   indices.push(a,b,c,a+1,c+1,b+1);
+  }
+ }
+ const geometry=new THREE.BufferGeometry();
+ geometry.setIndex(indices);
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+ geometry.scale(.001,.001,.001);
+ geometry.computeVertexNormals();
+ return geometry;
+}
+function addKneeStructures(kneeBones){
  for(const side of ['l','r']){
   const sign=side==='l'?1:-1;
   const point=([x,y,z])=>new THREE.Vector3(sign*x,y,z).multiplyScalar(.001);
@@ -92,6 +168,12 @@ function addKneeStructures(){
    items.push(item);
    scene.add(mesh);
    return item;
+  }
+  for(const patch of cartilagePatches){
+   const source=kneeBones.get(patch.bone+'.'+side);
+   const geometry=cartilageGeometry(source,patch);
+   const item=register(patch.title,patch.latin,'Gelenkknorpel',geometry,patch.note);
+   item.segment=patch.segment;
   }
   for(const [title,latin,start,end,width,depth,note] of kneeBands){
    const medial=latin==='Ligamentum collaterale tibiale';
@@ -174,7 +256,7 @@ function showKnee(){
  isolated=selected=null;
  const kneeItem=item=>item.passive||/^(Tibia|Fibula|Femur|Patella)\./.test(item.name);
  hidden=new Set(items.filter(item=>!kneeItem(item)||item.name.endsWith('.r')));
- layers=new Set(['Knochen','Bänder','Menisken']);
+ layers=new Set(['Knochen','Bänder','Menisken','Gelenkknorpel']);
  frame(.68);
  refresh();
  ui('view').scrollIntoView({block:'center'});

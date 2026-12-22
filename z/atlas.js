@@ -1,6 +1,6 @@
 'use strict';
 const ui = id => document.getElementById(id);
-const colors = {Muskeln:0xc55354, Knochen:0xead9b8, Sehnen:0xf2e6dc, Bänder:0xd8b88a, Faszien:0xe9e3da, Schleimbeutel:0x48bfca, Kapseln:0x83a8c9, Menisken:0x71c8db};
+const colors = {Muskeln:0xc55354, Knochen:0xead9b8, Sehnen:0xf2e6dc, Bänder:0xd8b88a, Faszien:0xe9e3da, Schleimbeutel:0x48bfca, Kapseln:0x83a8c9, Menisken:0x71c8db, Gelenkknorpel:0xc2dedc};
 const defaults = Object.keys(colors).slice(0,3);
 const regions = {
  Ganzkörper:[0,.86,1.96], Kopf:[0,1.55,.48], Schultergürtel:[0,1.37,.68], Schulter:[.16,1.37,.46],
@@ -134,7 +134,7 @@ const presets={
  Standard:defaults,
  Muskulatur:['Muskeln','Sehnen'],
  Skelett:['Knochen'],
- Gelenke:['Knochen','Bänder','Menisken','Kapseln'],
+ Gelenke:['Knochen','Bänder','Menisken','Gelenkknorpel','Kapseln'],
  'Alle Strukturen':Object.keys(colors)
 };
 ui('preset').onchange=()=>{
@@ -564,6 +564,7 @@ async function load(){
    [upper[1],lower[1]]=[lower[1],upper[1]];
   }
  }
+ const kneeBones=new Map();
  for(const [name,latin,n,groups] of meta){
   const base=name.replace(/\.[lr]$/,'').replace(/[()]/g,'').replace(/ muscle$/,'');
   const side=name.endsWith('.l')?' · links':name.endsWith('.r')?' · rechts':'';
@@ -596,6 +597,7 @@ async function load(){
 
    item.meshes.push(mesh);
   }
+  if(['Femur','Patella','Tibia'].includes(base))kneeBones.set(name,item.meshes[0].geometry);
   let structures=[item];
   if(base==='Hip bone')structures=pelvicRegions(item,side);
   if(base==='Tibia')structures=splitBone(item,side,tibiaParts,tibiaRegion);
@@ -611,7 +613,7 @@ async function load(){
   }
  }
  if(cursor!==data.length)throw Error('Unvollständige Geometrie');
- addKneeStructures();
+ addKneeStructures(kneeBones);
  initTraining();
  structureTree.init();
  initFasciaFocus();
