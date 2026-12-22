@@ -178,8 +178,8 @@ main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none
 #structureRows input{width:19px;height:19px;flex:none;cursor:pointer;margin:5px}
 @media(max-width:800px) and (min-height:580px){
  main:has(#structureTree[open]:not([hidden]))>section{position:sticky;top:0;z-index:2}
- main:has(#structureTree[open]:not([hidden])) #view{height:36svh;min-height:190px}
- #structureRows{max-height:32svh}
+ main:has(#structureTree[open]:not([hidden])) #view{height:46svh;min-height:0}
+ #structureRows{max-height:min(32svh,calc(54svh - 210px))}
 }
 </style>
 <header><h1>Anatomie Motion 3D <b>· Z</b></h1><a href="../bewegungsanatomie.html">Bisherige Übungen</a></header>
