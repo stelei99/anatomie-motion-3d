@@ -171,7 +171,8 @@ function refresh(){
     mesh.material.color.setHex(colors.Knochen).convertSRGBToLinear();
    }
    if(item===selected&&!translucent){
-    mesh.material.emissive.setHex(0xffbf00);
+    const activeMuscle=mesh.name==='Muskeln'&&item.role>=0;
+    mesh.material.emissive.setHex(activeMuscle?0x241900:0xffbf00);
    }
   }
  }

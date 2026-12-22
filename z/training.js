@@ -73,17 +73,18 @@ muscle('Rhomboid minor muscle','Kleiner Rautenmuskel','Nackenband und Dornforts�
 const backMuscles=/^Latissimus|^Rhomboid|^Scapular spinal|^Transverse part|^Ascending part/;
 const roleNames=['Hauptmuskeln','Hilfsmuskeln','Stabilisatoren'];
 const roleColors=[0xb51f35,0xe17c52,0xddbb68,0xbe7892];
+const cuff=/^(Supraspinatus|Infraspinatus|Subscapularis|Teres minor) muscle$/;
 const roles={
- press:[/^Clavicular part|^Acromial|triceps brachii/,/^Serratus|^Ascending part|^Descending part|^Supraspinatus/,/^Infraspinatus|^Rectus abdominis/],
- reverse:[backMuscles,/^Infraspinatus/,/^Longissimus|^Rectus abdominis/],
- chest:[/pectoralis major|triceps brachii/,/^Clavicular part/,/^Infraspinatus|^Serratus/],
- fly:[/pectoralis major/,/^Clavicular part/,/^Infraspinatus|^Serratus|biceps brachii/],
+ press:[/^Clavicular part|^Acromial|triceps brachii/,/^Serratus anterior|^Ascending part|^Descending part|^Supraspinatus/,/^Infraspinatus|^Rectus abdominis/],
+ reverse:[backMuscles,/^Infraspinatus/,/^Longissimus thoracis|^Rectus abdominis/],
+ chest:[/pectoralis major|triceps brachii/,/^Clavicular part/,/^Infraspinatus|^Serratus anterior/],
+ fly:[/pectoralis major/,/^Clavicular part/,/^Infraspinatus|^Serratus anterior|biceps brachii/],
  curl:[/biceps brachii|^Brachialis/,/^Brachioradialis/,/^Infraspinatus|^Rectus abdominis/],
- squat:[/^Vastus|^Rectus femoris|^Gluteus maximus/,/^Adductor (magnus|longus|brevis)|^Soleus/,/^Longissimus|^Gluteus medius|^Rectus abdominis/],
- hinge:[/^Gluteus maximus|^Semi|^Long head of biceps femoris/,/^Adductor magnus/,/^Longissimus|^Rectus abdominis/],
- row:[backMuscles,/biceps brachii|^Brachialis|^Brachioradialis/,/^Longissimus|^Rectus abdominis|^Infraspinatus/],
- lateral:[/^Acromial|^Supraspinatus/,/^Serratus|^Ascending part|^Descending part/,/^Infraspinatus|^Rectus abdominis/],
- front:[/^Clavicular part/,/^Clavicular head|^Serratus|^Ascending part|^Descending part/,/^Infraspinatus|^Rectus abdominis/],
+ squat:[/^Vastus|^Rectus femoris|^Gluteus maximus/,/^Adductor (magnus|longus|brevis)|^Soleus/,/^Longissimus thoracis|^Gluteus medius|^Rectus abdominis/],
+ hinge:[/^Gluteus maximus|^Semitendinosus|^Semimembranosus|^Long head of biceps femoris/,/^Adductor magnus/,/^Longissimus thoracis|^Rectus abdominis/],
+ row:[backMuscles,/^Teres major|biceps brachii|^Brachialis|^Brachioradialis/,/^Longissimus thoracis|^Rectus abdominis|^Infraspinatus/],
+ lateral:[/^Acromial|^Supraspinatus/,/^Serratus anterior|^Ascending part|^Descending part/,/^Infraspinatus|^Rectus abdominis/],
+ front:[/^Clavicular part/,/^Clavicular head|^Serratus anterior|^Ascending part|^Descending part/,/^Infraspinatus|^Rectus abdominis/],
  calf:[/gastrocnemius|^Soleus/,/^Fibularis longus/,/^Tibialis posterior/]
 };
 roles.curlCable=roles.curl;
@@ -123,9 +124,9 @@ function getBackFocus(mode){
  return pullSettings[mode]?pullingFocus(mode):backFocus[mode];
 }
 roles.reversefly=roles.reverse;
-roles.facepull=[/^Rhomboid|^Scapular spinal|^Transverse part|^Ascending part|^Infraspinatus/,roles.row[1],/^Rectus abdominis|^Longissimus/];
+roles.facepull=[/^Rhomboid|^Scapular spinal|^Transverse part|^Ascending part|^Infraspinatus/,/biceps brachii|^Brachialis|^Brachioradialis/,/^Rectus abdominis|^Longissimus thoracis/];
 roles.pullover=[/pectoralis major|^Latissimus/,/^Teres major|^Long head of triceps/,/^Infraspinatus|^Rectus abdominis/];
-roles.cablepull=[/^Latissimus/,/^Teres major|^Long head of triceps|^Sternocostal head|Abdominal part of pectoralis major/,/^Rectus abdominis|^Longissimus/];
+roles.cablepull=[/^Latissimus/,/^Teres major|^Long head of triceps|^Sternocostal head|Abdominal part of pectoralis major/,/^Rectus abdominis|^Longissimus thoracis/];
 const chestFocus={
  pullover:[0,2,2],
  chest:[1,2,1],incline:[2,1,0],decline:[0,1,2],
@@ -490,6 +491,40 @@ const jointFocus={
 let liveHeading;
 let forceGuide;
 const loadMeshes=[];
+// Associate each active structure with the relevant external lever.
+// Support colours are qualitative proxies for the demand at that joint.
+function loadJoint(mode,base,role){
+ if(mode==='squat'){
+  if(/^Vastus|^Rectus femoris|^Soleus/.test(base))return 'primary';
+  return 'hip';
+ }
+ if(mode==='hinge')return role===3?'primary':'hip';
+ if(resistance[mode].leg)return 'primary';
+ if(role===3&&base.startsWith('Gluteus'))return 'hip';
+ if(resistance[mode].elbow)return role===3||cuff.test(base)?'shoulder':'primary';
+ if(/triceps brachii/.test(base)&&(isPress(mode)||role===3))return 'elbow';
+ if(/biceps brachii|^Brachialis|^Brachioradialis/.test(base))return 'elbow';
+ return 'primary';
+}
+function supportLoads(mode,pose,side,arm){
+ const sign=side==='r'?-1:1;
+ const moment=pivot=>arm.contact.clone().sub(pivot).cross(arm.force);
+ const loads={};
+ if(!isPress(mode)&&!resistance[mode].elbow){
+  const elbow=new THREE.Vector3(sign*.227,...elbowAxis).applyMatrix4(pose.arm);
+  const hinge=new THREE.Vector3().setFromMatrixColumn(pose.arm,0);
+  loads.elbow=Math.min(1,Math.abs(moment(elbow).dot(hinge))/.30);
+ }
+ if(resistance[mode].elbow){
+  const shoulder=shoulderCenter(sign).applyMatrix4(pose.arm);
+  loads.shoulder=Math.min(1,moment(shoulder).length()/.60);
+ }
+ if(deviation?.additional&&(mode==='row'||mode==='rowone'||mode==='cablepull')){
+  const hip=new THREE.Vector3(sign*.08,.86,-.025).applyMatrix4(pose.thigh);
+  loads.hip=Math.min(1,Math.abs(moment(hip).x)/.60);
+ }
+ return loads;
+}
 // Keep the centimetre gauges absolute. For the colour, show where each
 // joint is within its own movement, weighted by the exercise focus.
 function colourScale(mode){
@@ -515,16 +550,23 @@ let colourPeaks=null;
 // Spread midrange loads across more of the ramp while preserving the endpoints.
 // Interpolate in display space so the model and comparison bars share one scale.
 const loadStops=[focusReds[0],0xffac97,focusReds[1],0x9e112d,focusReds[2]];
-const loadPalette=Array.from({length:257},(_,step)=>{
+const roleStops=[
+ loadStops,
+ [0xffd5ac,0xffbc84,0xeb8749,0xc45a25,0x923614],
+ [0xfff2c5,0xffe899,0xf5cd58,0xd7a627,0xab790e],
+ [0xf8d0d5,0xeeb0c0,0xd483a4,0xba5a87,0x913963]
+];
+const loadPalettes=roleStops.map(stops=>Array.from({length:257},(_,step)=>{
  const t=step/256;
  const position=2*(t+THREE.MathUtils.smoothstep(t,0,1));
- const index=Math.min(Math.floor(position),loadStops.length-2);
- const color=new THREE.Color(loadStops[index]).lerp(new THREE.Color(loadStops[index+1]),position-index);
+ const index=Math.min(Math.floor(position),stops.length-2);
+ const color=new THREE.Color(stops[index]).lerp(new THREE.Color(stops[index+1]),position-index);
  const css='#'+color.getHexString();
  return {css,linear:color.convertSRGBToLinear()};
-});
-function loadTint(level){
- return loadPalette[Math.round(THREE.MathUtils.clamp(level,0,1)*(loadPalette.length-1))];
+}));
+function loadTint(level,role=0){
+ const palette=loadPalettes[role];
+ return palette[Math.round(THREE.MathUtils.clamp(level,0,1)*(palette.length-1))];
 }
 function leverScale(model){
  if(!model.leg)return model.elbow ? .30 : .60;
@@ -965,6 +1007,7 @@ function updateLoad(mode,pose,side){
  if(forceGuide)forceGuide.group.visible=showGuide;
  if(!model)return;
  let load,hipLoad,elbowLoad;
+ let loads={};
  const angle=value=>ui('jointAngles').checked?' '+Math.round(value/rad)+'°':'';
  if(model.leg==='knee'||model.leg==='ankle'){
   const leg=legGeometry(pose,model);
@@ -985,6 +1028,7 @@ function updateLoad(mode,pose,side){
   hipLoad=THREE.MathUtils.clamp(hipArm/colourPeaks.secondary,0,1);
  }else{
   const arm=armGeometry(pose,model,side,mode);
+  loads=supportLoads(mode,pose,side,arm);
   if(showGuide)forceGuide.update(arm.contact,arm.pivot,arm.force);
   ui('loadJoint').textContent=(model.elbow?'Ellenbogen':'Schulter')+angle(arm.angle);
   showLever('loadBar','loadText',arm.arm,leverScale(model));
@@ -1017,10 +1061,19 @@ function updateLoad(mode,pose,side){
  const groupLoad=isPress(mode)?elbowLoad:mode==='hinge'?hipLoad:load;
  const weights=headWeights(mode,pose,groupLoad);
  const adductors=mode==='squat'?adductorFocus(pose,hipLoad):null;
- for(const {mesh,hip,elbow,weight,base} of loadMeshes){
-  const current=elbow?elbowLoad:hip?hipLoad:load;
-  const level=adductors?.get(base)??(weights?.has(base)?groupLoad*weights.get(base):current*weight);
-  mesh.material.color.copy(loadTint(level).linear);
+ loads.primary=load;
+ if(hipLoad!==undefined)loads.hip=hipLoad;
+ if(elbowLoad!==undefined)loads.elbow=elbowLoad;
+ for(const {mesh,item,joint,weight} of loadMeshes){
+  const base=item.base;
+  const adductor=adductors?.get(base);
+  const level=adductor??(weights?.has(base)?groupLoad*weights.get(base):loads[joint]*weight);
+  const tint=loadTint(level,adductor===undefined?item.role:0);
+  mesh.material.color.copy(tint.linear);
+  if(item.roleButton&&item.lastTint!==tint){
+   item.roleButton.style.setProperty('--role',tint.css);
+   item.lastTint=tint;
+  }
  }
 }
 function alignRowSelection(){
@@ -1064,19 +1117,20 @@ function renderRoles(mode){
  buttons.replaceChildren();
  for(const item of items){
   item.role=rules&&item.info?rules.findIndex(pattern=>pattern.test(item.base)):-1;
+  item.roleButton=null;
+  item.lastTint=null;
+  if(rules&&item.info&&item.role<0&&!resistance[mode].leg&&!resistance[mode].elbow&&cuff.test(item.base))item.role=2;
   if(item.info&&deviation?.additional?.test(item.base))item.role=3;
-  if(mode==='rowone'&&item.role>=0&&item.role<2&&!item.name.endsWith('.'+workingSide))item.role=-1;
+  if(mode==='rowone'&&(item.role===0||item.role===1||cuff.test(item.base))&&!item.name.endsWith('.'+workingSide))item.role=-1;
   const part=focusPart(mode,item.base);
   item.emphasis=focus&&item.role===0?focus[part]:undefined;
-  if(mode==='pullover'&&(item.base.startsWith('Latissimus')||item.role===1))item.emphasis=1;
+  if(mode==='pullover'&&item.role===0&&item.base.startsWith('Latissimus'))item.emphasis=1;
   const color=focusReds[item.emphasis]??(rules?(roleColors[item.role]??0xb99088):colors.Muskeln);
   for(const mesh of item.meshes){
-   const adductor=mode==='squat'&&adductorParts.has(item.base);
-   if(resistance[mode]&&(item.role===0||adductor)&&mesh.name==='Muskeln'){
-    const hip=mode==='hinge'||(mode==='squat'&&item.base.startsWith('Gluteus'));
+   if(item.role>=0&&mesh.name==='Muskeln'){
+    const joint=loadJoint(mode,item.base,item.role);
     const weight=item.emphasis===undefined?1:[.32,.68,1][item.emphasis];
-    const elbow=isPress(mode)&&item.base.includes('triceps brachii');
-    loadMeshes.push({mesh,hip,elbow,weight,base:item.base});
+    loadMeshes.push({mesh,item,joint,weight});
    }
    if(mesh.name==='Muskeln')mesh.material.color.setHex(color).convertSRGBToLinear();
   }
@@ -1099,11 +1153,12 @@ function renderRoles(mode){
     button.style.setProperty('--role','#'+focusReds[item.emphasis].toString(16));
     button.textContent+=' · '+focusLabels[item.emphasis];
    }
+   item.roleButton=button;
    button.dataset.base=item.base;
    button.onclick=()=>selectMuscle(item.base);
    group.append(button);
   }
-  buttons.append(group);
+  if(group.childElementCount>1)buttons.append(group);
  });
  ui('muscleSide').disabled=mode==='rowone';
  if(mode==='rowone')ui('muscleSide').value=workingSide;
