@@ -29,6 +29,8 @@ muscle('Longissimus thoracis muscle','Langer Rückenmuskel · Brustteil','Kreuzb
 muscle('Rectus abdominis muscle','Gerader Bauchmuskel','Schambein','Schwertfortsatz und Rippenknorpel 5–7','Beugt den Rumpf und wirkt einem übermäßigen Hohlkreuz entgegen.');
 muscle('Gluteus maximus muscle','Großer Gesäßmuskel','Hinteres Darmbein, Kreuzbein und Steißbein','Äußerer Faszienzug des Oberschenkels und Gesäßrauigkeit am Oberschenkelknochen','Streckt die Hüfte und dreht den Oberschenkel nach außen.');
 muscle('Gluteus medius muscle','Mittlerer Gesäßmuskel','Außenseite des Darmbeins','Großer Rollhügel am Oberschenkel','Spreizt das Bein ab und stabilisiert das Becken.');
+muscle('Adductor longus','Langer Adduktor','Vorderseite des Schambeins','Mittleres Drittel der Linea aspera am Oberschenkelknochen','Führt den Oberschenkel zur Körpermitte. Sein Beitrag zur Hüftbeugung oder -streckung hängt von der Hüftstellung ab.');
+muscle('Adductor brevis','Kurzer Adduktor','Schambeinkörper und unterer Schambeinast','Obere Linea aspera und Linea pectinea am Oberschenkelknochen','Führt den Oberschenkel zur Körpermitte und unterstützt die Führung des Beins.');
 muscle('Adductor magnus','Großer Adduktor','Scham- und Sitzbein einschließlich Sitzbeinhöcker','Hintere Oberschenkelleiste und Adduktorenhöcker','Führt das Bein heran. Die hinteren Fasern unterstützen die Hüftstreckung.');
 muscle('Sartorius muscle','Schneidermuskel','Vorderer oberer Darmbeinstachel','Innenseite des oberen Schienbeins am Gänsefuß','Beugt, spreizt und dreht den Oberschenkel nach außen. Beugt das Knie.');
 muscle('Tensor fasciae latae','Schenkelbindenspanner','Vorderer oberer Darmbeinstachel und vorderer Beckenkamm','Über den Tractus iliotibialis an der Außenseite des Schienbeins','Beugt die Hüfte, spreizt das Bein ab und dreht es nach innen.');
@@ -77,7 +79,7 @@ const roles={
  chest:[/pectoralis major|triceps brachii/,/^Clavicular part/,/^Infraspinatus|^Serratus/],
  fly:[/pectoralis major/,/^Clavicular part/,/^Infraspinatus|^Serratus|biceps brachii/],
  curl:[/biceps brachii|^Brachialis/,/^Brachioradialis/,/^Infraspinatus|^Rectus abdominis/],
- squat:[/^Vastus|^Rectus femoris|^Gluteus maximus/,/^Adductor magnus|^Soleus/,/^Longissimus|^Gluteus medius|^Rectus abdominis/],
+ squat:[/^Vastus|^Rectus femoris|^Gluteus maximus/,/^Adductor (magnus|longus|brevis)|^Soleus/,/^Longissimus|^Gluteus medius|^Rectus abdominis/],
  hinge:[/^Gluteus maximus|^Semi|^Long head of biceps femoris/,/^Adductor magnus/,/^Longissimus|^Rectus abdominis/],
  row:[backMuscles,/biceps brachii|^Brachialis|^Brachioradialis/,/^Longissimus|^Rectus abdominis|^Infraspinatus/],
  lateral:[/^Acromial|^Supraspinatus/,/^Serratus|^Ascending part|^Descending part/,/^Infraspinatus|^Rectus abdominis/],
@@ -586,13 +588,85 @@ function gridPosition(axis,radians){
 }
 function headSample(part,motion,column){
  const {table,key}=part;
- const {x,y,muscles}=headData[table];
- const a=gridPosition(x,table==='arm'?motion.raise:table==='calf'?motion.knee:motion.hip);
- const b=gridPosition(y,table==='arm'?motion.elbow:table==='calf'?motion.ankle:motion.knee);
+ const first=table==='arm'?motion.raise:table==='calf'?motion.knee:motion.hip;
+ const second=table==='arm'?motion.elbow:table==='calf'?motion.ankle:motion.knee;
+ return sampleMomentTable(headData[table],key,first,second,column);
+}
+function sampleMomentTable({x,y,muscles},key,first,second,column){
+ const a=gridPosition(x,first);
+ const b=gridPosition(y,second);
  const rows=muscles[key];
  const start=a.index*y.length+b.index;
  const along=index=>THREE.MathUtils.lerp(rows[index][column],rows[index+1][column],b.fraction);
  return THREE.MathUtils.lerp(along(start),along(start+y.length),a.fraction);
+}
+function muscleBar(container,base,compare){
+  const button=document.createElement('button');
+  button.dataset.base=base;
+  button.textContent=anatomy.get(base).title;
+  button.onclick=()=>selectMuscle(base);
+  const track=document.createElement('span');
+  const bar=document.createElement('i');
+  track.append(bar);
+  if(compare)track.className='stanceTrack';
+  button.append(track);
+  container.append(button);
+  return bar;
+}
+function setMuscleBar(bar,level){
+  bar.style.transform='scaleX('+level+')';
+  bar.style.backgroundColor=loadTint(level).css;
+  const label=level<.01?'kaum':focusLabels[Math.round(level*2)];
+  bar.parentElement.setAttribute('aria-label','Relativer Modellwert '+label);
+}
+// Use one reference peak for all three muscles and all stance widths.
+const adductorTable=headData.adductors;
+
+const adductorParts=new Map([
+ ['Adductor magnus',['add_mag1_r','add_mag2_r','add_mag3_r']],
+ ['Adductor longus',['add_long_r']],
+ ['Adductor brevis',['add_brev_r']]
+]);
+function peakExtension(){
+ const fibres=adductorTable.muscles;
+ let peak=0;
+ for(const keys of adductorParts.values()){
+  for(let i=0;i<fibres[keys[0]].length;i++){
+   const moment=keys.reduce((sum,key)=>sum+fibres[key][i][1],0);
+   peak=Math.max(peak,-moment);
+  }
+ }
+ return peak;
+}
+const extensionPeak=peakExtension();
+const adductorBars=new Map();
+function setupAdductors(mode){
+ ui('adductorFocus').hidden=mode!=='squat';
+ ui('adductorRows').replaceChildren();
+ adductorBars.clear();
+ if(mode!=='squat')return;
+ for(const base of adductorParts.keys()){
+  adductorBars.set(base,muscleBar(ui('adductorRows'),base,squatSettings.width!==legDefaults.squat.width));
+ }
+}
+function adductorFocus(pose,hipLoad){
+ // The torso only pitches in a squat. The femoral axis therefore gives
+ // abduction directly, independent of foot yaw and mirrored side.
+ const spread=Math.asin(Math.min(1,Math.abs(pose.thigh.elements[4])));
+ const levels=new Map();
+ for(const [base,keys] of adductorParts){
+  // Flexion moments do not contribute to this extension-only indicator.
+  const levelAt=angle=>{
+   const moment=keys.reduce((sum,key)=>sum+sampleMomentTable(adductorTable,key,pose.hipFlexion,angle,1),0);
+   return hipLoad*Math.max(0,-moment)/extensionPeak;
+  };
+  const level=levelAt(spread);
+  levels.set(base,level);
+  const bar=adductorBars.get(base);
+  setMuscleBar(bar,level);
+  if(spread>0)bar.parentElement.style.setProperty('--standard',100*levelAt(0)+'%');
+ }
+ return levels;
 }
 function stanceHint(mode){
  const settings=legSettings[mode];
@@ -633,16 +707,7 @@ function setupHeads(mode){
  ui('stanceSource').href='https://pubmed.ncbi.nlm.nih.gov/'+(calf?'32735428':'25148303')+'/';
  for(const base of Object.values(group.parts)){
   if(!roles[mode][0].test(base))continue;
-  const button=document.createElement('button');
-  button.dataset.base=base;
-  button.textContent=anatomy.get(base).title;
-  button.onclick=()=>selectMuscle(base);
-  const track=document.createElement('span');
-  const bar=document.createElement('i');
-  track.append(bar);
-  if(compareStance)track.className='stanceTrack';
-  button.append(track);
-  ui('headRows').append(button);
+  const bar=muscleBar(ui('headRows'),base,compareStance);
   headRows.push({base,bar,part:headParts.get(base),direction:group.direction});
  }
 }
@@ -693,11 +758,7 @@ function headWeights(mode,pose,load){
  ui('headZero').hidden=load>.01;
  for(const {base,bar} of headRows){
   if(standard)bar.parentElement.style.setProperty('--standard',100*standardLoad*standard.get(base)+'%');
-  const level=load*weights.get(base);
-  bar.style.transform='scaleX('+level+')';
-  bar.style.backgroundColor=loadTint(level).css;
-  const label=level<.01?'kaum':focusLabels[Math.round(level*2)];
-  bar.parentElement.setAttribute('aria-label','Relativer Modellwert '+label);
+  setMuscleBar(bar,load*weights.get(base));
  }
  return weights;
 }
@@ -826,6 +887,7 @@ function updateLengths(){
 }
 function configureLoad(mode){
  setupHeads(mode);
+ setupAdductors(mode);
  ui('hold').onclick=toggleHold;
  ui('lengthPanel').ontoggle=()=>{
   if(holding&&!ui('lengthPanel').open)toggleHold();
@@ -954,9 +1016,10 @@ function updateLoad(mode,pose,side){
  }
  const groupLoad=isPress(mode)?elbowLoad:mode==='hinge'?hipLoad:load;
  const weights=headWeights(mode,pose,groupLoad);
+ const adductors=mode==='squat'?adductorFocus(pose,hipLoad):null;
  for(const {mesh,hip,elbow,weight,base} of loadMeshes){
   const current=elbow?elbowLoad:hip?hipLoad:load;
-  const level=weights?.has(base)?groupLoad*weights.get(base):current*weight;
+  const level=adductors?.get(base)??(weights?.has(base)?groupLoad*weights.get(base):current*weight);
   mesh.material.color.copy(loadTint(level).linear);
  }
 }
@@ -1008,7 +1071,8 @@ function renderRoles(mode){
   if(mode==='pullover'&&(item.base.startsWith('Latissimus')||item.role===1))item.emphasis=1;
   const color=focusReds[item.emphasis]??(rules?(roleColors[item.role]??0xb99088):colors.Muskeln);
   for(const mesh of item.meshes){
-   if(resistance[mode]&&item.role===0&&mesh.name==='Muskeln'){
+   const adductor=mode==='squat'&&adductorParts.has(item.base);
+   if(resistance[mode]&&(item.role===0||adductor)&&mesh.name==='Muskeln'){
     const hip=mode==='hinge'||(mode==='squat'&&item.base.startsWith('Gluteus'));
     const weight=item.emphasis===undefined?1:[.32,.68,1][item.emphasis];
     const elbow=isPress(mode)&&item.base.includes('triceps brachii');
@@ -1167,7 +1231,7 @@ function muscleDetails(){
  const panel=ui('muscleDetails');
  panel.replaceChildren();
  if(selected?.info&&!ui('muscleSide').disabled)ui('muscleSide').value=selected.name.endsWith('.r')?'r':'l';
- for(const button of document.querySelectorAll('#roleList button,#headRows button')){
+ for(const button of document.querySelectorAll('#roleList button,#headRows button,#adductorRows button')){
   button.setAttribute('aria-pressed',String(selected?.name===button.dataset.base+'.'+ui('muscleSide').value));
  }
  if(!selected)return;

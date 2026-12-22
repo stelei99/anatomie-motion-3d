@@ -128,7 +128,9 @@ function setupAdjustments(mode){
  if(mode==='calf')ui('adjustHint').textContent='Fußspitzen nach innen (−) betonen im Modell den äußeren Kopf, nach außen (+) den inneren. Die Standbreite verändert nur die Haltung.';
  if(mode==='hinge')ui('adjustHint').textContent='Vergleiche die Beinbeuger bei gleicher Rumpfneigung am tiefsten Punkt.';
  if(legControls[mode]===seatedControls)ui('adjustHint').textContent='Bei 90° sitzt du aufrecht. Kleinere Winkel neigen den Rumpf zurück. Minus dreht die Beine nach innen, Plus nach außen. Die Balken berücksichtigen Hüft- und Kniebeugung.';
- if(mode==='squat')ui('adjustHint').textContent+=' Standbreite und Fußwinkel zeigen die Haltung.';
+ const widths=ui('squatWidths');
+ widths.hidden=mode!=='squat';
+ if(mode==='squat')ui('adjustHint').textContent='Die Standbreite verändert die Beinspreizung. Beim Aufrichten unterstützt vor allem der große Adduktor die Hüftstreckung. Der Fußwinkel verändert die Fußstellung.';
  const controls=legControls[mode]??(pull?pullControls(mode):pressControls);
  for(const [key,title,min,max,unit] of controls){
   const label=document.createElement('label');
@@ -136,12 +138,20 @@ function setupAdjustments(mode){
   const output=document.createElement('output');
   Object.assign(input,{type:'range',min,max,value:settings[key]});
   input.setAttribute('aria-label',title);
+  const presets=mode==='squat'&&key==='width'?widths.querySelectorAll('button'):[];
+  for(const button of presets){
+   button.onclick=()=>{
+    input.value=button.dataset.width;
+    input.dispatchEvent(new Event('input'));
+   };
+  }
   function display(){
+   for(const button of presets)button.setAttribute('aria-pressed',String(button.dataset.width===input.value));
    output.value=settings[key]+unit;
    input.setAttribute('aria-valuetext',output.value);
   }
   input.oninput=()=>{
-   if(leg)ui('headPanel').open=true;
+   if(leg&&!(mode==='squat'&&key==='width'))ui('headPanel').open=true;
    settings[key]=Number(input.value);
    display();
    update();
@@ -586,7 +596,12 @@ function weights(kind,x,y,z,name){
    if(y<.65)return ['kneecap','thigh',smooth(y,.45,.6)];
    return ['thigh','torso',smooth(y,.78,.9)];
   case 'leg':
-   if(y>.65&&/^(Adductor longus|Gracilis)/.test(name))return ['thigh','torso',smooth(y,.67,.80)];
+   // Adductors span pelvis to femur. Their distal fibres never cross the knee.
+   if(/^Adductor (magnus|brevis|longus)/.test(name)){
+    const pelvic=smooth(y,.67,.81)*(1-smooth(Math.abs(x),.034,.083));
+    return ['thigh','torso',pelvic];
+   }
+   if(y>.65&&name.startsWith('Gracilis'))return ['thigh','torso',smooth(y,.67,.80)];
    if(y<.65)return ['shin','thigh',smooth(y,.405,.49)];
    return ['thigh','torso',smooth(y,.735,.91)];
  }

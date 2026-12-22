@@ -2,7 +2,8 @@
 Pass the paths to Arm26/arm26.osim and Gait2392_Simbody/gait2392_thelen2003muscle.osim
 from https://github.com/opensim-org/opensim-models/tree/master/Models in that order.
 Each row holds musculotendon length (mm), signed active moment (Nm) and,
-for the thigh, the signed hip moment (Nm). The second axis changes fastest.
+for the thigh, the signed hip moment (Nm). Adductor rows contain length
+and hip flexion moment at each flexion and abduction. The second axis changes fastest.
 """
 
 import json
@@ -27,6 +28,13 @@ for name, file, axes, group, coords in [
         [("hip_flexion_r", 0, 120, 15, 1), ("knee_angle_r", 0, 120, 10, -1)],
         "rect_fem_r vas_lat_r vas_med_r vas_int_r semimem_r semiten_r bifemlh_r bifemsh_r",
         ["knee_angle_r", "hip_flexion_r"],
+    ),
+    (
+        "adductors",
+        "gait",
+        [("hip_flexion_r", 0, 120, 10, 1), ("hip_adduction_r", 0, 30, 5, -1)],
+        "add_mag1_r add_mag2_r add_mag3_r add_long_r add_brev_r",
+        ["hip_flexion_r"],
     ),
     (
         "calf",

@@ -105,13 +105,13 @@ summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 #loadPanel.legs #loadBar::-moz-meter-bar{background:#43ecff}
 #loadPanel.legs #hipBar::-moz-meter-bar{background:#64ef98}
 #lengthPanel,#headPanel{width:100%}
-:is(#motion,#analysis) #headRows{display:block}
-#headRows button{display:grid;grid-template-columns:1.55fr 1fr;align-items:center;text-align:left;gap:8px;width:100%;font-size:14px;padding:8px;margin:4px 0}
-#headRows button[aria-pressed=true]{border-color:#ffcb05}
-#headRows span{border-radius:4px;background:#34566c;overflow:hidden}
-#headRows .stanceTrack{position:relative}
+:is(#motion,#analysis) :is(#headRows,#adductorRows){display:block}
+:is(#headRows,#adductorRows) button{display:grid;grid-template-columns:1.55fr 1fr;align-items:center;text-align:left;gap:8px;width:100%;font-size:14px;padding:8px;margin:4px 0}
+:is(#headRows,#adductorRows) button[aria-pressed=true]{border-color:#ffcb05}
+:is(#headRows,#adductorRows) span{border-radius:4px;background:#34566c;overflow:hidden}
+:is(#headRows,#adductorRows) .stanceTrack{position:relative}
 .stanceTrack::after{content:'';position:absolute;inset:0 auto 0 clamp(0px,var(--standard),calc(100% - 2px));width:2px;background:white}
-#headRows i{display:block;height:9px;box-shadow:inset 0 0 0 1px #ffffff50;transform-origin:left}
+:is(#headRows,#adductorRows) i{display:block;height:9px;box-shadow:inset 0 0 0 1px #ffffff50;transform-origin:left}
 #lengthPanel summary{cursor:pointer}
 #workControls{margin-top:10px}
 #hold{font-size:14px}
@@ -156,6 +156,8 @@ main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none
 #adjust label{display:flex;align-items:center;gap:8px;font-size:14px}
 #adjust input{min-width:50px;width:0;min-height:28px}
 #adjust output{min-width:4.5em;text-align:right;font-variant-numeric:tabular-nums;color:#ffdc5f}
+#squatWidths button{flex:1}
+#analysis #adductorFocus{display:block;margin:10px 0}
 #adjustHint{display:block;margin:6px 0}
 </style>
 <header><h1>Anatomie Motion 3D <b>· Z</b></h1><a href="../bewegungsanatomie.html">Bisherige Übungen</a></header>
@@ -182,7 +184,15 @@ main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none
 <summary>Übung anpassen</summary>
 <label id="benchLabel">Bankneigung
 <select id="benchAngle"><option value="decline">−15°</option><option value="chest">0°</option><option value="incline">30°</option></select></label>
+<div id="squatWidths" role="group" aria-label="Standbreite" hidden>
+<button data-width="16">Eng</button><button data-width="30">Mittel</button><button data-width="44">Breit</button>
+</div>
 <div id="adjustRows"></div>
+<div id="adductorFocus" hidden>
+<strong>Adduktoren · Hüftstreckung</strong>
+<div id="adductorRows"></div>
+<small>Geschätzter Fokus aus Hüfthebel und möglichem Streckmoment bei gleicher Aktivierung (OpenSim). Weiß markiert den engen Stand bei gleicher Tiefe. Die Balken zeigen nur die Streckfunktion.</small>
+</div>
 <button id="closePress" hidden>Enger Griff · Trizeps</button>
 <button id="adjustReset">Standardwerte</button>
 <small id="adjustHint"></small>
@@ -281,10 +291,10 @@ main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none
  desktopLayout.addEventListener('change',placeAnalysis);
  placeAnalysis();
 </script>
-<script src="head-data.js?v=1"></script>
-<script src="training.js?v=36"></script>
+<script src="head-data.js?v=2"></script>
+<script src="training.js?v=37"></script>
 <script src="contact.js?v=1"></script>
-<script src="motion.js?v=46"></script>
+<script src="motion.js?v=47"></script>
 <script src="study.js?v=2"></script>
 <script src="atlas.js?v=24"></script>
 </html>
