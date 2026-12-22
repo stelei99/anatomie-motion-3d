@@ -1,10 +1,10 @@
 'use strict';
 // Coordinates in millimetres on the left Z knee, mirrored on the right.
 const kneeBands=[
- ['Vorderes Kreuzband','Ligamentum cruciatum anterius',[87,449,-49],[77,427,-19],3.7,'Bremst das Vorschieben des Schienbeins.'],
- ['Hinteres Kreuzband','Ligamentum cruciatum posterius',[71,449,-23],[79,422,-55],4.3,'Bremst das Zurückgleiten des Schienbeins.'],
- ['Inneres Seitenband','Ligamentum collaterale tibiale',[35,452,-36],[60,370,-29],4,'Stabilisiert die Innenseite des Knies.'],
- ['Äußeres Seitenband','Ligamentum collaterale fibulare',[114,452,-29],[111,413,-45],3,'Verbindet Oberschenkel und Wadenbeinköpfchen.']
+ ['Vorderes Kreuzband','Ligamentum cruciatum anterius',[90,453,-48],[78,426,-22],4.3,2.7,'Bremst das Vorschieben des Schienbeins.'],
+ ['Hinteres Kreuzband','Ligamentum cruciatum posterius',[63,450,-35],[76,414,-50],5,3.2,'Bremst das Zurückgleiten des Schienbeins.'],
+ ['Inneres Seitenband','Ligamentum collaterale tibiale',[37,452,-36],[65,370,-26],7,1.3,'Stabilisiert die Innenseite des Knies.'],
+ ['Äußeres Seitenband','Ligamentum collaterale fibulare',[109,454,-31],[116,409,-44],2.8,2.2,'Verbindet Oberschenkel und Wadenbeinköpfchen.']
 ];
 const movingBands=[];
 // Paired outer and inner landmarks (mm) along the sloping tibial plateaus,
@@ -93,15 +93,16 @@ function addKneeStructures(){
    scene.add(mesh);
    return item;
   }
-  for(const [title,latin,start,end,width,note] of kneeBands){
+  for(const [title,latin,start,end,width,depth,note] of kneeBands){
    const medial=latin==='Ligamentum collaterale tibiale';
-   const geometry=medial?new THREE.PlaneGeometry(1,1,8,36):new THREE.CylinderGeometry(width/1000,width/1000,1,14);
+   const geometry=bandGeometry();
    const item=register(title,latin,'Bänder',geometry,note);
    item.anchors=[point(start),point(end)];
    // Guide the broad medial band around the tibial plateau and down the shaft.
    const guides=medial?[[33,431,-36],[35,419,-35],[39,406,-34],
     [43,399,-33],[51,387,-32],[56,374,-30]].map(point):null;
-   movingBands.push({item,side,guides});
+   const bow=latin==='Ligamentum collaterale fibulare'?4:0;
+   movingBands.push({item,side,guides,width,depth,bow});
   }
   for(const medial of [true,false]){
    const geometry=meniscusGeometry(medial,sign);
@@ -114,43 +115,57 @@ function addKneeStructures(){
  ui('kneeView').onclick=showKnee;
  initQuiz();
 }
-function shapeMedialBand(geometry,side,path){
- const position=geometry.attributes.position;
- const curve=new THREE.CatmullRomCurve3(path);
- const inward=new THREE.Vector3(side==='l'?-1:1,0,0);
- const across=new THREE.Vector3();
- const vertex=new THREE.Vector3();
- const {widthSegments:cols,heightSegments:rows}=geometry.parameters;
- for(let row=0;row<=rows;row++){
-  const t=row/rows;
-  const center=curve.getPoint(t);
-  across.crossVectors(inward,curve.getTangent(t)).normalize();
-  const halfWidth=.005+.002*Math.sin(Math.PI*t);
-  for(let col=0;col<=cols;col++){
-   const u=2*col/cols-1;
-   vertex.copy(center).addScaledVector(across,u*halfWidth)
-    .addScaledVector(inward,.0012*(1-u*u));
-   position.setXYZ(row*(cols+1)+col,vertex.x,vertex.y,vertex.z);
+// Closed elliptical sections share their seam vertices for smooth shading.
+const bandRows=32,bandSides=20;
+function bandGeometry(){
+ const geometry=new THREE.BufferGeometry();
+ const indices=[];
+ const last=bandRows*bandSides;
+ for(let j=0;j<bandSides;j++){
+  const next=(j+1)%bandSides;
+  for(let offset=0;offset<last;offset+=bandSides){
+   const a=offset+j,b=offset+next;
+   indices.push(a,b,a+bandSides,b,b+bandSides,a+bandSides);
   }
+  if(j>0&&next)indices.push(0,next,j,last,last+j,last+next);
  }
- position.needsUpdate=true;
- geometry.computeVertexNormals();
- geometry.boundingBox=geometry.boundingSphere=null;
+ geometry.setIndex(indices);
+ geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array((last+bandSides)*3),3));
+ return geometry;
 }
 function updateLigaments(poses){
- const up=new THREE.Vector3(0,1,0);
- for(const {item,side,guides} of movingBands){
-  const [mesh]=item.meshes;
-  const start=item.anchors[0].clone().applyMatrix4(poses[side].thigh);
-  const end=item.anchors[1].clone().applyMatrix4(poses[side].shin);
-  if(guides){
-   const points=guides.map(point=>point.clone().applyMatrix4(poses[side].shin));
-   shapeMedialBand(mesh.geometry,side,[start,...points,end]);
-   continue;
+ const across=new THREE.Vector3(),normal=new THREE.Vector3(),vertex=new THREE.Vector3();
+ for(const {item,side,guides,width,depth,bow} of movingBands){
+  const geometry=item.meshes[0].geometry;
+  const position=geometry.attributes.position;
+  const {thigh,shin}=poses[side];
+  const start=item.anchors[0].clone().applyMatrix4(thigh);
+  const end=item.anchors[1].clone().applyMatrix4(shin);
+  const lateral=new THREE.Vector3(side==='l'?1:-1,0,0).transformDirection(shin);
+  const path=guides?guides.map(point=>point.clone().applyMatrix4(shin)):
+   [start.clone().lerp(end,.5).addScaledVector(lateral,bow*.001)];
+  const curve=new THREE.CatmullRomCurve3([start,...path,end]);
+  for(let row=0;row<=bandRows;row++){
+   const t=row/bandRows;
+   const tangent=curve.getTangent(t);
+   across.crossVectors(lateral,tangent).normalize();
+   normal.crossVectors(tangent,across);
+   const center=curve.getPoint(t);
+   // Tuck the end faces inside the bone beyond the flared attachment.
+   const root=THREE.MathUtils.smoothstep(Math.min(t,1-t),0,.1);
+   const taper=.22+.78*root;
+   const flare=taper*(1+.48*(t**4+(1-t)**4));
+   for(let j=0;j<bandSides;j++){
+    const angle=2*Math.PI*j/bandSides;
+    vertex.copy(center)
+     .addScaledVector(across,.001*width*flare*Math.cos(angle))
+     .addScaledVector(normal,.001*depth*taper*Math.sin(angle));
+    position.setXYZ(row*bandSides+j,vertex.x,vertex.y,vertex.z);
+   }
   }
-  mesh.position.lerpVectors(start,end,.5);
-  mesh.scale.y=start.distanceTo(end);
-  mesh.quaternion.setFromUnitVectors(up,end.sub(start).normalize());
+  position.needsUpdate=true;
+  geometry.computeVertexNormals();
+  geometry.boundingBox=geometry.boundingSphere=null;
  }
 }
 function showKnee(){
