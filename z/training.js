@@ -1227,7 +1227,9 @@ function showAttachment(bone,muscle,target){
  document.querySelector('aside').scrollTop=0;
  ui('selection').scrollIntoView({block:'nearest'});
 }
-const kneeNotes={
+const attachmentNotes={
+ 'Calcaneal tendon':['Achillessehne','Überträgt den Zug von Zwillingswadenmuskel und Schollenmuskel auf das Fersenbein. Beim Wadenheben hebt sich dadurch die Ferse.'],
+ 'Plantar aponeurosis':['Fußsohlenfaszie','Zieht vom Fersenbein in fünf Faserzügen zu den Zehengrundgelenken und stützt das Längsgewölbe. Der Verlauf ist schematisch dargestellt.'],
  'Tibia.pes':['Drei Sehnen','Schneidermuskel, schlanker Muskel und Halbsehnenmuskel setzen hier an der vorderen Innenseite des Schienbeins an. Markiert ist die gemeinsame Ansatzregion.'],
  'Tibia.tuberositas':['Kniescheibenband','Das Ligamentum patellae verbindet die Spitze der Kniescheibe mit der Schienbeinrauigkeit. Es überträgt die Kraft des Quadrizeps auf das Schienbein.'],
  'Patella':['Kniestreckung','Oben setzt die Quadrizepssehne an. Unten zieht das Kniescheibenband zur Schienbeinrauigkeit.'],
@@ -1237,7 +1239,7 @@ const kneeNotes={
  'Tibia.tibiamedial':['Inneres Seitenband','Das Innenband zieht vom inneren Knochenvorsprung oberhalb des Oberschenkelknorrens zur Innenseite des oberen Schienbeins.']
 };
 function attachmentDetails(panel){
- const note=kneeNotes[selected.base];
+ const note=attachmentNotes[selected.base];
  if(note){
   const title=document.createElement('dt');
   title.textContent=note[0];

@@ -723,11 +723,10 @@ function deform(bind,pose,motion,out){
  const armFlex=smooth(elbow,0,1.95);
  const legFlex=smooth(knee,0,1.95);
  const calfLift=smooth(ankle,0,.42);
- // slide() already applies plantar flexion. Keep the remaining foot rotation
- // at the heel and transfer it gradually to the shin along the Achilles.
- const heelFrame=type==='achilles'
-  ? pose.foot.clone().multiply(bend(-ankle/rad,ankleY,ankleZ)).elements : null;
  const sign=bind.side==='l'?1:-1;
+ // Carry the heel displacement up the free tendon without bending the
+ // whole shaft around the ankle. Keep the insertion rigid on the calcaneus.
+ const heelFrame=type==='achilles'?pose.foot.elements:null;
  const strain=THREE.MathUtils.clamp(fibreStrain(bind,pose,motion,sign),-.22,.24);
  const transverseGain=1/Math.sqrt(1-strain)-1;
  for(let i=0;i<rest.length;i+=3){
@@ -761,13 +760,14 @@ function deform(bind,pose,motion,out){
     dx=(x-sign*(centerX+slope*(y-.28)))*gain;
     dz=(z-centerZ)*gain-.005*bulge;
    }
-   const heelWeight=heelFrame?1-smooth(y,.048,.134):0;
+   const free=heelFrame?1-smooth(y,.048,.155):0;
+   const shaft=Math.max(0,y-.048);
    for(let j=0;j<3;j++){
     const point=m[j]*(x+dx)+m[j+4]*(height+ankleY)+m[j+8]*(depth+ankleZ+dz)+m[j+12];
     out[i+j]=point;
-    if(heelWeight){
-     const heel=heelFrame[j]*x+heelFrame[j+4]*(height+ankleY)+heelFrame[j+8]*(depth+ankleZ)+heelFrame[j+12];
-     out[i+j]+=heelWeight*(heel-point);
+    if(free){
+     const attached=heelFrame[j]*x+heelFrame[j+4]*(y-shaft)+heelFrame[j+8]*z+heelFrame[j+12];
+     out[i+j]+=free*(attached+m[j+4]*shaft-point);
     }
    }
    continue;

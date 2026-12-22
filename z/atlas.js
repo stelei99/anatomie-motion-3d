@@ -8,6 +8,7 @@ const regions = {
  Rücken:[0,1.2,.88], Becken:[0,.90,.44], 'Hüfte und Gesäß':[0,.87,.62], Knie:[.09,.45,.4], Fuß:[.10,.11,.4]
 };
 const german = {
+ 'Calcaneal tendon':'Achillessehne',
  Humerus:'Oberarmknochen',Radius:'Speiche',Ulna:'Elle',Femur:'Oberschenkelknochen',Tibia:'Schienbein',Fibula:'Wadenbein',Patella:'Kniescheibe',Scapula:'Schulterblatt',Clavicle:'Schlüsselbein',Sacrum:'Kreuzbein',Coccyx:'Steißbein',Sternum:'Brustbein',Calcaneus:'Fersenbein',Talus:'Sprungbein',Mandible:'Unterkiefer',
  'Hip bone':'Hüftbein','Gluteus maximus':'Großer Gesäßmuskel','Gluteus medius':'Mittlerer Gesäßmuskel','Gluteus minimus':'Kleiner Gesäßmuskel','Latissimus dorsi':'Breiter Rückenmuskel',Brachialis:'Oberarmmuskel',Brachioradialis:'Oberarmspeichenmuskel',
  'Rectus femoris':'Gerader Oberschenkelmuskel','Vastus lateralis':'Äußerer breiter Oberschenkelmuskel','Vastus medialis':'Innerer breiter Oberschenkelmuskel','Vastus intermedius':'Mittlerer breiter Oberschenkelmuskel',Soleus:'Schollenmuskel','Tibialis anterior':'Vorderer Schienbeinmuskel',
@@ -59,6 +60,7 @@ function frame(angle){
  const [x,y,h] = regions[key];
  followPoint=key==='Ganzkörper'?null:new THREE.Vector3(x,y,0);
  const mode=ui('exercise').value;
+ if(key==='Fuß'&&angle===undefined)angle=2.35;
  if(key==='Ganzkörper'&&(mode==='squat'||mode==='hinge')){
   aim(new THREE.Vector3(0,.88,.17),Math.max(1.98,1.66/camera.aspect),angle??Math.PI/2);
   return;
@@ -159,7 +161,8 @@ function refresh(){
   for(const mesh of item.meshes){
    mesh.visible=layers.has(mesh.name)&&!hidden.has(item)&&!hidden.has(mesh)&&(!isolated||isolated===item);
    mesh.material.emissive.setHex(0);
-   const fascia=softenFascia&&mesh.name==='Faszien'&&item!==selected;
+   const soleDetail=item.base==='Plantar aponeurosis'&&!layers.has('Muskeln');
+   const fascia=softenFascia&&!soleDetail&&mesh.name==='Faszien'&&item!==selected;
    const translucent=course?.muscle===item||fascia;
    const opacity=fascia ? (layers.has('Muskeln') ? .14 : .55) : translucent ? .56 : 1;
    if(mesh.material.opacity!==opacity){
@@ -594,7 +597,14 @@ async function load(){
    const mesh=new THREE.Mesh(geometry,material);
    mesh.name=layer;
    mesh.userData.item=item;
-
+   if(base==='Calcaneal tendon'){
+    refineAchilles(geometry);
+    material.map=footFibres;
+   }else if(base==='Plantar aponeurosis'){
+    mesh.geometry=plantarGeometry(name.endsWith('.l')?1:-1);
+    material.map=footFibres;
+    item.key+=' fußsohlenfaszie plantarfaszie';
+   }
    item.meshes.push(mesh);
   }
   if(['Femur','Patella','Tibia'].includes(base))kneeBones.set(name,item.meshes[0].geometry);
@@ -618,13 +628,16 @@ async function load(){
  initTraining();
  structureTree.init();
  initFasciaFocus();
+ ui('footView').onclick=showFoot;
  initMotion();
  const query=new URLSearchParams(location.search);
  const focus=query.get('fokus');
  const upperArm=Object.hasOwn(humerusParts,focus);
  const landmark=items.find(item=>item.bonePart===focus&&focus!=='body'&&
   /^(Ilium|Ischium|Femur|Tibia|Fibula)\./.test(item.name)&&item.name.endsWith('.l'));
- if(focus==='knie'){
+ if(focus==='fuss'){
+  showFoot();
+ }else if(focus==='knie'){
   showKnee();
  }else if(landmark){
   const knee=Object.hasOwn(kneeViews,focus);
