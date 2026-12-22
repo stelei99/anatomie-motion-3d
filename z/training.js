@@ -548,7 +548,7 @@ const headGroups=[
  },
  {
   title:'Wadenmuskulatur',modes:['calf'],table:'calf',direction:-1,
-  hint:'Beuge die Knie unter „Übung anpassen“. Beide Köpfe des Zwillingswadenmuskels verkürzen sich dabei. Der Schollenmuskel wirkt nur am Sprunggelenk.',
+  hint:'Bei gebeugten Knien verkürzen sich beide Wadenköpfe. Der Schollenmuskel behält seine Länge bei gleichem Sprunggelenkwinkel und gewinnt relativ an Bedeutung.',
   parts:{med_gas_r:'Medial head of gastrocnemius',lat_gas_r:'Lateral head of gastrocnemius',soleus_r:'Soleus muscle'}
  },
  {
@@ -581,9 +581,10 @@ function headSample(part,motion,column){
 function stanceHint(mode){
  const settings=legSettings[mode];
  if(!settings)return '';
- if(mode==='calf'&&settings.toes){
-  return settings.toes>0?'Fußspitzen außen · Bei stehendem Wadenheben fand eine Studie mehr Aktivität im inneren als im äußeren Kopf.':
-   'Fußspitzen innen · Die Studie fand in dieser Stellung keinen eindeutigen Unterschied zwischen den beiden Köpfen.';
+ if(mode==='calf'){
+  const focus=settings.toes<0?'Fußspitzen innen · Fokus außen':settings.toes>0?
+   'Fußspitzen außen · Fokus innen':'Parallele Füße · Neutraler Fokus';
+  return focus+'. Die Studie untersuchte Muskelwachstum über neun Wochen. Die Abstufung je Winkel ist eine Modellannahme.';
  }
  if(mode==='legExtension'&&settings.turn){
   return settings.turn>0?'Außendrehung · In einer Studie zeigte der gerade Oberschenkelmuskel hier die höchste Aktivität.':
@@ -609,7 +610,11 @@ function setupHeads(mode){
  const hint=stanceHint(mode);
  ui('stanceStudy').hidden=!hint;
  ui('stanceFinding').textContent=hint;
- ui('stanceSource').href='https://pubmed.ncbi.nlm.nih.gov/'+(mode==='calf'?'28515978':'25148303')+'/';
+ const calf=mode==='calf';
+ ui('rotationNote').hidden=calf;
+ ui('momentNote').hidden=calf;
+ ui('stanceSource').textContent=calf?'Studie zum Wadenheben':'EMG-Studie';
+ ui('stanceSource').href='https://pubmed.ncbi.nlm.nih.gov/'+(calf?'32735428':'25148303')+'/';
  for(const base of Object.values(group.parts)){
   if(!roles[mode][0].test(base))continue;
   const button=document.createElement('button');
@@ -625,8 +630,23 @@ function setupHeads(mode){
   headRows.push({base,bar,part:headParts.get(base),direction:group.direction});
  }
 }
-function relativeMoments(mode,pose){
+// Compare each muscle with its own straight-knee capacity at this ankle angle.
+// The symmetric colour range illustrates a trend, not measured activation.
+function calfFocus(motion,toes){
+ const straight={...motion,knee:0};
+ const bias=.2*toes/25;
+ const emphasis={med_gas_r:.8+bias,lat_gas_r:.8-bias,soleus_r:.8};
+ const weights=new Map();
+ for(const {base,part} of headRows){
+  const reference=headSample(part,straight,1);
+  const ratio=reference?headSample(part,motion,1)/reference:0;
+  weights.set(base,THREE.MathUtils.clamp(ratio*emphasis[part.key],0,1));
+ }
+ return weights;
+}
+function relativeMoments(mode,pose,settings){
  const motion=jointMotion(pose);
+ if(mode==='calf')return calfFocus(motion,settings.toes);
  const column=mode==='hinge'?2:1;
  const weights=new Map();
  for(const row of headRows){
@@ -645,13 +665,13 @@ function stanceLoad(mode,pose){
  return THREE.MathUtils.clamp(lever/leverScale(resistance[mode]),0,1);
 }
 function headWeights(mode,pose,load){
- if(!headRows.length||!ui('headPanel').open)return null;
- const weights=relativeMoments(mode,pose);
+ if(!headRows.length||(mode!=='calf'&&!ui('headPanel').open))return null;
+ const weights=relativeMoments(mode,pose,legSettings[mode]);
  let standard,standardLoad;
  if(compareStance){
   const t=Number(ui('phase').value)/100;
   const reference=matrices('l',mode,deviation?.phase?.(t)??t,'l',deviation,legDefaults[mode]);
-  standard=relativeMoments(mode,reference);
+  standard=relativeMoments(mode,reference,legDefaults[mode]);
   standardLoad=stanceLoad(mode,reference);
  }
  ui('headZero').hidden=load>.01;
@@ -843,6 +863,7 @@ function configureLoad(mode){
    ?'Je länger der äußere Hebelarm, desto dunkler das Rot. Als Vergleich dient die vollständige Bewegung.'
    :'Kurzhantel und Kabelzug nutzen dieselbe Rotskala. Je länger der äußere Hebelarm, desto dunkler das Rot.';
  }
+ if(mode==='calf')ui('colourNote').textContent='Rot und Balken zeigen den geschätzten Fokus je Muskel im Vergleich zu seiner Standardstellung. Die tatsächliche Muskelaktivität kann abweichen.';
  setupPair(mode);
  const compare=ui('compare');
  const variant=ui('partner').value;
@@ -922,7 +943,7 @@ function updateLoad(mode,pose,side){
   }
  }
  let groupLoad=isPress(mode)?elbowLoad:load;
- if(legSettings[mode]&&ui('headPanel').open)groupLoad=stanceLoad(mode,pose);
+ if(legSettings[mode]&&(mode==='calf'||ui('headPanel').open))groupLoad=stanceLoad(mode,pose);
  const weights=headWeights(mode,pose,groupLoad);
  for(const {mesh,hip,elbow,weight,base} of loadMeshes){
   const current=elbow?elbowLoad:hip?hipLoad:load;

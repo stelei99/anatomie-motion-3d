@@ -67,7 +67,7 @@ const pressControls=[
 const seatedControls=[['hip','Hüftbeugung',45,90,'°'],['turn','Beindrehung',-15,15,'°']];
 const legControls={
  squat:squatControls,
- calf:[['knee','Kniebeugung',0,60,'°'],['width','Standbreite',16,40,' cm'],['toes','Fußwinkel',-10,25,'°']],
+ calf:[['knee','Kniebeugung',0,60,'°'],['width','Standbreite',16,40,' cm'],['toes','Fußwinkel',-25,25,'°']],
  legExtension:seatedControls,legCurl:seatedControls,
  hinge:[['depth','Kniebeugung unten',10,40,'°']]
 };
@@ -125,7 +125,7 @@ function setupAdjustments(mode){
   muscleDetails();
   applyMotion();
  }
- if(mode==='calf')ui('adjustHint').textContent='Minus dreht die Füße nach innen, Plus nach außen. Die Kniebeugung verändert die Balken. Standbreite und Fußwinkel zeigen die Haltung.';
+ if(mode==='calf')ui('adjustHint').textContent='Fußspitzen nach innen (−) betonen im Modell den äußeren Kopf, nach außen (+) den inneren. Die Standbreite verändert nur die Haltung.';
  if(mode==='hinge')ui('adjustHint').textContent='Vergleiche die Beinbeuger bei gleicher Rumpfneigung am tiefsten Punkt.';
  if(legControls[mode]===seatedControls)ui('adjustHint').textContent='Bei 90° sitzt du aufrecht. Kleinere Winkel neigen den Rumpf zurück. Minus dreht die Beine nach innen, Plus nach außen. Die Balken berücksichtigen Hüft- und Kniebeugung.';
  if(mode==='squat')ui('adjustHint').textContent+=' Standbreite und Fußwinkel zeigen die Haltung.';
