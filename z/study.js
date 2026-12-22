@@ -7,6 +7,77 @@ const kneeBands=[
  ['Äußeres Seitenband','Ligamentum collaterale fibulare',[114,452,-29],[111,413,-45],3,'Verbindet Oberschenkel und Wadenbeinköpfchen.']
 ];
 const movingBands=[];
+// Paired outer and inner landmarks (mm) along the sloping tibial plateaus,
+// from anterior to posterior horn. Last column is peripheral height.
+const medialRim=[
+ [[74,430,-12],[72,430,-16],1.6],
+ [[60,429,-10],[61,430,-16],5],
+ [[48,428,-17],[54,430,-21],4],
+ [[40,423,-28],[49,426,-29],6.5],
+ [[39,420,-39],[49,421,-38],7],
+ [[44,418,-50],[53,421,-43],7.5],
+ [[55,419,-57],[57,421,-45],8],
+ [[66,420,-56],[63,426,-45],6],
+ [[74,422,-51],[70,427,-46],2]
+];
+const lateralRim=[
+ [[83,429,-23],[87,430,-24],1.5],
+ [[85,429,-14],[91,429,-22],5],
+ [[98,429,-12],[97,431,-21],6],
+ [[109,430,-20],[101,431,-25],6],
+ [[113,427,-32],[103,429.5,-32],7],
+ [[110,426,-43],[101,427.6,-38],6.5],
+ [[99,424,-50],[97,427,-41],7],
+ [[88,426,-48],[91,428,-40],5],
+ [[81,430,-41],[85,429,-39],1.6]
+];
+function meniscusGeometry(medial,sign){
+ const rim=medial?medialRim:lateralRim;
+ const curve=column=>new THREE.CatmullRomCurve3(rim.map(row=>new THREE.Vector3(...row[column])));
+ const inner=curve(1),outer=curve(0);
+ // Rounded triangular section, flat below and concave above.
+ const section=[[0,.08],[.04,0],[.45,0],[.88,0],[.97,.05],[1,.2],
+  [1,.75],[.98,.93],[.93,1],[.87,.95],[.75,.71],[.6,.49],
+  [.45,.33],[.27,.22],[.1,.16],[.02,.13]];
+ const positions=[],indices=[];
+ const steps=64,size=section.length;
+ function triangle(a,b,c){
+  if(medial===(sign===1))indices.push(a,c,b);
+  else indices.push(a,b,c);
+ }
+ for(let i=0;i<=steps;i++){
+  const t=i/steps;
+  const start=inner.getPoint(t),end=outer.getPoint(t);
+  const u=t*(rim.length-1),k=Math.min(Math.floor(u),rim.length-2);
+  const height=THREE.MathUtils.lerp(rim[k][2],rim[k+1][2],u-k);
+  for(const [width,rise] of section){
+   const v=start.clone().lerp(end,width);
+   positions.push(sign*v.x/1000,(v.y+height*rise)/1000,v.z/1000);
+  }
+  if(!i)continue;
+  for(let j=0;j<size;j++){
+   const a=(i-1)*size+j,b=(i-1)*size+(j+1)%size;
+   triangle(a,a+size,b);
+   triangle(b,a+size,b+size);
+  }
+ }
+ // Close the two root ends with a fan inside the wedge.
+ for(const offset of [0,steps*size]){
+  const center=positions.length/3;
+  const anchor=(offset+3)*3;
+  positions.push(positions[anchor],positions[anchor+1]+.0003,positions[anchor+2]);
+  for(let j=0;j<size;j++){
+   const a=offset+j,b=offset+(j+1)%size;
+   if(offset)triangle(center,b,a);
+   else triangle(center,a,b);
+  }
+ }
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ geometry.setIndex(indices);
+ geometry.computeVertexNormals();
+ return geometry;
+}
 function addKneeStructures(){
  for(const side of ['l','r']){
   const sign=side==='l'?1:-1;
@@ -33,14 +104,10 @@ function addKneeStructures(){
    movingBands.push({item,side,guides});
   }
   for(const medial of [true,false]){
-   const arc=medial?Math.PI*1.35:Math.PI*1.65;
-   const geometry=new THREE.TorusGeometry(.015,.004,12,48,arc);
-   geometry.rotateZ((medial?Math.PI:0)-arc/2);
-   geometry.rotateX(Math.PI/2);
-   geometry.scale(sign,.53,1.22);
-   geometry.translate(sign*(medial?.060:.097),.4275,-.033);
+   const geometry=meniscusGeometry(medial,sign);
+   const shape=medial?'C-förmig mit breiterem Hinterhorn.':'Fast ringförmig mit gleichmäßigerer Breite.';
    const item=register(medial?'Innenmeniskus':'Außenmeniskus',medial?'Meniscus medialis':'Meniscus lateralis',
-    'Menisken',geometry,'Verteilt Druck zwischen Ober- und Unterschenkel. Im Modell vereinfacht am Schienbein befestigt.');
+    'Menisken',geometry,shape+' Der dickere Außenrand und die dünne Innenkante helfen, den Druck zu verteilen. Im Modell fest am Schienbein.');
    item.segment='shin';
   }
  }
