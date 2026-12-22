@@ -77,7 +77,7 @@ dd{margin:0}
 #areas button[aria-pressed=true]{color:#052640;background:#ffcb05}
 summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 #settings,#finder,#training{border-top:1px solid #335368;margin:12px 0 0}
-#preset,#fasciaFocus,#kneeView,#footView,#ankleView{width:100%}
+#preset,#fasciaFocus,#kneeView,#footView,#ankleView,#hipView{width:100%}
 #quiz{padding:0 12px 10px}
 #instructions summary{padding:2px 0;font-size:14px}
 #cue{padding:5px 0}
@@ -304,6 +304,7 @@ main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none
 <details id="advanced"><summary>Einzelne Ebenen</summary>
 <fieldset id="layers"><legend>Anatomische Ebenen</legend></fieldset></details>
 <select id="fasciaFocus" aria-label="Faszie am Skelett zeigen"><option value="">Faszie am Skelett zeigen …</option></select>
+<button id="hipView">Hüfte · Gelenklippe, Knorpel und Bänder</button>
 <button id="kneeView">Knie · Sehnen, Bänder, Menisken und Knorpel</button>
 <button id="footView">Fuß · Achillessehne und Plantarfaszie</button>
 <button id="ankleView">Sprunggelenk · Bänder und Syndesmose</button></details>
@@ -325,11 +326,12 @@ main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none
  placeAnalysis();
 </script>
 <script src="head-data.js?v=2"></script>
-<script src="training.js?v=40"></script>
+<script src="training.js?v=41"></script>
 <script src="contact.js?v=1"></script>
-<script src="motion.js?v=52"></script>
-<script src="study.js?v=7"></script>
+<script src="hip.js?v=1"></script>
+<script src="motion.js?v=53"></script>
+<script src="study.js?v=8"></script>
 <script src="structure-tree.js?v=2"></script>
 <script src="foot.js?v=2"></script>
-<script src="atlas.js?v=30"></script>
+<script src="atlas.js?v=31"></script>
 </html>

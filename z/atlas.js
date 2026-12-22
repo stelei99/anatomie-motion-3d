@@ -1,11 +1,11 @@
 'use strict';
 const ui = id => document.getElementById(id);
-const colors = {Muskeln:0xc55354, Knochen:0xead9b8, Sehnen:0xf2e6dc, Bänder:0xd8b88a, Faszien:0xe9e3da, Schleimbeutel:0x48bfca, Kapseln:0x83a8c9, Menisken:0x71c8db, Gelenkknorpel:0xc2dedc};
+const colors = {Muskeln:0xc55354, Knochen:0xead9b8, Sehnen:0xf2e6dc, Bänder:0xd8b88a, Faszien:0xe9e3da, Schleimbeutel:0x48bfca, Kapseln:0x83a8c9, Menisken:0x71c8db, Gelenkknorpel:0xc2dedc, Gelenklippen:0x79bfc2};
 const defaults = Object.keys(colors).slice(0,3);
 const regions = {
  Ganzkörper:[0,.86,1.96], Kopf:[0,1.55,.48], Schultergürtel:[0,1.37,.68], Schulter:[.16,1.37,.46],
  Ellenbogen:[.22,1.10,.42], Hand:[.28,.77,.36], Brust:[0,1.27,.68],
- Rücken:[0,1.2,.88], Becken:[0,.90,.44], 'Hüfte und Gesäß':[0,.87,.62], Knie:[.09,.45,.4], Fuß:[.10,.11,.4], Sprunggelenk:[.078,.075,.165]
+ Rücken:[0,1.2,.88], Becken:[0,.90,.44], 'Hüfte und Gesäß':[0,.87,.62], Hüftgelenk:[.084,.861,.19], Knie:[.09,.45,.4], Fuß:[.10,.11,.4], Sprunggelenk:[.078,.075,.165]
 };
 const german = {
  'Calcaneal tendon':'Achillessehne',
@@ -58,8 +58,9 @@ let followPoint=null;
 function frame(angle){
  const key = ui('focus').value;
  const [x,y,h] = regions[key];
- followPoint=key==='Ganzkörper'?null:new THREE.Vector3(x,y,key==='Sprunggelenk'?-.04:0);
+ followPoint=key==='Ganzkörper'?null:new THREE.Vector3(x,y,key==='Sprunggelenk'?-.04:key==='Hüftgelenk'?-.005:0);
  const mode=ui('exercise').value;
+ if(key==='Hüftgelenk'&&angle===undefined)angle=.62;
  if(key==='Sprunggelenk'&&angle===undefined)angle=1.15;
  if(key==='Fuß'&&angle===undefined)angle=2.35;
  if(key==='Ganzkörper'&&(mode==='squat'||mode==='hinge')){
@@ -137,7 +138,7 @@ const presets={
  Standard:defaults,
  Muskulatur:['Muskeln','Sehnen'],
  Skelett:['Knochen'],
- Gelenke:['Knochen','Bänder','Menisken','Gelenkknorpel','Kapseln'],
+ Gelenke:['Knochen','Bänder','Menisken','Gelenkknorpel','Gelenklippen','Kapseln'],
  'Alle Strukturen':Object.keys(colors)
 };
 ui('preset').onchange=()=>{
@@ -568,7 +569,7 @@ async function load(){
    [upper[1],lower[1]]=[lower[1],upper[1]];
   }
  }
- const kneeBones=new Map();
+ const jointBones=new Map();
  for(const [name,latin,n,groups] of meta){
   const base=name.replace(/\.[lr]$/,'').replace(/[()]/g,'').replace(/ muscle$/,'');
   const side=name.endsWith('.l')?' · links':name.endsWith('.r')?' · rechts':'';
@@ -608,7 +609,7 @@ async function load(){
    }
    item.meshes.push(mesh);
   }
-  if(['Femur','Patella','Tibia'].includes(base))kneeBones.set(name,item.meshes[0].geometry);
+  if(['Femur','Patella','Tibia','Hip bone'].includes(base))jointBones.set(name,item.meshes[0].geometry);
   if(/^(Rectus femoris|Vastus )/.test(base))trimQuadriceps(item);
   let structures=[item];
   if(base==='Hip bone')structures=pelvicRegions(item,side);
@@ -625,12 +626,14 @@ async function load(){
   }
  }
  if(cursor!==data.length)throw Error('Unvollständige Geometrie');
- addKneeStructures(kneeBones);
+ addKneeStructures(jointBones);
  addAnkleStructures();
+ addHipStructures(jointBones);
  initTraining();
  structureTree.init();
  initFasciaFocus();
  ui('footView').onclick=()=>showFoot();
+ ui('hipView').onclick=showHip;
  ui('ankleView').onclick=()=>showFoot(true);
  initMotion();
  const query=new URLSearchParams(location.search);
@@ -638,7 +641,9 @@ async function load(){
  const upperArm=Object.hasOwn(humerusParts,focus);
  const landmark=items.find(item=>item.bonePart===focus&&focus!=='body'&&
   /^(Ilium|Ischium|Femur|Tibia|Fibula)\./.test(item.name)&&item.name.endsWith('.l'));
- if(focus==='fuss'||focus==='sprunggelenk'){
+ if(focus==='huefte'){
+  showHip();
+ }else if(focus==='fuss'||focus==='sprunggelenk'){
   showFoot(focus==='sprunggelenk');
  }else if(focus==='knie'){
   showKnee();

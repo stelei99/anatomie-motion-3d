@@ -304,7 +304,7 @@ function updateLigaments(poses){
   const start=item.anchors[0].clone().applyMatrix4(pose[from]);
   const end=item.anchors[1].clone().applyMatrix4(pose[to]);
   const lateral=axis?axis.clone():new THREE.Vector3(side==='l'?1:-1,0,0);
-  lateral.transformDirection(pose.shin);
+  lateral.transformDirection(from==='torso'?pose.torso:pose.shin);
   const middle=start.clone().lerp(end,.5);
   let curve;
   if(axis){

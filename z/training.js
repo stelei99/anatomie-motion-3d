@@ -293,13 +293,13 @@ function legGeometry(pose,model){
  if(model.leg==='knee'){
   const contact=new THREE.Vector3(.08,.125,-.04).applyMatrix4(pose.shin);
   // Keep the pulley in the plane of knee flexion when turning the thigh.
-  const plane=pose.thigh.clone().multiply(bend(90,.86,-.025));
+  const plane=pose.thigh.clone().multiply(bend(90,...hipAxis));
   const force=new THREE.Vector3(...model.pulley).applyMatrix4(plane).sub(contact).normalize();
   const axis=new THREE.Vector3().setFromMatrixColumn(plane,0);
   const arm=contact.clone().sub(knee).cross(force).dot(axis);
   return {angle:kneeAngle,pivot:knee,contact,force,arm};
  }
- const hip=new THREE.Vector3(.08,.86,-.025).applyMatrix4(pose.thigh);
+ const hip=hipCenter(1).applyMatrix4(pose.thigh);
  return {knee,hip,kneeAngle,hipAngle,kneeArm:knee.z-midfootZ,hipArm:midfootZ-hip.z};
 }
 function armGeometry(pose,model,side,mode){
@@ -520,7 +520,7 @@ function supportLoads(mode,pose,side,arm){
   loads.shoulder=Math.min(1,moment(shoulder).length()/.60);
  }
  if(deviation?.additional&&(mode==='row'||mode==='rowone'||mode==='cablepull')){
-  const hip=new THREE.Vector3(sign*.08,.86,-.025).applyMatrix4(pose.thigh);
+  const hip=hipCenter(sign).applyMatrix4(pose.thigh);
   loads.hip=Math.min(1,Math.abs(moment(hip).x)/.60);
  }
  return loads;

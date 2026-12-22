@@ -460,11 +460,11 @@ function matrices(side,mode,t,workingSide='l',example=null,leg=legSettings[mode]
  if(mode==='legExtension'||mode==='legCurl'){
   const progress=mode==='legCurl'?t:1-t;
   const angle=(5+85*progress)*rad;
-  torso=bend(leg.hip-90,.86,-.025);
-  thigh=bend(-90,.86,-.025);
+  torso=bend(leg.hip-90,...hipAxis);
+  thigh=bend(-90,...hipAxis);
   if(leg.turn){
    // Move the knee outward enough to clear the opposite foot during external rotation.
-   const hip=[sign*.08,.86,-.025];
+   const hip=hipCenter(sign).toArray();
    const spread=Math.max(0,leg.turn)*1.12;
    thigh.premultiply(pivot('Z',-sign*leg.turn,...hip));
    thigh.premultiply(pivot('Y',sign*spread,...hip));
@@ -473,8 +473,8 @@ function matrices(side,mode,t,workingSide='l',example=null,leg=legSettings[mode]
   kneeFlexion=angle/rad;
   foot=shin.clone();
  }else if(free){
-  torso=bend(a.lean||0,.86,-.025);
-  thigh=bend(-(a.hip||0),.86,-.025);
+  torso=bend(a.lean||0,...hipAxis);
+  thigh=bend(-(a.hip||0),...hipAxis);
   shin=thigh.clone().multiply(bend(flexion,...kneeCenter));
   foot=shin.clone().multiply(bend(footAngle,...ankleCenter));
  }else{
@@ -482,11 +482,11 @@ function matrices(side,mode,t,workingSide='l',example=null,leg=legSettings[mode]
   foot=bend(a.heel||0,.012,.104);
   shin=foot.clone().multiply(bend(-footAngle,...ankleCenter));
   thigh=shin.clone().multiply(bend(-flexion,...kneeCenter));
-  torso=thigh.clone().multiply(bend((a.lean||0)-(a.thigh||0),.86,-.025));
+  torso=thigh.clone().multiply(bend((a.lean||0)-(a.thigh||0),...hipAxis));
  }
  if(mode==='squat'||mode==='calf'){
   const ankle=new THREE.Vector3(sign*.08,...ankleCenter);
-  const hip=new THREE.Vector3(sign*.08,.86,-.025).applyMatrix4(thigh);
+  const hip=hipCenter(sign).applyMatrix4(thigh);
   const offset=sign*(leg.width-16)/200;
   // Rotate the whole foot trajectory so that the forefoot stays planted.
   const turn=pivot('Y',sign*leg.toes,sign*.08,.078,-.034);
@@ -494,12 +494,13 @@ function matrices(side,mode,t,workingSide='l',example=null,leg=legSettings[mode]
   foot.premultiply(turn);
   const shift=ankle.clone().applyMatrix4(foot).sub(ankle);
   const vertical=hip.y-ankle.y;
-  const angle=Math.asin(shift.x/vertical);
+  const lateral=hip.x-ankle.x;
+  const angle=Math.atan2(lateral,vertical)-Math.asin((lateral-shift.x)/Math.hypot(vertical,lateral));
   const spread=pivot('Z',angle/rad,...ankle.toArray());
   spread.elements[12]+=shift.x;
   spread.elements[14]+=shift.z;
   for(const segment of [shin,thigh])segment.premultiply(spread);
-  torso.elements[13]+=vertical*(Math.cos(angle)-1);
+  torso.elements[13]+=vertical*(Math.cos(angle)-1)+lateral*Math.sin(angle);
   torso.elements[14]+=shift.z;
  }
  const head=torso.clone().multiply(pivot('Y',a.turn||0,0,1.48,-.04));
