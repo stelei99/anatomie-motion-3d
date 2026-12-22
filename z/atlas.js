@@ -598,6 +598,7 @@ async function load(){
    item.meshes.push(mesh);
   }
   if(['Femur','Patella','Tibia'].includes(base))kneeBones.set(name,item.meshes[0].geometry);
+  if(/^(Rectus femoris|Vastus )/.test(base))trimQuadriceps(item);
   let structures=[item];
   if(base==='Hip bone')structures=pelvicRegions(item,side);
   if(base==='Tibia')structures=splitBone(item,side,tibiaParts,tibiaRegion);

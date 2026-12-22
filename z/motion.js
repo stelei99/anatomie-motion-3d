@@ -607,8 +607,7 @@ function weights(kind,x,y,z,name){
    if(y<.2)return ['foot','shin',smooth(y,.06,.14)];
    return ['shin','thigh',smooth(y,.405,.48)];
   case 'quad':
-   if(y<.44)return ['shin','kneecap',smooth(y,.38,.44)];
-   if(y<.65)return ['kneecap','thigh',smooth(y,.45,.6)];
+   if(y<.65)return ['kneecap','thigh',smooth(y,.455,.495)];
    return ['thigh','torso',smooth(y,.78,.9)];
   case 'leg':
    // Adductors span pelvis to femur. Their distal fibres never cross the knee.

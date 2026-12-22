@@ -154,6 +154,72 @@ function cartilageGeometry(source,patch){
  geometry.computeVertexNormals();
  return geometry;
 }
+// The source includes continuous distal slips in all four quadriceps meshes.
+// End them inside the shared attachment instead of drawing a second strap.
+function trimQuadriceps(item){
+ const central=/^(Rectus femoris|Vastus intermedius)/.test(item.name);
+ const cutoff=central ? .488 : .455;
+ const remap=new Map(),vertices=[];
+ for(const mesh of item.meshes){
+  const geometry=mesh.geometry;
+  const position=geometry.attributes.position;
+  const indices=geometry.index.array;
+  const faces=[];
+  for(let i=0;i<indices.length;i+=3){
+   const a=indices[i],b=indices[i+1],c=indices[i+2];
+   if(Math.max(position.getY(a),position.getY(b),position.getY(c))>=cutoff)faces.push(a,b,c);
+  }
+  geometry.setIndex(faces.map(i=>{
+   if(!remap.has(i)){
+    remap.set(i,remap.size);
+    vertices.push(position.getX(i),position.getY(i),position.getZ(i));
+   }
+   return remap.get(i);
+  }));
+ }
+ const shared=new THREE.Float32BufferAttribute(vertices,3);
+ for(const {geometry} of item.meshes){
+  geometry.setAttribute('position',shared);
+  geometry.deleteAttribute('normal');
+  geometry.computeVertexNormals();
+ }
+}
+const kneeExtensors=[];
+function updateExtensors(poses){
+ const across=new THREE.Vector3(),normal=new THREE.Vector3(),vertex=new THREE.Vector3();
+ for(const {item,side,upper,points} of kneeExtensors){
+  const {thigh,kneecap,shin}=poses[side];
+  const geometry=item.meshes[0].geometry;
+  const position=geometry.attributes.position;
+  const path=points.map((point,i)=>{
+   const frame=upper?(i<3?thigh:kneecap):(i<2?kneecap:shin);
+   return point.clone().applyMatrix4(frame);
+  });
+  const curve=upper ? new THREE.CubicBezierCurve3(...path) : new THREE.CatmullRomCurve3(path);
+  const axis=new THREE.Vector3(1,0,0).transformDirection(kneecap);
+  for(let row=0;row<=bandRows;row++){
+   const t=row/bandRows;
+   const center=curve.getPoint(t),tangent=curve.getTangent(t);
+   normal.crossVectors(tangent,axis).normalize();
+   across.crossVectors(normal,tangent);
+   const width=upper?16-4*t:11-2*t;
+   const depth=upper?4.5-1.5*t:2.4;
+   const taper=.32+.68*THREE.MathUtils.smoothstep(Math.min(t,1-t),0,.14);
+   for(let j=0;j<bandSides;j++){
+    const angle=2*Math.PI*j/bandSides;
+    const u=Math.cos(angle);
+    // Flatten the section and turn the margins back around the patella.
+    const rise=depth*Math.sin(angle)-(upper?3:1.6)*u*u;
+    vertex.copy(center).addScaledVector(across,.001*taper*width*u)
+     .addScaledVector(normal,.001*taper*rise);
+    position.setXYZ(row*bandSides+j,vertex.x,vertex.y,vertex.z);
+   }
+  }
+  position.needsUpdate=true;
+  geometry.computeVertexNormals();
+  geometry.boundingBox=geometry.boundingSphere=null;
+ }
+}
 function addKneeStructures(kneeBones){
  for(const side of ['l','r']){
   const sign=side==='l'?1:-1;
@@ -168,6 +234,18 @@ function addKneeStructures(kneeBones){
    items.push(item);
    scene.add(mesh);
    return item;
+  }
+  const tendon=register('Quadrizepssehne','Tendo musculi quadricipitis femoris','Sehnen',bandGeometry(),
+   'Bündelt den Zug der vier Quadrizepsköpfe und überträgt ihn auf den oberen Rand der Kniescheibe.');
+  const ligament=register('Kniescheibenband','Ligamentum patellae','Bänder',bandGeometry(),
+   'Verbindet die Spitze der Kniescheibe mit der Schienbeinrauigkeit und überträgt den Zug bei der Kniestreckung.');
+  ligament.key+=' patellasehne patellaband';
+  for(const item of [tendon,ligament]){
+   const upper=item===tendon;
+   const points=(upper?[[91,522,17],[84,499,19],[79,467,22],[85,458,11]]:
+    [[85,432,8],[85,423,9],[84,404,7],[84,392,2]]).map(point);
+   item.anchors=[points[0],points[3]];
+   kneeExtensors.push({item,side,upper,points});
   }
   for(const patch of cartilagePatches){
    const source=kneeBones.get(patch.bone+'.'+side);
@@ -216,6 +294,7 @@ function bandGeometry(){
  return geometry;
 }
 function updateLigaments(poses){
+ updateExtensors(poses);
  const across=new THREE.Vector3(),normal=new THREE.Vector3(),vertex=new THREE.Vector3();
  for(const {item,side,guides,width,depth,bow} of movingBands){
   const geometry=item.meshes[0].geometry;
@@ -256,7 +335,7 @@ function showKnee(){
  isolated=selected=null;
  const kneeItem=item=>item.passive||/^(Tibia|Fibula|Femur|Patella)\./.test(item.name);
  hidden=new Set(items.filter(item=>!kneeItem(item)||item.name.endsWith('.r')));
- layers=new Set(['Knochen','Bänder','Menisken','Gelenkknorpel']);
+ layers=new Set(['Knochen','Sehnen','Bänder','Menisken','Gelenkknorpel']);
  frame(.68);
  refresh();
  ui('view').scrollIntoView({block:'center'});
