@@ -145,15 +145,19 @@ ui('preset').onchange=()=>{
  endQuiz();
  refresh();
 };
+function revealItem(item){
+ hidden.delete(item);
+ for(const mesh of item.meshes)hidden.delete(mesh);
+}
 function refresh(){
- ui('preset').value=Object.keys(presets).find(key=>presets[key].length===layers.size&&presets[key].every(name=>layers.has(name)))||'';
+ ui('preset').value=hidden.size||isolated?'':Object.keys(presets).find(key=>presets[key].length===layers.size&&presets[key].every(name=>layers.has(name)))||'';
 
  const rowing=ui('exercise').value==='rowone';
  const softenFascia=layers.size>1&&!isolated;
 
  for(const item of items){
   for(const mesh of item.meshes){
-   mesh.visible=layers.has(mesh.name)&&!hidden.has(item)&&(!isolated||isolated===item);
+   mesh.visible=layers.has(mesh.name)&&!hidden.has(item)&&!hidden.has(mesh)&&(!isolated||isolated===item);
    mesh.material.emissive.setHex(0);
    const fascia=softenFascia&&mesh.name==='Faszien'&&item!==selected;
    const translucent=course?.muscle===item||fascia;
@@ -181,7 +185,14 @@ function refresh(){
   if(!visible.length)selected=null;
   else if(!visible.some(m=>m.name===selected.hit))selected.hit=visible[0].name;
  }
- for(const layer in colors)ui(layer).checked=layers.has(layer);
+ structureTree.sync();
+ for(const layer in colors){
+  const box=ui(layer);
+  box.checked=layers.has(layer);
+  box.indeterminate=box.checked&&items.some(item=>item.meshes.some(mesh=>
+   mesh.name===layer&&hidden.has(mesh)));
+  if(box.indeterminate)box.checked=false;
+ }
  ui('selection').textContent=selected?.label||'Struktur antippen oder suchen';
  const detail=document.createElement('small');
  detail.textContent=selected?[selected.latin,selected.hit].filter(Boolean).join(' · '):'Ziehen zum Drehen · Zwei Finger zum Zoomen und Verschieben';
@@ -206,7 +217,10 @@ for(const layer in colors){
  box.checked=defaults.includes(layer);
  box.onchange=()=>{
   remember();
-  if(box.checked)layers.add(layer);
+  if(box.checked){
+   layers.add(layer);
+   for(const item of items)for(const mesh of item.meshes)if(mesh.name===layer)hidden.delete(mesh);
+  }
   else layers.delete(layer);
   if(isolated&&!isolated.meshes.some(m=>layers.has(m.name)))isolated=null;
   refresh();
@@ -233,6 +247,7 @@ function clearView(){
  ui('hits').replaceChildren();
 }
 ui('reset').onclick=()=>{
+ if(area==='atlas')structureTree.reset();
  clearView();
  ui('exercise').value=area==='training'?'squat':'atlas';
  changeMode();
@@ -303,7 +318,7 @@ function search(){
    remember();
    selected=item;
    item.hit='';
-   hidden.delete(item);
+   revealItem(item);
    if(isolated)isolated=item;
    for(const mesh of item.meshes)layers.add(mesh.name);
    focusStructure(item);
@@ -598,6 +613,7 @@ async function load(){
  if(cursor!==data.length)throw Error('Unvollständige Geometrie');
  addKneeStructures();
  initTraining();
+ structureTree.init();
  initFasciaFocus();
  initMotion();
  const query=new URLSearchParams(location.search);

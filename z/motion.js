@@ -1162,8 +1162,11 @@ function setArea(next,requested){
  ui('quiz').open=area==='learn';
  ui('instructions').hidden=area!=='training';
  ui('instructions').open=matchMedia('(min-width:801px)').matches;
- ui('settings').open=area==='atlas';
- ui('finder').open=area==='atlas';
+ ui('structureTree').hidden=area!=='atlas';
+ ui('structureTree').open=area==='atlas';
+ if(area==='atlas')structureTree.reset();
+ ui('settings').open=false;
+ ui('finder').open=false;
  changeMode();
 }
 function initMotion(){

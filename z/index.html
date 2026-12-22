@@ -159,6 +159,28 @@ main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none
 #squatWidths button{flex:1}
 #analysis #adductorFocus{display:block;margin:10px 0}
 #adjustHint{display:block;margin:6px 0}
+#structureTree{border-top:1px solid #335368;margin-top:12px}
+#structureTree summary{color:#eaf7fd}
+.treeTools,.treeRow{display:flex;align-items:center;gap:6px}
+.treeTools{margin-bottom:8px}
+.treeTools input{width:0;flex:1}
+.treeTools button,.treeTools input,#structureRows{font-size:14px}
+.treeTools button{padding:9px 7px}
+#structureRows{max-height:49svh;overflow:auto;scrollbar-color:#426780 #0c2b40;overscroll-behavior:contain}
+.treeChildren{margin-left:12px;padding-left:7px;border-left:1px solid #335368}
+.treeRow{border-bottom:1px solid #1e4057}
+.treeRow button{border:0;background:transparent;text-align:left;flex:1;padding:9px 0;font-weight:600;min-height:40px}
+.treeRow button:hover,#structureRows label:hover{color:#ffdc5f}
+.treeRow [aria-expanded]::before{content:'▸';color:#9bc6dc;display:inline-block;width:15px}
+.treeRow [aria-expanded=true]::before{content:'▾';color:#ffcb05}
+.treeRow .treeOnly{flex:none;color:#a2e3ff;font-weight:400;padding:6px 9px}
+#structureRows label{display:flex;align-items:center;gap:6px;background:transparent;padding:5px 0;min-height:38px;overflow-wrap:anywhere}
+#structureRows input{width:19px;height:19px;flex:none;cursor:pointer;margin:5px}
+@media(max-width:800px) and (min-height:580px){
+ main:has(#structureTree[open]:not([hidden]))>section{position:sticky;top:0;z-index:2}
+ main:has(#structureTree[open]:not([hidden])) #view{height:36svh;min-height:190px}
+ #structureRows{max-height:32svh}
+}
 </style>
 <header><h1>Anatomie Motion 3D <b>· Z</b></h1><a href="../bewegungsanatomie.html">Bisherige Übungen</a></header>
 <nav id="areas" aria-label="Bereich">
@@ -263,6 +285,15 @@ main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none
 <div id="roleList"></div>
 <small>Dunklere Töne zeigen einen höheren geschätzten Trainingsfokus. Orange und Gold folgen dem Hebelarm des beteiligten Gelenks. Die individuelle Muskelaktivität kann abweichen.</small>
 </div>
+<details id="structureTree" hidden>
+<summary>Strukturen nach Körperregion</summary>
+<div class="treeTools">
+<input type="search" id="structureFilter" placeholder="Region oder Struktur" aria-label="Strukturbaum filtern">
+<button id="treeAll" aria-label="Alle Strukturen einblenden">Alle ein</button>
+<button id="treeNone" aria-label="Alle Strukturen ausblenden">Alle aus</button>
+</div>
+<div id="structureRows"></div>
+</details>
 <details id="settings">
 <summary>Ansicht und Einstellungen</summary>
 <select id="preset" aria-label="Anatomische Ansicht">
@@ -292,9 +323,10 @@ main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none
  placeAnalysis();
 </script>
 <script src="head-data.js?v=2"></script>
-<script src="training.js?v=38"></script>
+<script src="training.js?v=39"></script>
 <script src="contact.js?v=1"></script>
-<script src="motion.js?v=47"></script>
+<script src="motion.js?v=48"></script>
 <script src="study.js?v=2"></script>
-<script src="atlas.js?v=25"></script>
+<script src="structure-tree.js?v=1"></script>
+<script src="atlas.js?v=26"></script>
 </html>

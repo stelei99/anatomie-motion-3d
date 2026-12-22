@@ -194,7 +194,7 @@ function selectMuscle(base){
  const item=items.find(entry=>entry.name===base+'.'+ui('muscleSide').value);
  if(!item)return;
  remember();
- hidden.delete(item);
+ revealItem(item);
  layers.add('Muskeln');
  if(isolated)isolated=item;
  selected=item;
@@ -1089,7 +1089,7 @@ function alignRowSelection(){
   course.muscle=target;
  }
  if(isolated===selected)isolated=target;
- hidden.delete(target);
+ revealItem(target);
  selected=target;
  selected.hit='Muskeln';
 }
