@@ -503,7 +503,7 @@ function matrices(side,mode,t,workingSide='l',example=null,leg=legSettings[mode]
   for(const segment of Object.values(segments))segment.premultiply(supine);
  }
  // Keep sagittal angles independent of foot yaw and lateral stance width.
- if(mode==='calf')segments.plantarFlexion=footAngle*rad;
+ if(mode==='calf'||mode==='squat')segments.plantarFlexion=footAngle*rad;
  if(mode==='squat'||mode==='hinge')segments.hipFlexion=((a.lean||0)-(a.thigh||0))*rad;
  if(legControls[mode]===seatedControls)segments.hipFlexion=leg.hip*rad;
  return segments;
@@ -531,7 +531,12 @@ function binding(item){
  if(/^Humerus\./.test(name))return 'arm';
  if(/^Radius\./.test(name))return 'radius';
  if(/^Ulna\./.test(name))return 'forearm';
- if(max.y<.16)return 'foot';
+ if(max.y<.16){
+  if(/bursa of (lateral|medial) malleolus/i.test(name))return 'shin';
+  // Short ankle muscles and tendon sheaths also span the foot/shin joint.
+  if(!bone&&max.y>.06&&/fibularis tertius|tendon sheath|retinaculum|tendon of extensor digitorum longus/i.test(name))return 'calf';
+  return 'foot';
+ }
  if(max.y<.515&&min.y<.37)return bone?'shin':'calf';
  if((min.y<.79&&outer<.19)||/quadratus femoris|trochanteric|gluteus|piriformis|iliotibial|tensor fasciae|obturator|gemellus/i.test(name)){
   if(/vastus|rectus femoris/i.test(name))return 'quad';
@@ -689,6 +694,10 @@ function deform(bind,pose,motion,out){
  const armFlex=smooth(elbow,0,1.95);
  const legFlex=smooth(knee,0,1.95);
  const calfLift=smooth(ankle,0,.42);
+ // slide() already applies plantar flexion. Keep the remaining foot rotation
+ // at the heel and transfer it gradually to the shin along the Achilles.
+ const heelFrame=type==='achilles'
+  ? pose.foot.clone().multiply(bend(-ankle/rad,ankleY,ankleZ)).elements : null;
  const sign=bind.side==='l'?1:-1;
  const strain=THREE.MathUtils.clamp(fibreStrain(bind,pose,motion,sign),-.22,.24);
  const transverseGain=1/Math.sqrt(1-strain)-1;
@@ -723,8 +732,14 @@ function deform(bind,pose,motion,out){
     dx=(x-sign*(centerX+slope*(y-.28)))*gain;
     dz=(z-centerZ)*gain-.005*bulge;
    }
+   const heelWeight=heelFrame?1-smooth(y,.048,.134):0;
    for(let j=0;j<3;j++){
-    out[i+j]=m[j]*(x+dx)+m[j+4]*(height+ankleY)+m[j+8]*(depth+ankleZ+dz)+m[j+12];
+    const point=m[j]*(x+dx)+m[j+4]*(height+ankleY)+m[j+8]*(depth+ankleZ+dz)+m[j+12];
+    out[i+j]=point;
+    if(heelWeight){
+     const heel=heelFrame[j]*x+heelFrame[j+4]*(height+ankleY)+heelFrame[j+8]*(depth+ankleZ)+heelFrame[j+12];
+     out[i+j]+=heelWeight*(heel-point);
+    }
    }
    continue;
   }
@@ -790,7 +805,10 @@ function deform(bind,pose,motion,out){
 
 function bindItem(item){
  const kind=binding(item);
- const side=item.name.endsWith('.r')?'r':'l';
+ // Accessory meshes (.e4r, .er, …) use nonstandard side tags.
+ const accessory=/\.e\d*[lr]$/.test(item.name);
+ const right=accessory?item.meshes[0].geometry.boundingBox.max.x<0:item.name.endsWith('.r');
+ const side=right?'r':'l';
  const position=item.meshes[0].geometry.attributes.position;
  const groups=new Map();
  if(['neck','girdle','shoulder','limb','calf','leg','quad'].includes(kind)){
