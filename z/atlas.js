@@ -172,6 +172,113 @@ ui('preset').onchange=()=>{
  endQuiz();
  refresh();
 };
+// Estimated tissue boundaries on the original Z surfaces, in rest-pose mm.
+// Positive distances point toward the insertion. Mirror x for the right side.
+const insertionRegions={
+ 'Teres major muscle':{
+  label:'Sehne des großen Rundmuskels',latin:'Tendo musculi teretis majoris',
+  note:'Setzt am inneren Rand der Bizepssehnenrinne des Oberarmknochens an.',
+  distance:(x,y,z)=>.6*(x-162)+.8*(z+39)
+ },
+ 'Pectoralis minor muscle':{
+  label:'Sehne des kleinen Brustmuskels',latin:'Tendo musculi pectoralis minoris',
+  note:'Zieht zum Rabenschnabelfortsatz des Schulterblatts.',
+  distance:(x,y,z)=>.8*(y-1378)-.6*(z-5)
+ },
+ 'Gluteus minimus muscle':{
+  label:'Sehne des kleinen Gesäßmuskels',latin:'Tendo musculi glutei minimi',
+  note:'Setzt an der Vorderfläche des großen Rollhügels an.',
+  distance:(x,y)=>.42*(x-125)-.91*(y-871)
+ },
+ 'Piriformis muscle':{
+  label:'Piriformissehne',latin:'Tendo musculi piriformis',
+  note:'Zieht zum oberen Rand des großen Rollhügels.',
+  distance:(x,y,z)=>.8*(x-108)-.4*(y-873)+.45*(z+32)
+ },
+ 'Obturator externus':{
+  label:'Sehne des äußeren Hüftlochmuskels',latin:'Tendo musculi obturatorii externi',
+  note:'Verläuft hinter dem Schenkelhals zur Grube an der Innenseite des großen Rollhügels.',
+  distance:(x,y,z)=>.95*(x-84)-.3*(z+26)
+ }
+};
+
+function prepareInsertions(){
+ for(const item of items){
+  const base=item.name.replace(/\.[lr]$/,'');
+  if(!Object.hasOwn(insertionRegions,base))continue;
+  const {label,latin,note,distance}=insertionRegions[base];
+  const muscle=item.meshes[0];
+  const geometry=muscle.geometry;
+  const position=geometry.attributes.position;
+  const offsets=new Float32Array(position.count);
+  for(let i=0;i<position.count;i++){
+   offsets[i]=distance(Math.abs(position.getX(i))*1000,position.getY(i)*1000,position.getZ(i)*1000);
+  }
+  const fibres=[],insertion=[];
+  const indices=geometry.index.array;
+  for(let i=0;i<indices.length;i+=3){
+   const a=indices[i],b=indices[i+1],c=indices[i+2];
+   const target=offsets[a]+offsets[b]+offsets[c]>0?insertion:fibres;
+   target.push(a,b,c);
+  }
+  if(!fibres.length||!insertion.length)continue;
+  geometry.setIndex(fibres);
+  geometry.computeVertexNormals();
+  const surface=new THREE.BufferGeometry();
+  surface.setAttribute('position',position);
+  surface.setIndex(insertion);
+  surface.computeVertexNormals();
+  const region=atlasRegions.find(([,pattern])=>pattern.test(base))[0];
+  const part=registerPassive(item.name.slice(-1),region,label,latin,'Sehnen',surface,
+   note);
+  part.motionParent=item;
+  part.key+=' '+base.toLowerCase();
+
+  // Share the gradient across both selectable meshes, including live exercise colours.
+  const blend=new THREE.BufferAttribute(offsets,1);
+  const tendon=part.meshes[0];
+  for(const mesh of [muscle,tendon]){
+   mesh.geometry.setAttribute('insertionOffset',blend);
+   mesh.material.onBeforeCompile=shader=>{
+    shader.uniforms.muscleTint={value:muscle.material.color};
+    shader.uniforms.tendonTint={value:tendon.material.color};
+    shader.vertexShader='attribute float insertionOffset; varying float offsetMM;\n'+
+     shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n offsetMM = insertionOffset;');
+    shader.fragmentShader='uniform vec3 muscleTint, tendonTint; varying float offsetMM;\n'+
+     shader.fragmentShader.replace('#include <color_fragment>',
+      '#include <color_fragment>\n diffuseColor.rgb = mix(muscleTint, tendonTint, smoothstep(-6.0, 6.0, offsetMM));');
+   };
+  }
+ }
+}
+
+// Shared tendons stay independent tree entries and retain their own motion.
+// Only muscle-specific views expand a muscle to its complete visible course.
+function linkTendons(){
+ const byName=new Map(items.map(item=>[item.name,item]));
+ for(const side of ['.l','.r']){
+  function link(muscles,tendon){
+   const part=byName.get(tendon+side);
+   for(const base of muscles){
+    const muscle=byName.get(base+side);
+    (muscle.tendons??=new Set()).add(part);
+   }
+  }
+  link(quadriceps,'Tendo musculi quadricipitis femoris');
+  link(['Medial head of gastrocnemius','Lateral head of gastrocnemius','Soleus muscle'],'Calcaneal tendon');
+  link(['Extensor digitorum longus'],'Tendon of extensor digitorum longus');
+  link(['Short head of biceps brachii'],'Tendo distalis musculi bicipitis brachii');
+ }
+ for(const item of items){
+  if(item.motionParent)(item.motionParent.tendons??=new Set()).add(item);
+ }
+}
+function withTendons(item){
+ return item.tendons?[item,...item.tendons]:[item];
+}
+function revealCourse(item){
+ for(const part of withTendons(item))revealItem(part);
+}
 function revealItem(item){
  hidden.delete(item);
  for(const mesh of item.meshes)hidden.delete(mesh);
@@ -186,7 +293,7 @@ function refresh(){
 
  for(const item of items){
   for(const mesh of item.meshes){
-   mesh.visible=layers.has(mesh.name)&&!hidden.has(item)&&!hidden.has(mesh)&&(!isolated||isolated===item);
+   mesh.visible=layers.has(mesh.name)&&!hidden.has(item)&&!hidden.has(mesh)&&(!isolated||isolated===item||isolated.tendons?.has(item)===true);
    mesh.material.emissive.setHex(0);
    const soleDetail=item.base==='Plantar aponeurosis'&&!layers.has('Muskeln');
    const fascia=softenFascia&&!soleDetail&&mesh.name==='Faszien'&&item!==selected;
@@ -265,7 +372,12 @@ for(const layer in colors){
  label.append(box,layer);
  ui('layers').append(label);
 }
-ui('solo').onclick=()=>{remember();isolated=isolated?null:selected;refresh()};
+ui('solo').onclick=()=>{
+ remember();
+ isolated=isolated?null:selected;
+ if(isolated&&layers.has('Sehnen'))revealCourse(isolated);
+ refresh();
+};
 ui('hide').onclick=()=>{remember();hidden.add(selected);isolated=selected=null;refresh()};
 ui('undo').onclick=()=>{
  ({layers,hidden,selected,isolated,course}=stack.pop());
@@ -319,8 +431,8 @@ canvas.onpointerup=e=>{
 };
 function focusStructure(item){
  const bounds=new THREE.Box3();
- for(const mesh of item.meshes){
-  if(!item.motionParent){
+ for(const part of withTendons(item))for(const mesh of part.meshes){
+  if(!part.motionParent){
    bounds.expandByObject(mesh);
    continue;
   }
@@ -372,9 +484,9 @@ function search(){
    remember();
    selected=item;
    item.hit='';
-   revealItem(item);
+   revealCourse(item);
    if(isolated)isolated=item;
-   for(const mesh of item.meshes)layers.add(mesh.name);
+   for(const part of withTendons(item))for(const mesh of part.meshes)layers.add(mesh.name);
    focusStructure(item);
    hits.replaceChildren();
    ui('search').value='';
@@ -682,7 +794,9 @@ async function load(){
  prepareCuff();
  addElbows(jointBones);
  addSpine();
+ prepareInsertions();
  initTraining();
+ linkTendons();
  structureTree.init();
  initFasciaFocus();
  ui('footView').onclick=()=>showFoot();

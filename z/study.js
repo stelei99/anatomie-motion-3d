@@ -363,7 +363,8 @@ function addCourseButton(panel,muscle){
   remember();
   isolated=null;
   layers=new Set(['Knochen','Muskeln','Sehnen']);
-  hidden=new Set(items.filter(item=>item!==muscle&&!item.meshes.some(mesh=>mesh.name==='Knochen')));
+  hidden=new Set(items.filter(item=>!item.meshes.some(mesh=>mesh.name==='Knochen')));
+  revealCourse(muscle);
   course=targets;
   course.muscle=muscle;
   refresh();

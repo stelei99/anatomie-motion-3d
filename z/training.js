@@ -12,6 +12,8 @@ muscle('Brachialis muscle','Oberarmmuskel','Untere Hälfte der Oberarmvorderseit
 muscle('Brachioradialis muscle','Oberarmspeichenmuskel','Äußerer Oberarmrand oberhalb des Ellenbogens','Speiche nahe dem Handgelenk','Unterstützt die Ellenbogenbeugung besonders im neutralen Griff.');
 muscle('Subscapularis muscle','Unterschulterblattmuskel','Vorderfläche des Schulterblatts in der Fossa subscapularis','Kleiner Oberarmhöcker','Dreht den Oberarm nach innen und stabilisiert den Oberarmkopf.');
 muscle('Teres minor muscle','Kleiner Rundmuskel','Äußerer Rand des Schulterblatts','Großer Oberarmhöcker, untere Fläche','Dreht den Oberarm nach außen und stabilisiert den Oberarmkopf.');
+muscle('Pectoralis minor muscle','Kleiner Brustmuskel','Dritte bis fünfte Rippe','Rabenschnabelfortsatz des Schulterblatts','Zieht das Schulterblatt nach vorn und unten.');
+muscle('Obturator externus','Äußerer Hüftlochmuskel','Außenseite der Hüftlochmembran und angrenzendes Scham- und Sitzbein','Grube an der Innenseite des großen Rollhügels','Dreht den Oberschenkel nach außen und stabilisiert das Hüftgelenk.');
 muscle('Teres major muscle','Großer Rundmuskel','Rückseite des unteren Schulterblattwinkels','Leiste des kleinen Oberarmhöckers am inneren Rand der Bizepssehnenrinne','Zieht den Oberarm nach hinten und zum Rumpf und dreht ihn nach innen.');
 muscle('Infraspinatus muscle','Untergrätenmuskel','Schulterblatt unterhalb der Schulterblattgräte','Großer Oberarmhöcker, mittlere Fläche','Dreht den Arm nach außen und zentriert den Oberarmkopf.');
 muscle('Supraspinatus muscle','Obergrätenmuskel','Schulterblatt oberhalb der Schulterblattgräte','Großer Oberarmhöcker, obere Fläche','Hilft beim seitlichen Armheben und stabilisiert die Schulter.');
@@ -194,7 +196,7 @@ function selectMuscle(base){
  const item=items.find(entry=>entry.name===base+'.'+ui('muscleSide').value);
  if(!item)return;
  remember();
- revealItem(item);
+ revealCourse(item);
  layers.add('Muskeln');
  if(isolated)isolated=item;
  selected=item;
@@ -1082,14 +1084,14 @@ function alignRowSelection(){
  if(!target||target===selected||target.role<0)return;
  if(course?.muscle===selected){
   // Mirror the isolated muscle and its attachment regions together.
-  hidden.add(selected);
+  for(const part of withTendons(selected))hidden.add(part);
   course=new Map([...course].map(([bone,type])=>[
    items.find(item=>item.name===bone.base+'.'+ui('rowSide').value),type
   ]).filter(([bone])=>bone));
   course.muscle=target;
  }
  if(isolated===selected)isolated=target;
- revealItem(target);
+ revealCourse(target);
  selected=target;
  selected.hit='Muskeln';
 }
@@ -1197,6 +1199,8 @@ const attachmentLinks=[
  ['Femur.major','Ansatz','Gluteus medius muscle'],
  ['Femur.major','Ansatz','Gluteus minimus muscle'],
  ['Femur.major','Ansatz','Piriformis muscle'],
+ ['Femur.major','Ansatz in der Rollhügelgrube','Obturator externus'],
+ ['Scapula.coracoid','Ansatz','Pectoralis minor muscle'],
  ['Femur.major','Ursprung','Vastus lateralis muscle'],
  ['Femur.minor','Ansatz','Iliacus muscle'],
  ['Femur.minor','Ansatz','Psoas major'],
@@ -1221,6 +1225,7 @@ function showAttachment(bone,muscle,target){
  layers=new Set(['Knochen','Muskeln','Sehnen']);
  hidden=new Set(items.filter(item=>item!==muscle&&item!==bone&&
   (hidden.has(item)||!item.meshes.some(mesh=>mesh.name==='Knochen'))));
+ revealCourse(muscle);
  selected=target;
  target.hit=target===bone?'Knochen':'Muskeln';
  refresh();

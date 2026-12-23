@@ -577,7 +577,13 @@ function binding(item){
  return 'torso';
 }
 const smooth=THREE.MathUtils.smoothstep;
-function weights(kind,x,y,z,name){
+function weights(kind,x,y,z,name,offset){
+ // The deep hip rotators run across the joint, so height alone cannot
+ // distinguish their pelvic origin from their femoral insertion.
+ if(offset!==undefined){
+  if(kind==='leg')return ['torso','thigh',smooth(offset,-52,3)];
+  if(kind==='shoulder')return ['scapula','arm',smooth(offset,-42,5)];
+ }
  if(kind==='girdle'){
   const lateral=Math.abs(x);
   if(name.startsWith('Serratus'))return ['torso','scapula',1-smooth(z,-.093,-.035)];
@@ -842,15 +848,19 @@ function bindItem(item){
  const position=item.meshes[0].geometry.attributes.position;
  const groups=new Map();
  if(['neck','girdle','shoulder','limb','calf','leg','quad'].includes(kind)){
+  const offsets=item.meshes[0].geometry.attributes.insertionOffset;
   for(let i=0;i<position.count;i++){
-   const [from,to,weight]=weights(kind,position.getX(i),position.getY(i),position.getZ(i),item.name);
+   const [from,to,weight]=weights(kind,position.getX(i),position.getY(i),position.getZ(i),item.name,offsets?.getX(i));
    if(!groups.has(from))groups.set(from,{from,to,indices:[],factors:[]});
    const group=groups.get(from);
    group.indices.push(i*3);
    group.factors.push(weight);
   }
  }
- const meshes=item.meshes.concat(item.shoulderTendon?.meshes||[],item.distalTendon?.meshes||[]);
+ const meshes=item.meshes.slice();
+ for(const part of item.tendons||[]){
+  if(part.motionParent===item)meshes.push(...part.meshes);
+ }
  for(const mesh of meshes)mesh.matrixAutoUpdate=false;
  binds.push({item,meshes,side,kind,position,profile:profileFor(item,position),rest:groups.size?position.array.slice():null,groups:[...groups.values()]});
 }

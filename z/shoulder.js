@@ -265,7 +265,7 @@ function showCuff(){
  ui('focus').value='Rotatorenmanschette';
  isolated=selected=null;
  layers=new Set(['Knochen','Muskeln','Sehnen','Schleimbeutel','Kapseln']);
- const keep=item=>item.cuffLayer||item.shoulderTendon||/^(Scapula|Humerus|Clavicle)\./.test(item.name);
+ const keep=item=>item.cuffLayer||(item.motionParent??item).shoulderTendon||/^(Scapula|Humerus|Clavicle)\./.test(item.name);
  hidden=new Set(items.filter(item=>!item.name.endsWith('.l')||!keep(item)));
  frame();
  refresh();
