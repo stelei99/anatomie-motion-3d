@@ -172,7 +172,8 @@ function showElbow(){
  ui('focus').value='Ellenbogengelenk';
  isolated=selected=null;
  layers=new Set(['Knochen','Sehnen','Muskeln','Kapseln','Bänder','Gelenkknorpel','Schleimbeutel']);
- const keep=i=>i.elbowJoint||/^(Humerus|Radius|Ulna|Long head of biceps brachii|Short head of biceps brachii)\./.test(i.name);
+ // Include both separately selectable tendons when showing the biceps.
+ const keep=i=>i.elbowJoint||/^(Humerus|Radius|Ulna|Long head of biceps brachii|Short head of biceps brachii)\./.test((i.motionParent??i).name);
  hidden=new Set(items.filter(i=>!i.name.endsWith('.l')||!keep(i)));
  frame();
  refresh();
