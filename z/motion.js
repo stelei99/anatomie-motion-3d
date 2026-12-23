@@ -535,7 +535,7 @@ function matrices(side,mode,t,workingSide='l',example=null,leg=legSettings[mode]
  return segments;
 }
 function posedPoint(key,point){
- const part={Kopf:'head',Schulter:'scapula',Schultergelenk:'scapula',Rotatorenmanschette:'scapula',Ellenbogen:'arm',Ellenbogengelenk:'arm',Hand:'hand',Knie:'kneecap',Fuß:'foot',Sprunggelenk:'shin'}[key]||'torso';
+ const part={Kopf:'head',Schulter:'scapula',Schultergelenk:'scapula',Rotatorenmanschette:'scapula',Ellenbogen:'arm',Ellenbogengelenk:'arm',Hand:'hand',Oberschenkel:'thigh',Unterschenkel:'shin',Knie:'kneecap',Fuß:'foot',Sprunggelenk:'shin'}[key]||'torso';
  return poses.l?point.clone().applyMatrix4(poses.l[part]):point.clone();
 }
 // Classify whole bones rigidly. Soft tissues share the adjacent segment transforms.

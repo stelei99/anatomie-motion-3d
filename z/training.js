@@ -51,6 +51,15 @@ muscle('Piriformis muscle','Birnenförmiger Muskel','Vorderfläche des Kreuzbein
 const hipFlexorInsertion='Kleiner Rollhügel über die gemeinsame Sehne des Iliopsoas';
 muscle('Iliacus muscle','Darmbeinmuskel','Darmbeingrube an der Innenseite des Beckens',hipFlexorInsertion,'Beugt die Hüfte und hebt den Oberschenkel an.');
 muscle('Psoas major','Großer Lendenmuskel','Unterster Brustwirbel und Lendenwirbelsäule',hipFlexorInsertion,'Beugt die Hüfte und unterstützt die Stabilisierung der Lendenwirbelsäule.');
+muscle('Pectineus muscle','Kammmuskel','Oberer Schambeinast am Schambeinkamm (Pecten ossis pubis)','Kammlinie unterhalb des kleinen Rollhügels','Beugt die Hüfte und führt den Oberschenkel zur Körpermitte.');
+muscle('(Adductor minimus)','Kleinster Adduktor','Unterer Schambeinast','Oberer Abschnitt der rauen Linie am Oberschenkelknochen','Unterstützt das Heranführen des Beins. Im Modell ist dieser obere Anteil des großen Adduktors separat dargestellt.');
+muscle('Plantaris muscle','Fußsohlenmuskel','Äußere Knochenleiste oberhalb des Kniegelenks','Innenseite des Fersenbeins neben der Achillessehne','Unterstützt die Kniebeugung und das Anheben der Ferse geringfügig.');
+muscle('Fibularis brevis muscle','Kurzer Wadenbeinmuskel','Untere zwei Drittel der Außenseite des Wadenbeins','Basis des fünften Mittelfußknochens','Hebt den äußeren Fußrand und unterstützt das Heben der Ferse.');
+muscle('Fibularis tertius muscle','Dritter Wadenbeinmuskel','Vorderseite des unteren Wadenbeins','Fußrücken an der Basis des fünften Mittelfußknochens','Hebt den Vorfuß und den äußeren Fußrand.');
+muscle('Flexor hallucis longus','Langer Großzehenbeuger','Untere zwei Drittel der Wadenbeinrückseite und Zwischenknochenmembran','Unterseite des Großzehenendglieds','Beugt die Großzehe und hilft beim Abdrücken vom Boden.');
+muscle('Extensor hallucis longus','Langer Großzehenstrecker','Vorderseite des mittleren Wadenbeins und Zwischenknochenmembran','Oberseite des Großzehenendglieds','Streckt die Großzehe und hilft, den Vorfuß zu heben.');
+muscle('Flexor digitorum longus','Langer Zehenbeuger','Rückseite des Schienbeins unterhalb der Schollenmuskellinie','Unterseite der Endglieder der Zehen 2–5','Beugt die vier kleinen Zehen und unterstützt das Fußgewölbe.');
+muscle('Extensor digitorum longus','Langer Zehenstrecker','Äußerer Schienbeinknorren, vorderes Wadenbein und Zwischenknochenmembran','Über die Strecksehnen an den Mittel- und Endgliedern der Zehen 2–5','Streckt die vier kleinen Zehen und hebt den Vorfuß.');
 const shin='Kniescheibe und über das Kniescheibenband zur Schienbeinrauigkeit';
 muscle('Rectus femoris muscle','Gerader Oberschenkelmuskel','Vorderer unterer Darmbeinstachel und oberer Hüftpfannenrand',shin,'Streckt das Knie und beugt die Hüfte.');
 muscle('Vastus lateralis muscle','Äußerer breiter Oberschenkelmuskel','Großer Rollhügel und äußere Lippe der rauen Linie am Oberschenkel',shin,'Streckt das Knie.');
@@ -1223,7 +1232,71 @@ function cartilageLinks(muscle,relation,first,centres){
   return ['Costal cartilage of '+rib+' rib',relation,muscle,[...centre,13,9,8]];
  });
 }
+// The toe coordinates refer to the bases of the middle phalanx and both surfaces of the distal phalanx.
+const toeAttachments=[
+ ['second',[100,19,112],[102,17,127],[104,10,127]],
+ ['third',[115,17,106],[119,16,120],[119,10,121]],
+ ['fourth',[129,16,95],[132,17,107],[132,9,107]],
+ ['fifth',[140,14,82],[142,15,88],[141,10,88]]
+];
 const attachmentLinks=[
+ ['Ilium.body','Ursprung am oberen Pfannenrand','Rectus femoris muscle',[99,899,-2,10,7,13]],
+ ['Femur.body','Ursprung außen an der rauen Linie','Vastus lateralis muscle',[105,687,-16,11,101,7]],
+ ['Femur.body','Ursprung innen an der rauen Linie','Vastus medialis muscle',[93,664,-14,12,120,8]],
+ ['Femur.body','Ursprung am vorderen Schaft','Vastus intermedius muscle',[106,693,9,17,107,9]],
+ ['Femur.body','Ursprung an der äußeren Leiste','Short head of biceps femoris',[96,601,-19,10,102,9]],
+ ['Pubis','Ursprung','Gracilis muscle',[16,826,26,10,14,18]],
+ ['Pubis','Ursprung','Pectineus muscle',[35,858,41,20,8,10]],
+ ['Femur.body','Ansatz an der Kammlinie','Pectineus muscle',[97,751,-6,8,22,9]],
+ ['Pubis','Ursprung','Adductor longus',[16,841,47,10,9,9]],
+ ['Femur.body','Ansatz an der rauen Linie','Adductor longus',[91,637,-15,10,58,7]],
+ ['Pubis','Ursprung','Adductor brevis',[17,833,36,9,10,10]],
+ ['Femur.body','Ansatz an der rauen Linie','Adductor brevis',[100,718,-15,9,40,9]],
+ ['Pubis','Ursprung','(Adductor minimus)',[19,821,17,8,9,11]],
+ ['Femur.body','Ansatz','(Adductor minimus)',[101,749,-15,10,25,9]],
+ ['Pubis','Ursprung am unteren Schambeinast','Adductor magnus',[22,817,15,9,9,11]],
+ ['Ischium.body','Ursprung am Sitzbeinast','Adductor magnus',[31,807,-9,12,8,13]],
+ ['Femur.body','Ansatz an der rauen Linie','Adductor magnus',[96,642,-17,13,137,9]],
+ ['Femur.femurmedial','Ansatz am Adduktorenhöcker','Adductor magnus',[39,473,-30,8,8,9]],
+
+ ['Tibia.body','Ansatz oberhalb der Schollenmuskellinie','Popliteus muscle',[71,392,-48,19,14,12]],
+ ['Tibia.body','Ursprung an der Schollenmuskellinie','Soleus muscle',[76,353,-36,16,30,8]],
+ ['Fibula.body','Ursprung','Soleus muscle',[109,354,-51,9,39,7]],
+ ['Femur.body','Ursprung','Plantaris muscle',[97,490,-32,9,12,9]],
+ ['Calcaneus','Ansatz','Plantaris muscle',[61,40,-82,6,9,7]],
+ ['Tibia.body','Ursprung','Tibialis anterior muscle',[90,306,-15,9,80,10]],
+ ['Medial cuneiform bone','Ansatz','Tibialis anterior muscle',[61,46,16,6,9,8]],
+ ['First metatarsal bone','Ansatz','Tibialis anterior muscle',[63,39,31,6,8,7]],
+ ['Tibia.body','Ursprung','Tibialis posterior muscle',[82,280,-32,9,64,7]],
+ ['Fibula.body','Ursprung','Tibialis posterior muscle',[103,282,-47,7,68,6]],
+ ['Navicular bone','Hauptansatz','Tibialis posterior muscle',[58,54,-3,8,7,8]],
+ ['Medial cuneiform bone','Ansatz','Tibialis posterior muscle',[69,39,9,7,6,8]],
+ ['Intermediate cuneiform bone','Ansatz über Sehnenzüge','Tibialis posterior muscle',[82,49,10,6,6,7]],
+ ['Lateral cuneiform bone','Ansatz über Sehnenzüge','Tibialis posterior muscle',[93,42,7,6,6,7]],
+ ['Cuboid bone','Ansatz über Sehnenzüge','Tibialis posterior muscle',[92,34,-8,7,7,7]],
+ ['Second metatarsal bone','Ansatz über Sehnenzüge','Tibialis posterior muscle',[86,42,23,6,7,7]],
+ ['Third metatarsal bone','Ansatz über Sehnenzüge','Tibialis posterior muscle',[96,36,19,6,7,7]],
+ ['Fourth metatarsal bone','Ansatz über Sehnenzüge','Tibialis posterior muscle',[104,31,11,6,7,7]],
+ ['Fibula.body','Ursprung','Fibularis longus muscle',[114,329,-43,6,62,7]],
+ ['Medial cuneiform bone','Ansatz','Fibularis longus muscle',[76,40,20,6,8,8]],
+ ['First metatarsal bone','Ansatz','Fibularis longus muscle',[75,34,29,7,7,7]],
+ ['Fibula.body','Ursprung','Fibularis brevis muscle',[109,225,-46,6,90,8]],
+ ['Fifth metatarsal bone','Ansatz','Fibularis brevis muscle',[115,31,-7,7,7,8]],
+ ['Fibula.body','Ursprung','Fibularis tertius muscle',[101,145,-43,6,42,6]],
+ ['Fifth metatarsal bone','Ansatz','Fibularis tertius muscle',[112,39,5,7,5,8]],
+ ['Fibula.body','Ursprung','Flexor hallucis longus',[103,211,-54,7,84,6]],
+ ['Distal phalanx of first finger of foot','Ansatz','Flexor hallucis longus',[79,11,112,7,4,5]],
+ ['Fibula.body','Ursprung','Extensor hallucis longus',[104,239,-40,6,55,6]],
+ ['Distal phalanx of first finger of foot','Ansatz','Extensor hallucis longus',[79,20,112,7,4,5]],
+ ['Tibia.body','Ursprung','Flexor digitorum longus',[72,261,-32,8,73,6]],
+ ['Tibia.tibialateral','Ursprung','Extensor digitorum longus',[108,411,-23,8,10,10]],
+ ['Fibula.body','Ursprung','Extensor digitorum longus',[108,300,-38,7,88,6]],
+ ...toeAttachments.flatMap(([toe,middle,dorsal,plantar])=>[
+  ['Middle phalanx of '+toe+' finger of foot','Ansatz','Extensor digitorum longus',[...middle,4,3,4]],
+  ['Distal phalanx of '+toe+' finger of foot','Ansatz','Extensor digitorum longus',[...dorsal,4,2.5,4]],
+  ['Distal phalanx of '+toe+' finger of foot','Ansatz','Flexor digitorum longus',[...plantar,4,2.5,4]]
+ ]),
+
  ['Pubis','Ursprung','Rectus abdominis muscle',[12,854,52,13,9,8]],
  ['Xiphoid process','Ansatz','Rectus abdominis muscle',[5,1228,107,7,9,6]],
  ...cartilageLinks('Rectus abdominis muscle','Ansatz',5,[[52,1253,104],[44,1237,109],[31,1225,108]]),

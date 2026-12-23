@@ -5,9 +5,13 @@ const defaults = Object.keys(colors).slice(0,3);
 const regions = {
  Ganzkörper:[0,.86,1.96], Kopf:[0,1.55,.48], Schultergürtel:[0,1.37,.68], Schulter:[.16,1.37,.46], Rotatorenmanschette:[.151,1.367,.207,-.028], Schultergelenk:[.16,1.384,.145,-.026],
  Ellenbogen:[.22,1.10,.42], Ellenbogengelenk:[.22,1.095,.148,-.03], Hand:[.28,.77,.36], Brust:[0,1.27,.68],
- Bauch:[0,1.06,.59,.05], Rücken:[0,1.2,.88], Wirbelsäule:[0,1.21,.79,-.04], Halswirbelsäule:[0,1.495,.165,-.03], Brustwirbelsäule:[0,1.28,.405,-.055], Lendenwirbelsäule:[0,1.036,.24,-.025], Becken:[0,.90,.44], 'Hüfte und Gesäß':[0,.87,.62], Hüftgelenk:[.084,.861,.19], Knie:[.09,.45,.4], Fuß:[.10,.11,.4], Sprunggelenk:[.078,.075,.165]
+ Bauch:[0,1.06,.59,.05], Rücken:[0,1.2,.88], Wirbelsäule:[0,1.21,.79,-.04], Halswirbelsäule:[0,1.495,.165,-.03], Brustwirbelsäule:[0,1.28,.405,-.055], Lendenwirbelsäule:[0,1.036,.24,-.025], Becken:[0,.90,.44], 'Hüfte und Gesäß':[0,.87,.62], Hüftgelenk:[.084,.861,.19], Oberschenkel:[.09,.65,.66], Unterschenkel:[.09,.255,.61], Knie:[.09,.45,.4], Fuß:[.10,.11,.4], Sprunggelenk:[.078,.075,.165]
 };
 const german = {
+ 'Navicular bone':'Kahnbein des Fußes','Medial cuneiform bone':'Inneres Keilbein',
+ 'Intermediate cuneiform bone':'Mittleres Keilbein','Lateral cuneiform bone':'Äußeres Keilbein','Cuboid bone':'Würfelbein',
+ 'Second metatarsal bone':'Zweiter Mittelfußknochen','Third metatarsal bone':'Dritter Mittelfußknochen','Fourth metatarsal bone':'Vierter Mittelfußknochen',
+ 'First metatarsal bone':'Erster Mittelfußknochen','Fifth metatarsal bone':'Fünfter Mittelfußknochen',
  'Inguinal ligament':'Leistenband','Linea alba':'Weiße Linie (Linea alba)','Xiphoid process':'Schwertfortsatz',
  'Occipital bone':'Hinterhauptbein',
  'Calcaneal tendon':'Achillessehne',
@@ -48,6 +52,11 @@ function draw(){
  requestAnimationFrame(()=>{pending=false;renderer.render(scene,camera)});
 }
 controls.addEventListener('change',draw);
+for(const [index,toe] of ['first',...toeAttachments.map(row=>row[0])].entries()){
+ const digit=index===0?'Großzehe':(index+1)+'. Zehe';
+ german['Distal phalanx of '+toe+' finger of foot']='Endglied · '+digit;
+ if(index>0)german['Middle phalanx of '+toe+' finger of foot']='Mittelglied · '+digit;
+}
 for(const label in regions)ui('focus').add(new Option(label,label));
 function aim(target,height,angle,elevation=0){
  controls.target.copy(target);
@@ -56,9 +65,22 @@ function aim(target,height,angle,elevation=0){
  controls.update();
  draw();
 }
+const courseViews={
+ latissimus:['Rücken','Latissimus dorsi muscle'],
+ bauch:['Bauch','Rectus abdominis muscle'],
+ gluteus:['Hüfte und Gesäß','Gluteus maximus muscle',2.78],
+ quadrizeps:['Oberschenkel','Rectus femoris muscle',.35],
+ adduktoren:['Oberschenkel','Adductor magnus',2.92],
+ beinbeuger:['Oberschenkel','Long head of biceps femoris',2.8],
+ wade:['Unterschenkel','Medial head of gastrocnemius',Math.PI]
+};
 let followPoint=null;
 function frame(angle){
  const key = ui('focus').value;
+ if(angle===undefined&&course?.muscle){
+  const view=Object.values(courseViews).find(([region,base])=>region===key&&base===course.muscle.base);
+  if(view)angle=view[2];
+ }
  ui('cuffTools').hidden=key!=='Rotatorenmanschette';
  ui('capsuleTools').hidden=key!=='Schultergelenk'&&key!=='Ellenbogengelenk';
  ui('spineTools').hidden=!key.endsWith('säule');
@@ -901,17 +923,13 @@ async function load(){
   showHip();
  }else if(focus==='fuss'||focus==='sprunggelenk'){
   showFoot(focus==='sprunggelenk');
- }else if(['latissimus','bauch','gluteus'].includes(focus)){
-  const [region,name]={
-   latissimus:['Rücken','Latissimus dorsi muscle'],
-   bauch:['Bauch','Rectus abdominis muscle'],
-   gluteus:['Hüfte und Gesäß','Gluteus maximus muscle']
-  }[focus];
+ }else if(Object.hasOwn(courseViews,focus)){
+  const [region,name]=courseViews[focus];
   ui('focus').value=region;
   selected=items.find(item=>item.name===name+'.l');
   selected.hit='Muskeln';
   showCourse(selected,courseTargets(selected));
-  frame(focus==='gluteus'?2.78:undefined);
+  frame();
  }else if(focus==='knie'){
   showKnee();
  }else if(landmark){
