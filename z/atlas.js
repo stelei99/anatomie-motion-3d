@@ -4,7 +4,7 @@ const colors = {Muskeln:0xc55354, Knochen:0xead9b8, Sehnen:0xf2e6dc, Bänder:0xd
 const defaults = Object.keys(colors).slice(0,3);
 const regions = {
  Ganzkörper:[0,.86,1.96], Kopf:[0,1.55,.48], Schultergürtel:[0,1.37,.68], Schulter:[.16,1.37,.46], Rotatorenmanschette:[.151,1.367,.207,-.028], Schultergelenk:[.16,1.384,.145,-.026],
- Ellenbogen:[.22,1.10,.42], Hand:[.28,.77,.36], Brust:[0,1.27,.68],
+ Ellenbogen:[.22,1.10,.42], Ellenbogengelenk:[.22,1.095,.148,-.03], Hand:[.28,.77,.36], Brust:[0,1.27,.68],
  Rücken:[0,1.2,.88], Wirbelsäule:[0,1.21,.79,-.04], Halswirbelsäule:[0,1.495,.165,-.03], Brustwirbelsäule:[0,1.28,.405,-.055], Lendenwirbelsäule:[0,1.036,.24,-.025], Becken:[0,.90,.44], 'Hüfte und Gesäß':[0,.87,.62], Hüftgelenk:[.084,.861,.19], Knie:[.09,.45,.4], Fuß:[.10,.11,.4], Sprunggelenk:[.078,.075,.165]
 };
 const german = {
@@ -58,12 +58,13 @@ let followPoint=null;
 function frame(angle){
  const key = ui('focus').value;
  ui('cuffTools').hidden=key!=='Rotatorenmanschette';
- ui('capsuleTools').hidden=key!=='Schultergelenk';
+ ui('capsuleTools').hidden=key!=='Schultergelenk'&&key!=='Ellenbogengelenk';
  ui('spineTools').hidden=!key.endsWith('säule');
  const [x,y,h,depth] = regions[key];
  followPoint=key==='Ganzkörper'?null:new THREE.Vector3(x,y,depth??(key==='Sprunggelenk'?-.04:key==='Hüftgelenk'?-.005:0));
  const mode=ui('exercise').value;
  if(key.endsWith('säule')&&angle===undefined)angle=1.22;
+ if(key==='Ellenbogengelenk'&&angle===undefined)angle=.47;
  if(key==='Rotatorenmanschette'&&angle===undefined)angle=.22;
  if(key==='Schultergelenk'&&angle===undefined)angle=.35;
  if(key==='Hüftgelenk'&&angle===undefined)angle=.62;
@@ -104,6 +105,7 @@ function frame(angle){
 }
 ui('focus').onchange=()=>{
  const region=ui('focus').value;
+ if(area==='atlas'&&region==='Ellenbogengelenk')return showElbow();
  if(area==='atlas'&&region==='Rotatorenmanschette')return showCuff();
  if(area==='atlas'&&region==='Schultergelenk'){
   showShoulder();
@@ -656,7 +658,7 @@ async function load(){
    }
    item.meshes.push(mesh);
   }
-  if(['Femur','Patella','Tibia','Hip bone','Scapula','Humerus'].includes(base))jointBones.set(name,item.meshes[0].geometry);
+  if(['Femur','Patella','Tibia','Hip bone','Scapula','Humerus','Radius','Ulna'].includes(base))jointBones.set(name,item.meshes[0].geometry);
   if(/^(Rectus femoris|Vastus )/.test(base))trimQuadriceps(item);
   let structures=[item];
   if(base==='Hip bone')structures=pelvicRegions(item,side);
@@ -678,12 +680,14 @@ async function load(){
  addHipStructures(jointBones);
  addShoulders(jointBones);
  prepareCuff();
+ addElbows(jointBones);
  addSpine();
  initTraining();
  structureTree.init();
  initFasciaFocus();
  ui('footView').onclick=()=>showFoot();
  ui('spineView').onclick=()=>showSpine();
+ ui('elbowView').onclick=showElbow;
  ui('cuffView').onclick=showCuff;
  ui('shoulderView').onclick=showShoulder;
  ui('hipView').onclick=showHip;
@@ -694,7 +698,9 @@ async function load(){
  const upperArm=Object.hasOwn(humerusParts,focus);
  const landmark=items.find(item=>item.bonePart===focus&&focus!=='body'&&
   /^(Ilium|Ischium|Femur|Tibia|Fibula)\./.test(item.name)&&item.name.endsWith('.l'));
- if(focus==='rotatorenmanschette'){
+ if(focus==='ellenbogen'||focus==='ellenbogengelenk'){
+  showElbow();
+ }else if(focus==='rotatorenmanschette'){
   showCuff();
  }else if(focus==='schultergelenk'){
   showShoulder();

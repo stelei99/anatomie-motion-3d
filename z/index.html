@@ -78,7 +78,7 @@ dd{margin:0}
 #areas button[aria-pressed=true]{color:#052640;background:#ffcb05}
 summary{cursor:pointer;font-weight:600;padding:9px 0;color:#cceafb}
 #settings,#finder,#training{border-top:1px solid #335368;margin:12px 0 0}
-#preset,#fasciaFocus,#kneeView,#footView,#ankleView,#hipView,#spineView,#shoulderView,#cuffView{width:100%}
+#preset,#fasciaFocus,#kneeView,#footView,#ankleView,#hipView,#spineView,#shoulderView,#cuffView,#elbowView{width:100%}
 #quiz{padding:0 12px 10px}
 #instructions summary{padding:2px 0;font-size:14px}
 #cue{padding:5px 0}
@@ -199,7 +199,7 @@ main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none
 <label><input type="checkbox" id="cuffBursae"> Schleimbeutel</label>
 <label><input type="checkbox" id="cuffSheath"> Sehnenscheide</label>
 </div>
-<label id="capsuleTools" hidden><input type="checkbox" id="capsuleClear" checked> Schulterkapsel durchsichtig</label>
+<label id="capsuleTools" hidden><input type="checkbox" id="capsuleClear" checked> Gelenkkapsel durchsichtig</label>
 <label id="spineTools" hidden><input type="checkbox" id="spineClear"> Wirbel und Faserringe durchsichtig</label>
 <div id="status">3D-Modell wird geladen …</div>
 <div id="motion">
@@ -311,6 +311,7 @@ main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none
 <details id="advanced"><summary>Einzelne Ebenen</summary>
 <fieldset id="layers"><legend>Anatomische Ebenen</legend></fieldset></details>
 <select id="fasciaFocus" aria-label="Faszie am Skelett zeigen"><option value="">Faszie am Skelett zeigen …</option></select>
+<button id="elbowView">Ellenbogen · Knorpel, Kapsel, Bänder und Bizepssehne</button>
 <button id="cuffView">Rotatorenmanschette, lange Bizepssehne und Schleimbeutel</button>
 <button id="shoulderView">Schulter · Gelenklippe, Knorpel, Kapsel und Bänder</button>
 <button id="spineView">Wirbelsäule · Bandscheiben, Facetten und Bänder</button>
@@ -339,11 +340,12 @@ main:has(#motion.fault) :is(#pair,#lengthPanel,#leverPlot,#compare){display:none
 <script src="training.js?v=41"></script>
 <script src="contact.js?v=1"></script>
 <script src="hip.js?v=1"></script>
-<script src="motion.js?v=55"></script>
+<script src="motion.js?v=56"></script>
 <script src="study.js?v=10"></script>
 <script src="structure-tree.js?v=3"></script>
 <script src="foot.js?v=2"></script>
 <script src="spine.js?v=1"></script>
 <script src="shoulder.js?v=2"></script>
-<script src="atlas.js?v=34"></script>
+<script src="elbow.js?v=1"></script>
+<script src="atlas.js?v=35"></script>
 </html>

@@ -535,7 +535,7 @@ function matrices(side,mode,t,workingSide='l',example=null,leg=legSettings[mode]
  return segments;
 }
 function posedPoint(key,point){
- const part={Kopf:'head',Schulter:'scapula',Schultergelenk:'scapula',Rotatorenmanschette:'scapula',Ellenbogen:'arm',Hand:'hand',Knie:'kneecap',Fuß:'foot',Sprunggelenk:'shin'}[key]||'torso';
+ const part={Kopf:'head',Schulter:'scapula',Schultergelenk:'scapula',Rotatorenmanschette:'scapula',Ellenbogen:'arm',Ellenbogengelenk:'arm',Hand:'hand',Knie:'kneecap',Fuß:'foot',Sprunggelenk:'shin'}[key]||'torso';
  return poses.l?point.clone().applyMatrix4(poses.l[part]):point.clone();
 }
 // Classify whole bones rigidly. Soft tissues share the adjacent segment transforms.
@@ -850,7 +850,7 @@ function bindItem(item){
    group.factors.push(weight);
   }
  }
- const meshes=item.shoulderTendon?item.meshes.concat(item.shoulderTendon.meshes):item.meshes;
+ const meshes=item.meshes.concat(item.shoulderTendon?.meshes||[],item.distalTendon?.meshes||[]);
  for(const mesh of meshes)mesh.matrixAutoUpdate=false;
  binds.push({item,meshes,side,kind,position,profile:profileFor(item,position),rest:groups.size?position.array.slice():null,groups:[...groups.values()]});
 }
@@ -917,7 +917,8 @@ function transform(bind,pose,previous,motion,mode,phase){
  bind.mode=mode;
  if(!bind.contact&&sameMode&&rest&&previous&&(!heelCoupled||pose.foot.equals(previous.foot))&&groups.every(({from,to})=>pose[from].equals(previous[from])&&pose[to].equals(previous[to])))return;
  const rigid=rest?groups[0].from:kind;
- if(!rest||(!chest&&(!heelCoupled||pose.foot.equals(pose.shin))&&groups.every(({from,to})=>pose[rigid].equals(pose[from])&&pose[from].equals(pose[to])))){
+ const radiusTurned=item.distalTendon&&!pose.radius.equals(pose.forearm);
+ if(!rest||(!chest&&!radiusTurned&&(!heelCoupled||pose.foot.equals(pose.shin))&&groups.every(({from,to})=>pose[rigid].equals(pose[from])&&pose[from].equals(pose[to])))){
   if(bind.deformed){
    position.array.set(rest);
    position.needsUpdate=true;
@@ -1072,10 +1073,12 @@ function applyMotion(){
  const loadSide=mode==='rowone'?workingSide:'l';
  updateLoad(mode,poses[loadSide],loadSide);
  updateLigaments(poses);
+ updateElbows(poses);
  const motion={l:jointMotion(poses.l),r:jointMotion(poses.r)};
  for(const bind of binds)transform(bind,poses[bind.side],previous[bind.side],motion[bind.side],mode,progress);
  if(mode!=='atlas')resolveContacts(poses);
  for(const bind of binds){
+  if(bind.deformed&&bind.item.distalTendon)guideDistalBiceps(bind,poses[bind.side]);
   if(bind.deformed&&bind.item.shoulderTendon)guideCuff(bind,poses[bind.side],bind.position.array);
   if((bind.contact||bind.item.shoulderTendon)&&bind.deformed)for(const mesh of bind.meshes)updateNormals(mesh.geometry);
  }
