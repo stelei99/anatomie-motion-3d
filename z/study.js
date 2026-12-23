@@ -409,9 +409,26 @@ function addCourseButton(panel,muscle){
  };
  panel.append(button);
  if(course?.muscle===muscle){
-  const legend=document.createElement('small');
-  legend.textContent='Geschätzte Kontaktflächen · '+[...course].map(([bone,type])=>
-   (type==='Ursprung'?'🔵 ':'🟡 ')+type+' am Knochen · '+bone.label).join(' / ');
+  const legend=document.createElement('fieldset');
+  const title=document.createElement('legend');
+  title.textContent='Geschätzte Kontaktflächen';
+  legend.append(title);
+  for(const type of new Set(course.values())){
+   const label=document.createElement('label');
+   const box=document.createElement('input');
+   box.type='checkbox';
+   box.checked=!course.disabled?.has(type);
+   box.onchange=()=>{
+    course.disabled??=new Set();
+    if(box.checked)course.disabled.delete(type);
+    else course.disabled.add(type);
+    refresh();
+   };
+   const names=[...course].filter(([,kind])=>kind===type)
+    .map(([bone])=>bone.label.replace(/ · (links|rechts)$/,''));
+   label.append(box,(type==='Ursprung'?' 🔵 ':' 🟡 ')+type+' · '+names.join(', '));
+   legend.append(label);
+  }
   panel.append(legend);
  }
 }

@@ -1085,10 +1085,12 @@ function alignRowSelection(){
  if(course?.muscle===selected){
   // Mirror the isolated muscle and its attachment regions together.
   for(const part of withTendons(selected))hidden.add(part);
+  const disabled=course.disabled;
   course=new Map([...course].map(([bone,type])=>[
    items.find(item=>item.name===bone.base+'.'+ui('rowSide').value),type
   ]).filter(([bone])=>bone));
   course.muscle=target;
+  course.disabled=disabled;
  }
  if(isolated===selected)isolated=target;
  revealCourse(target);
@@ -1224,7 +1226,7 @@ const attachmentLinks=[
  ['Humerus.groove','Ansatz am äußeren Rand','Sternocostal head of pectoralis major muscle',[188,1343,-16,4,15,5]],
  ['Humerus.groove','Ansatz am äußeren Rand','(Abdominal part of pectoralis major muscle)',[188,1343,-16,4,15,5]]
 ];
-function showAttachment(bone,muscle,target,relation){
+function showAttachment(bone,muscle,relation){
  remember();
  isolated=null;
  layers=new Set(['Knochen','Muskeln','Sehnen']);
@@ -1236,8 +1238,8 @@ function showAttachment(bone,muscle,target,relation){
   course=new Map([[bone,relation.includes('Ursprung')?'Ursprung':'Ansatz']]);
   course.muscle=muscle;
  }
- selected=target;
- target.hit=target===bone?'Knochen':'Muskeln';
+ selected=muscle;
+ muscle.hit='Muskeln';
  refresh();
  document.querySelector('aside').scrollTop=0;
  ui('selection').scrollIntoView({block:'nearest'});
@@ -1254,6 +1256,25 @@ const attachmentNotes={
  'Tibia.tibiamedial':['Inneres Seitenband','Das Innenband zieht vom inneren Knochenvorsprung oberhalb des Oberschenkelknorrens zur Innenseite des oberen Schienbeins.']
 };
 function attachmentDetails(panel){
+ if(selected.sections){
+  const sections=document.createElement('details');
+  const title=document.createElement('summary');
+  title.textContent='Knochenabschnitte';
+  sections.append(title);
+  for(const part of selected.sections){
+   const button=document.createElement('button');
+   button.textContent=part.label.replace(/ · (links|rechts)$/,'');
+   button.onclick=()=>{
+    remember();
+    revealItem(part);
+    selected=part;
+    selected.hit='Knochen';
+    refresh();
+   };
+   sections.append(button);
+  }
+  panel.append(sections);
+ }
  const note=attachmentNotes[selected.base];
  if(note){
   const title=document.createElement('dt');
@@ -1278,14 +1299,16 @@ function attachmentDetails(panel){
  }
  const groups=new Map();
  for(const [boneBase,relation,muscleBase] of attachmentLinks){
-  if(selected.base!==boneBase&&selected.base!==muscleBase)continue;
-  const fromBone=selected.base===boneBase;
+  const region=selected.sections?.find(part=>part.base===boneBase);
+  const fromBone=selected.base===boneBase||Boolean(region);
+  if(!fromBone&&selected.base!==muscleBase)continue;
   const side=selected.name.slice(-2);
   const target=items.find(item=>item.name===(fromBone?muscleBase:boneBase)+side);
   if(!target)continue;
-  const bone=fromBone?selected:target;
+  const bone=region||(fromBone?selected:target);
   const muscle=fromBone?target:selected;
-  const label=fromBone?relation:relation+' zeigen';
+  let label=fromBone?relation:relation+' zeigen';
+  if(region)label+=' · '+region.label.replace(/ · (links|rechts)$/,'');
   if(!groups.has(label)){
    const title=document.createElement('dt');
    title.textContent=label;
@@ -1295,7 +1318,7 @@ function attachmentDetails(panel){
   }
   const button=document.createElement('button');
   button.textContent=target.label.replace(/ · (links|rechts)$/,'');
-  button.onclick=()=>showAttachment(bone,muscle,target,relation);
+  button.onclick=()=>showAttachment(bone,muscle,relation);
   groups.get(label).append(button);
  }
 }

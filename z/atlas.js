@@ -283,6 +283,18 @@ function revealItem(item){
  hidden.delete(item);
  for(const mesh of item.meshes)hidden.delete(mesh);
 }
+function selectBone(part){
+ const bone=part.wholeBone||part;
+ const sections=bone.sections||[bone];
+ const missing=sections.some(section=>!section.meshes.some(mesh=>mesh.visible));
+ if(course||missing)remember();
+ if(missing){
+  for(const section of sections)revealItem(section);
+  if(isolated)isolated=bone;
+ }
+ selected=bone;
+ selected.hit='Knochen';
+}
 function refresh(){
  ui('preset').value=hidden.size||isolated?'':Object.keys(presets).find(key=>presets[key].length===layers.size&&presets[key].every(name=>layers.has(name)))||'';
 
@@ -293,8 +305,12 @@ function refresh(){
 
  for(const item of items){
   for(const mesh of item.meshes){
-   mesh.visible=layers.has(mesh.name)&&!hidden.has(item)&&!hidden.has(mesh)&&(!isolated||isolated===item||isolated.tendons?.has(item)===true);
-   if(mesh.name==='Knochen')markAttachment(mesh,item,course?.get(item));
+   const included=!isolated||isolated===item||isolated===item.wholeBone||isolated.tendons?.has(item);
+   mesh.visible=Boolean(included)&&layers.has(mesh.name)&&!hidden.has(item)&&!hidden.has(mesh);
+   if(mesh.name==='Knochen'){
+    const type=course?.get(item);
+    markAttachment(mesh,item,course?.disabled?.has(type)?null:type);
+   }
    mesh.material.emissive.setHex(0);
    const soleDetail=item.base==='Plantar aponeurosis'&&!layers.has('Muskeln');
    const fascia=softenFascia&&!soleDetail&&mesh.name==='Faszien'&&item!==selected;
@@ -312,7 +328,7 @@ function refresh(){
    if(mesh.name==='Knochen'){
     mesh.material.color.setHex(colors.Knochen).convertSRGBToLinear();
    }
-   if(item===selected&&!translucent&&!course?.has(item)){
+   if((item===selected||item.wholeBone===selected)&&!translucent&&!course?.has(item)){
     const activeMuscle=mesh.name==='Muskeln'&&item.role>=0;
     mesh.material.emissive.setHex(activeMuscle?0x241900:0xffbf00);
    }
@@ -341,7 +357,7 @@ function refresh(){
  detail.textContent=selected?[selected.latin,selected.hit].filter(Boolean).join(' · '):'Ziehen zum Drehen · Zwei Finger zum Zoomen und Verschieben';
  if(selected?.hipPart)detail.textContent+=' · Hüftbein · Grenzen schematisch';
  if(selected?.bonePart)detail.textContent+=' · Grenzen schematisch';
- if(course?.has(selected)){
+ if(course?.has(selected)&&!course.disabled?.has(course.get(selected))){
   const origin=course.get(selected)==='Ursprung';
   detail.textContent+=' · '+(origin?'🔵 Ursprung':'🟡 Ansatz')+' · '+course.muscle.label+' · Fläche geschätzt';
  }
@@ -396,7 +412,12 @@ ui('solo').onclick=()=>{
  if(isolated&&layers.has('Sehnen'))revealCourse(isolated);
  refresh();
 };
-ui('hide').onclick=()=>{remember();hidden.add(selected);isolated=selected=null;refresh()};
+ui('hide').onclick=()=>{
+ remember();
+ for(const part of selected.sections||[selected])hidden.add(part);
+ isolated=selected=null;
+ refresh();
+};
 ui('undo').onclick=()=>{
  ({layers,hidden,selected,isolated,course}=stack.pop());
  refresh();
@@ -445,7 +466,7 @@ canvas.onpointerup=e=>{
  let hit=hits[0];
  if(course&&hit?.object.material.transparent){
   const bone=hits.find(entry=>entry.object.name==='Knochen');
-  if(bone&&course.has(bone.object.userData.item))hit=bone;
+  if(bone)hit=bone;
  }
  if(hit?.object.userData.item.capsule&&hit.object.material.transparent){
   hit=hits.find(entry=>!entry.object.material.transparent)||hit;
@@ -459,9 +480,12 @@ canvas.onpointerup=e=>{
  }
  if(!hit)return;
  if(answerQuiz(hit.object.userData.item))return;
- if(course&&hit.object.name==='Knochen'&&!course.has(hit.object.userData.item))remember();
- selected=hit.object.userData.item;
- selected.hit=hit.object.name;
+ if(hit.object.name==='Knochen'){
+  selectBone(hit.object.userData.item);
+ }else{
+  selected=hit.object.userData.item;
+  selected.hit=hit.object.name;
+ }
  refresh();
  document.querySelector('aside').scrollTop=0;
 };
@@ -720,7 +744,7 @@ function splitBone(item,side,parts,classify){
   if(!regions.has(key))regions.set(key,[]);
   regions.get(key).push(indices[i],indices[i+1],indices[i+2]);
  }
- return Array.from(regions,([key,faces])=>{
+ const sections=Array.from(regions,([key,faces])=>{
   // Keep the original normals at shared edges and use local bounds for zoom.
   const geometry=new THREE.BufferGeometry();
   const local=new Map();
@@ -745,6 +769,11 @@ function splitBone(item,side,parts,classify){
   mesh.userData.item=region;
   return region;
  });
+ // Keep one logical bone for picking, using the existing animated section meshes.
+ const wholeBone={name:item.name,base:item.name.slice(0,-2),label:item.label,latin:item.latin,
+  hipPart:item.hipPart,sections,meshes:sections.flatMap(section=>section.meshes)};
+ for(const section of sections)section.wholeBone=wholeBone;
+ return sections;
 }
 async function load(){
  const meta=await (await fetchFile('meta.json')).json();
