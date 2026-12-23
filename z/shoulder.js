@@ -152,3 +152,122 @@ function showShoulder(){
  refresh();
  ui('view').scrollIntoView({block:'center'});
 }
+
+// Use the original Z surface for both sides of each muscle–tendon transition.
+// The cutoffs approximate transitions where the source has no tissue mask.
+const shoulderTendons={
+ 'Supraspinatus muscle':['Supraspinatussehne','Tendo musculi supraspinati',
+  'Zieht unter dem Schulterdach zum oberen Teil des großen Oberarmhöckers.',.148],
+ 'Infraspinatus muscle':['Infraspinatussehne','Tendo musculi infraspinati',
+  'Zieht von hinten zum großen Oberarmhöcker und überträgt den Zug bei der Außenrotation.'],
+ 'Teres minor muscle':['Sehne des kleinen Rundmuskels','Tendo musculi teretis minoris',
+  'Setzt unten am großen Oberarmhöcker an und unterstützt die Außenrotation.',.173],
+ 'Subscapularis muscle':['Subscapularissehne','Tendo musculi subscapularis',
+  'Verläuft vorn zum kleinen Oberarmhöcker und überträgt den Zug bei der Innenrotation.',.141],
+ 'Long head of biceps brachii':['Lange Bizepssehne','Tendo capitis longi musculi bicipitis brachii',
+  'Zieht vom oberen Pfannenrand über den Oberarmkopf in die Rinne zwischen den Oberarmhöckern.']
+};
+const shoulderBursae={
+ 'Subacromial bursa':['Schleimbeutel unter dem Schulterdach','Liegt zwischen Schulterdach und Supraspinatussehne.','scapula'],
+ 'Subdeltoid bursa':['Schleimbeutel unter dem Deltamuskel','Die seitliche Gleitfläche unter dem Deltamuskel gehört zum subakromialen Schleimbeutelkomplex.','arm'],
+ 'Subtendinous bursa of infraspinatus muscle':['Schleimbeutel unter der Infraspinatussehne','Liegt hinten zwischen der Sehne und dem Oberarmkopf.','arm'],
+ 'Coracobrachial bursa':['Schleimbeutel am Rabenschnabel-Oberarm-Muskel','Liegt vorn unter dem Rabenschnabelfortsatz.','scapula'],
+ 'Subcutaneous acromial bursa':['Oberflächlicher Schleimbeutel am Schulterdach','Liegt außen über dem Schulterdach.','scapula']
+};
+function prepareCuff(){
+ for(const [id,layer] of cuffControls){
+  ui(id).onchange=()=>{
+   remember();
+   isolated=null;
+   if(ui(id).checked)layers.add(layer);
+   for(const item of items){
+    if(item.cuffLayer!==layer||!item.name.endsWith('.l'))continue;
+    if(ui(id).checked)revealItem(item);
+    else hidden.add(item);
+   }
+   refresh();
+  };
+ }
+ const region='Schulter und Schultergürtel';
+ for(const item of items.slice()){
+  const base=item.name.slice(0,-2);
+  const side=item.name.slice(-1);
+  const bursa=shoulderBursae[base];
+  if(bursa||base==='Intertubercular tendon sheath'){
+   const [label,note,segment]=bursa||['Sehnenscheide der langen Bizepssehne','Umgibt die lange Bizepssehne in der Knochenrinne.','arm'];
+   item.label=label+(side==='l'?' · links':' · rechts');
+   item.key+=' '+item.label.toLowerCase();
+   item.passive=note;
+   item.region=region;
+   item.segment=segment;
+   item.cuffLayer=bursa?'Schleimbeutel':'Kapseln';
+   continue;
+  }
+  if(!Object.hasOwn(shoulderTendons,base))continue;
+  const [label,latin,note,cutoff]=shoulderTendons[base];
+  const source=item.meshes.find(m=>m.name===(cutoff?'Muskeln':'Sehnen'));
+  const position=source.geometry.attributes.position;
+  const indices=source.geometry.index.array;
+  const tendon=[],remaining=[];
+  for(let i=0;i<indices.length;i+=3){
+   const a=indices[i],b=indices[i+1],c=indices[i+2];
+   const distal=cutoff
+    ? Math.abs(position.getX(a)+position.getX(b)+position.getX(c))>3*cutoff
+    : position.getY(a)+position.getY(b)+position.getY(c)>3*1.22;
+   (distal?tendon:remaining).push(a,b,c);
+  }
+  if(remaining.length){
+   source.geometry.setIndex(remaining);
+   source.geometry.computeVertexNormals();
+  }else{
+   item.meshes=item.meshes.filter(m=>m!==source);
+   scene.remove(source);
+   source.geometry.dispose();
+   source.material.dispose();
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',position);
+  geometry.setIndex(tendon);
+  geometry.computeVertexNormals();
+  const part=registerPassive(side,region,label,latin,'Sehnen',geometry,note);
+  part.cuffLayer='Sehnen';
+  part.group=base.startsWith('Long')?'Bizeps':'Rotatorenmanschette';
+  part.key+=' '+base.toLowerCase();
+  part.motionParent=item;
+  item.shoulderTendon=part;
+ }
+}
+
+// Blend rotations around the shared joint centre to avoid shortening the
+// fibres through the humeral head during overhead movements.
+function guideCuff(bind,pose,out){
+ const center=shoulderCenter(bind.side==='l'?1:-1);
+ const target=center.clone().applyMatrix4(pose.arm);
+ const blade=new THREE.Quaternion().setFromRotationMatrix(pose.scapula);
+ const arm=new THREE.Quaternion().setFromRotationMatrix(pose.arm);
+ const rotation=new THREE.Quaternion(),point=new THREE.Vector3();
+ const biceps=bind.item.name.startsWith('Long');
+ const subscap=bind.item.name.startsWith('Subscapularis');
+ for(let i=0;i<bind.rest.length;i+=3){
+  point.fromArray(bind.rest,i);
+  if(biceps&&point.y<1.32)continue;
+  const x=Math.abs(point.x);
+  const weight=biceps?1-smooth(point.y,1.366,1.391)*(1-smooth(x,.148,.181))
+    :subscap?smooth(x,.128,.162):smooth(x,.137,.183);
+  rotation.copy(blade).slerp(arm,weight);
+  point.sub(center).applyQuaternion(rotation).add(target).toArray(out,i);
+ }
+}
+
+const cuffControls=[['cuffBursae','Schleimbeutel'],['cuffSheath','Kapseln']];
+function showCuff(){
+ remember();
+ ui('focus').value='Rotatorenmanschette';
+ isolated=selected=null;
+ layers=new Set(['Knochen','Muskeln','Sehnen','Schleimbeutel','Kapseln']);
+ const keep=item=>item.cuffLayer||item.shoulderTendon||/^(Scapula|Humerus|Clavicle)\./.test(item.name);
+ hidden=new Set(items.filter(item=>!item.name.endsWith('.l')||!keep(item)));
+ frame();
+ refresh();
+ ui('view').scrollIntoView({block:'center'});
+}

@@ -3,7 +3,7 @@ const ui = id => document.getElementById(id);
 const colors = {Muskeln:0xc55354, Knochen:0xead9b8, Sehnen:0xf2e6dc, Bänder:0xd8b88a, Faszien:0xe9e3da, Schleimbeutel:0x48bfca, Kapseln:0x83a8c9, Menisken:0x71c8db, Gelenkknorpel:0xc2dedc, Gelenklippen:0x79bfc2, Bandscheiben:0xc2dade};
 const defaults = Object.keys(colors).slice(0,3);
 const regions = {
- Ganzkörper:[0,.86,1.96], Kopf:[0,1.55,.48], Schultergürtel:[0,1.37,.68], Schulter:[.16,1.37,.46], Schultergelenk:[.16,1.384,.145,-.026],
+ Ganzkörper:[0,.86,1.96], Kopf:[0,1.55,.48], Schultergürtel:[0,1.37,.68], Schulter:[.16,1.37,.46], Rotatorenmanschette:[.151,1.367,.207,-.028], Schultergelenk:[.16,1.384,.145,-.026],
  Ellenbogen:[.22,1.10,.42], Hand:[.28,.77,.36], Brust:[0,1.27,.68],
  Rücken:[0,1.2,.88], Wirbelsäule:[0,1.21,.79,-.04], Halswirbelsäule:[0,1.495,.165,-.03], Brustwirbelsäule:[0,1.28,.405,-.055], Lendenwirbelsäule:[0,1.036,.24,-.025], Becken:[0,.90,.44], 'Hüfte und Gesäß':[0,.87,.62], Hüftgelenk:[.084,.861,.19], Knie:[.09,.45,.4], Fuß:[.10,.11,.4], Sprunggelenk:[.078,.075,.165]
 };
@@ -57,12 +57,14 @@ function aim(target,height,angle,elevation=0){
 let followPoint=null;
 function frame(angle){
  const key = ui('focus').value;
+ ui('cuffTools').hidden=key!=='Rotatorenmanschette';
  ui('capsuleTools').hidden=key!=='Schultergelenk';
  ui('spineTools').hidden=!key.endsWith('säule');
  const [x,y,h,depth] = regions[key];
  followPoint=key==='Ganzkörper'?null:new THREE.Vector3(x,y,depth??(key==='Sprunggelenk'?-.04:key==='Hüftgelenk'?-.005:0));
  const mode=ui('exercise').value;
  if(key.endsWith('säule')&&angle===undefined)angle=1.22;
+ if(key==='Rotatorenmanschette'&&angle===undefined)angle=.22;
  if(key==='Schultergelenk'&&angle===undefined)angle=.35;
  if(key==='Hüftgelenk'&&angle===undefined)angle=.62;
  if(key==='Sprunggelenk'&&angle===undefined)angle=1.15;
@@ -102,6 +104,7 @@ function frame(angle){
 }
 ui('focus').onchange=()=>{
  const region=ui('focus').value;
+ if(area==='atlas'&&region==='Rotatorenmanschette')return showCuff();
  if(area==='atlas'&&region==='Schultergelenk'){
   showShoulder();
   return;
@@ -186,7 +189,8 @@ function refresh(){
    const soleDetail=item.base==='Plantar aponeurosis'&&!layers.has('Muskeln');
    const fascia=softenFascia&&!soleDetail&&mesh.name==='Faszien'&&item!==selected;
    const ghost=item!==selected&&((seeThrough&&item.spineShell)||(clearCapsule&&item.capsule));
-   const translucent=course?.muscle===item||fascia||ghost;
+   const glideLayer=item.cuffLayer&&item.cuffLayer!=='Sehnen'&&!isolated&&item!==selected;
+   const translucent=course?.muscle===item||fascia||ghost||Boolean(glideLayer);
    const opacity=ghost ? .16 : fascia ? (layers.has('Muskeln') ? .14 : .55) : translucent ? .56 : 1;
    if(mesh.material.opacity!==opacity){
     mesh.material.transparent=translucent;
@@ -204,6 +208,11 @@ function refresh(){
     const activeMuscle=mesh.name==='Muskeln'&&item.role>=0;
     mesh.material.emissive.setHex(activeMuscle?0x241900:0xffbf00);
    }
+  }
+ }
+ if(!ui('cuffTools').hidden){
+  for(const [id,layer] of cuffControls){
+   ui(id).checked=items.some(i=>i.cuffLayer===layer&&i.meshes[0].visible);
   }
  }
  if(selected){
@@ -308,7 +317,16 @@ canvas.onpointerup=e=>{
 };
 function focusStructure(item){
  const bounds=new THREE.Box3();
- for(const mesh of item.meshes)bounds.expandByObject(mesh);
+ for(const mesh of item.meshes){
+  if(!item.motionParent){
+   bounds.expandByObject(mesh);
+   continue;
+  }
+  const point=new THREE.Vector3();
+  for(const index of mesh.geometry.index.array){
+   bounds.expandByPoint(point.fromBufferAttribute(mesh.geometry.attributes.position,index).applyMatrix4(mesh.matrixWorld));
+  }
+ }
  const sphere=bounds.getBoundingSphere(new THREE.Sphere());
  followPoint=null;
  let angle=sphere.center.z<-.04?Math.PI:0;
@@ -659,12 +677,14 @@ async function load(){
  addAnkleStructures();
  addHipStructures(jointBones);
  addShoulders(jointBones);
+ prepareCuff();
  addSpine();
  initTraining();
  structureTree.init();
  initFasciaFocus();
  ui('footView').onclick=()=>showFoot();
  ui('spineView').onclick=()=>showSpine();
+ ui('cuffView').onclick=showCuff;
  ui('shoulderView').onclick=showShoulder;
  ui('hipView').onclick=showHip;
  ui('ankleView').onclick=()=>showFoot(true);
@@ -674,7 +694,9 @@ async function load(){
  const upperArm=Object.hasOwn(humerusParts,focus);
  const landmark=items.find(item=>item.bonePart===focus&&focus!=='body'&&
   /^(Ilium|Ischium|Femur|Tibia|Fibula)\./.test(item.name)&&item.name.endsWith('.l'));
- if(focus==='schultergelenk'){
+ if(focus==='rotatorenmanschette'){
+  showCuff();
+ }else if(focus==='schultergelenk'){
   showShoulder();
  }else if(focus==='wirbelsaeule'){
   showSpine();

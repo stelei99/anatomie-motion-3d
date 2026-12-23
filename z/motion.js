@@ -535,7 +535,7 @@ function matrices(side,mode,t,workingSide='l',example=null,leg=legSettings[mode]
  return segments;
 }
 function posedPoint(key,point){
- const part={Kopf:'head',Schulter:'scapula',Schultergelenk:'scapula',Ellenbogen:'arm',Hand:'hand',Knie:'kneecap',Fuß:'foot',Sprunggelenk:'shin'}[key]||'torso';
+ const part={Kopf:'head',Schulter:'scapula',Schultergelenk:'scapula',Rotatorenmanschette:'scapula',Ellenbogen:'arm',Hand:'hand',Knie:'kneecap',Fuß:'foot',Sprunggelenk:'shin'}[key]||'torso';
  return poses.l?point.clone().applyMatrix4(poses.l[part]):point.clone();
 }
 // Classify whole bones rigidly. Soft tissues share the adjacent segment transforms.
@@ -850,8 +850,9 @@ function bindItem(item){
    group.factors.push(weight);
   }
  }
- for(const mesh of item.meshes)mesh.matrixAutoUpdate=false;
- binds.push({item,side,kind,position,profile:profileFor(item,position),rest:groups.size?position.array.slice():null,groups:[...groups.values()]});
+ const meshes=item.shoulderTendon?item.meshes.concat(item.shoulderTendon.meshes):item.meshes;
+ for(const mesh of meshes)mesh.matrixAutoUpdate=false;
+ binds.push({item,meshes,side,kind,position,profile:profileFor(item,position),rest:groups.size?position.array.slice():null,groups:[...groups.values()]});
 }
 // The meshes use indexed triangles. Accumulate normals directly in the existing buffer.
 function updateNormals(geometry){
@@ -921,12 +922,12 @@ function transform(bind,pose,previous,motion,mode,phase){
    position.array.set(rest);
    position.needsUpdate=true;
    bind.deformed=false;
-   for(const mesh of item.meshes){
+   for(const mesh of bind.meshes){
     mesh.geometry.boundingBox=mesh.geometry.boundingSphere=null;
     updateNormals(mesh.geometry);
    }
   }
-  for(const mesh of item.meshes){
+  for(const mesh of bind.meshes){
    mesh.matrix.copy(pose[rigid]);
    mesh.matrixWorldNeedsUpdate=true;
   }
@@ -1051,12 +1052,12 @@ function transform(bind,pose,previous,motion,mode,phase){
   }
  }
  position.needsUpdate=true;
- for(const mesh of item.meshes){
+ for(const mesh of bind.meshes){
   mesh.geometry.boundingBox=null;
   mesh.geometry.boundingSphere=null;
   mesh.matrix.identity();
   mesh.matrixWorldNeedsUpdate=true;
-  if(!bind.contact)updateNormals(mesh.geometry);
+  if(!bind.contact&&!item.shoulderTendon)updateNormals(mesh.geometry);
  }
 }
 function applyMotion(){
@@ -1075,7 +1076,8 @@ function applyMotion(){
  for(const bind of binds)transform(bind,poses[bind.side],previous[bind.side],motion[bind.side],mode,progress);
  if(mode!=='atlas')resolveContacts(poses);
  for(const bind of binds){
-  if(bind.contact&&bind.deformed)for(const mesh of bind.item.meshes)updateNormals(mesh.geometry);
+  if(bind.deformed&&bind.item.shoulderTendon)guideCuff(bind,poses[bind.side],bind.position.array);
+  if((bind.contact||bind.item.shoulderTendon)&&bind.deformed)for(const mesh of bind.meshes)updateNormals(mesh.geometry);
  }
  if(before){
   const shift=posedPoint(ui('focus').value,followPoint).sub(before);
@@ -1185,7 +1187,7 @@ function setArea(next,requested){
  changeMode();
 }
 function initMotion(){
- for(const item of items)if(!item.anchors)bindItem(item);
+ for(const item of items)if(!item.anchors&&!item.motionParent)bindItem(item);
  initContacts(binds);
 
  for(const [key,[label]] of Object.entries(joints))ui('joint').add(new Option(label,key));
