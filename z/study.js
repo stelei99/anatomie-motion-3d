@@ -296,6 +296,7 @@ function bandGeometry(){
 }
 function updateLigaments(poses){
  updateExtensors(poses);
+ updateShoulders(poses);
  const across=new THREE.Vector3(),normal=new THREE.Vector3(),vertex=new THREE.Vector3();
  for(const {item,side,guides,width,depth,bow,axis,from='thigh',to='shin'} of movingBands){
   const geometry=item.meshes[0].geometry;
@@ -304,7 +305,7 @@ function updateLigaments(poses){
   const start=item.anchors[0].clone().applyMatrix4(pose[from]);
   const end=item.anchors[1].clone().applyMatrix4(pose[to]);
   const lateral=axis?axis.clone():new THREE.Vector3(side==='l'?1:-1,0,0);
-  lateral.transformDirection(from==='torso'?pose.torso:pose.shin);
+  lateral.transformDirection(axis?pose[from]:pose.shin);
   const middle=start.clone().lerp(end,.5);
   let curve;
   if(axis){

@@ -3,7 +3,7 @@ const ui = id => document.getElementById(id);
 const colors = {Muskeln:0xc55354, Knochen:0xead9b8, Sehnen:0xf2e6dc, Bänder:0xd8b88a, Faszien:0xe9e3da, Schleimbeutel:0x48bfca, Kapseln:0x83a8c9, Menisken:0x71c8db, Gelenkknorpel:0xc2dedc, Gelenklippen:0x79bfc2, Bandscheiben:0xc2dade};
 const defaults = Object.keys(colors).slice(0,3);
 const regions = {
- Ganzkörper:[0,.86,1.96], Kopf:[0,1.55,.48], Schultergürtel:[0,1.37,.68], Schulter:[.16,1.37,.46],
+ Ganzkörper:[0,.86,1.96], Kopf:[0,1.55,.48], Schultergürtel:[0,1.37,.68], Schulter:[.16,1.37,.46], Schultergelenk:[.16,1.384,.145,-.026],
  Ellenbogen:[.22,1.10,.42], Hand:[.28,.77,.36], Brust:[0,1.27,.68],
  Rücken:[0,1.2,.88], Wirbelsäule:[0,1.21,.79,-.04], Halswirbelsäule:[0,1.495,.165,-.03], Brustwirbelsäule:[0,1.28,.405,-.055], Lendenwirbelsäule:[0,1.036,.24,-.025], Becken:[0,.90,.44], 'Hüfte und Gesäß':[0,.87,.62], Hüftgelenk:[.084,.861,.19], Knie:[.09,.45,.4], Fuß:[.10,.11,.4], Sprunggelenk:[.078,.075,.165]
 };
@@ -57,11 +57,13 @@ function aim(target,height,angle,elevation=0){
 let followPoint=null;
 function frame(angle){
  const key = ui('focus').value;
+ ui('capsuleTools').hidden=key!=='Schultergelenk';
  ui('spineTools').hidden=!key.endsWith('säule');
  const [x,y,h,depth] = regions[key];
  followPoint=key==='Ganzkörper'?null:new THREE.Vector3(x,y,depth??(key==='Sprunggelenk'?-.04:key==='Hüftgelenk'?-.005:0));
  const mode=ui('exercise').value;
  if(key.endsWith('säule')&&angle===undefined)angle=1.22;
+ if(key==='Schultergelenk'&&angle===undefined)angle=.35;
  if(key==='Hüftgelenk'&&angle===undefined)angle=.62;
  if(key==='Sprunggelenk'&&angle===undefined)angle=1.15;
  if(key==='Fuß'&&angle===undefined)angle=2.35;
@@ -100,6 +102,10 @@ function frame(angle){
 }
 ui('focus').onchange=()=>{
  const region=ui('focus').value;
+ if(area==='atlas'&&region==='Schultergelenk'){
+  showShoulder();
+  return;
+ }
  if(area==='atlas'&&region.endsWith('säule')&&ui('spineTools').hidden){
   showSpine(region);
   return;
@@ -108,6 +114,7 @@ ui('focus').onchange=()=>{
  refresh();
 };
 ui('spineClear').onchange=refresh;
+ui('capsuleClear').onchange=refresh;
 for(const [id,angle] of [['front',0],['side',Math.PI/2],['back',Math.PI]]){
  ui(id).onclick=()=>aim(controls.target.clone(),controls.getDistance()*2*Math.tan(camera.fov*Math.PI/360),angle);
 }
@@ -168,6 +175,7 @@ function refresh(){
  ui('preset').value=hidden.size||isolated?'':Object.keys(presets).find(key=>presets[key].length===layers.size&&presets[key].every(name=>layers.has(name)))||'';
 
  const rowing=ui('exercise').value==='rowone';
+ const clearCapsule=!isolated&&ui('capsuleClear').checked;
  const softenFascia=layers.size>1&&!isolated;
  const seeThrough=!isolated&&ui('spineClear').checked&&ui('focus').value.endsWith('säule');
 
@@ -177,7 +185,7 @@ function refresh(){
    mesh.material.emissive.setHex(0);
    const soleDetail=item.base==='Plantar aponeurosis'&&!layers.has('Muskeln');
    const fascia=softenFascia&&!soleDetail&&mesh.name==='Faszien'&&item!==selected;
-   const ghost=seeThrough&&item.spineShell&&item!==selected;
+   const ghost=item!==selected&&((seeThrough&&item.spineShell)||(clearCapsule&&item.capsule));
    const translucent=course?.muscle===item||fascia||ghost;
    const opacity=ghost ? .16 : fascia ? (layers.has('Muskeln') ? .14 : .55) : translucent ? .56 : 1;
    if(mesh.material.opacity!==opacity){
@@ -254,6 +262,7 @@ ui('undo').onclick=()=>{
 };
 function clearView(){
  ui('spineClear').checked=false;
+ ui('capsuleClear').checked=true;
  course=null;
  endQuiz();
 
@@ -280,6 +289,9 @@ canvas.onpointerup=e=>{
  ray.setFromCamera({x:2*(e.clientX-rect.left)/rect.width-1,y:1-2*(e.clientY-rect.top)/rect.height},camera);
  const hits=ray.intersectObjects(scene.children.filter(m=>m.isMesh&&m.visible),false);
  let hit=hits[0];
+ if(hit?.object.userData.item.capsule&&hit.object.material.transparent){
+  hit=hits.find(entry=>!entry.object.material.transparent)||hit;
+ }
  if(hit?.object.userData.item.spineShell&&hit.object.material.transparent){
   hit=hits.find(entry=>entry.object.userData.item.spine&&!entry.object.material.transparent)||hit;
  }
@@ -626,7 +638,7 @@ async function load(){
    }
    item.meshes.push(mesh);
   }
-  if(['Femur','Patella','Tibia','Hip bone'].includes(base))jointBones.set(name,item.meshes[0].geometry);
+  if(['Femur','Patella','Tibia','Hip bone','Scapula','Humerus'].includes(base))jointBones.set(name,item.meshes[0].geometry);
   if(/^(Rectus femoris|Vastus )/.test(base))trimQuadriceps(item);
   let structures=[item];
   if(base==='Hip bone')structures=pelvicRegions(item,side);
@@ -646,12 +658,14 @@ async function load(){
  addKneeStructures(jointBones);
  addAnkleStructures();
  addHipStructures(jointBones);
+ addShoulders(jointBones);
  addSpine();
  initTraining();
  structureTree.init();
  initFasciaFocus();
  ui('footView').onclick=()=>showFoot();
  ui('spineView').onclick=()=>showSpine();
+ ui('shoulderView').onclick=showShoulder;
  ui('hipView').onclick=showHip;
  ui('ankleView').onclick=()=>showFoot(true);
  initMotion();
@@ -660,7 +674,9 @@ async function load(){
  const upperArm=Object.hasOwn(humerusParts,focus);
  const landmark=items.find(item=>item.bonePart===focus&&focus!=='body'&&
   /^(Ilium|Ischium|Femur|Tibia|Fibula)\./.test(item.name)&&item.name.endsWith('.l'));
- if(focus==='wirbelsaeule'){
+ if(focus==='schultergelenk'){
+  showShoulder();
+ }else if(focus==='wirbelsaeule'){
   showSpine();
  }else if(focus==='huefte'){
   showHip();
