@@ -349,6 +349,10 @@ function refresh(){
   detail.textContent+=' · Gegenseite zum Zugarm';
  }
  ui('selection').append(detail);
+ const otherBone=selected?.base==='Ulna'?'Radius':selected?.base==='Radius'?'Ulna':null;
+ const switchBone=ui('otherForearm');
+ switchBone.hidden=!otherBone;
+ if(otherBone)switchBone.textContent=german[otherBone]+' auswählen';
  muscleDetails();
  ui('hide').hidden=ui('solo').hidden=!selected;
  ui('hide').disabled=ui('solo').disabled=!selected;
@@ -375,6 +379,17 @@ for(const layer in colors){
  label.append(box,layer);
  ui('layers').append(label);
 }
+ui('otherForearm').onclick=()=>{
+ const other=selected.base==='Ulna'?'Radius':'Ulna';
+ const bone=items.find(item=>item.name===other+selected.name.slice(-2));
+ if(!bone)return;
+ remember();
+ revealItem(bone);
+ if(isolated)isolated=bone;
+ selected=bone;
+ selected.hit='Knochen';
+ refresh();
+};
 ui('solo').onclick=()=>{
  remember();
  isolated=isolated?null:selected;
@@ -408,13 +423,30 @@ ui('reset').onclick=()=>{
 };
 const ray=new THREE.Raycaster();
 let down;
-canvas.onpointerdown=e=>{down=e.isPrimary?[e.clientX,e.clientY]:null};
+canvas.onpointerdown=e=>{down=e.isPrimary?e:null};
+canvas.onpointercancel=()=>{down=null};
 canvas.onpointerup=e=>{
- if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
+ const start=down;
+ down=null;
+ if(!start||start.pointerId!==e.pointerId)return;
+ const touch=e.pointerType==='touch';
+ if(Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>(touch?9:5))return;
  const rect=canvas.getBoundingClientRect();
- ray.setFromCamera({x:2*(e.clientX-rect.left)/rect.width-1,y:1-2*(e.clientY-rect.top)/rect.height},camera);
- const hits=ray.intersectObjects(scene.children.filter(m=>m.isMesh&&m.visible),false);
+ const visible=scene.children.filter(m=>m.isMesh&&m.visible);
+ function pick(x,y){
+  ray.setFromCamera({x:2*(x-rect.left)/rect.width-1,y:1-2*(y-rect.top)/rect.height},camera);
+  return ray.intersectObjects(visible,false);
+ }
+ let hits=pick(e.clientX,e.clientY);
+ // On a narrow shaft the finger can lift just outside the original target.
+ if(touch&&!hits.length&&(start.clientX!==e.clientX||start.clientY!==e.clientY)){
+  hits=pick(start.clientX,start.clientY);
+ }
  let hit=hits[0];
+ if(course&&hit?.object.material.transparent){
+  const bone=hits.find(entry=>entry.object.name==='Knochen');
+  if(bone&&course.has(bone.object.userData.item))hit=bone;
+ }
  if(hit?.object.userData.item.capsule&&hit.object.material.transparent){
   hit=hits.find(entry=>!entry.object.material.transparent)||hit;
  }
@@ -427,6 +459,7 @@ canvas.onpointerup=e=>{
  }
  if(!hit)return;
  if(answerQuiz(hit.object.userData.item))return;
+ if(course&&hit.object.name==='Knochen'&&!course.has(hit.object.userData.item))remember();
  selected=hit.object.userData.item;
  selected.hit=hit.object.name;
  refresh();
