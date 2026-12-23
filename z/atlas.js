@@ -5,9 +5,10 @@ const defaults = Object.keys(colors).slice(0,3);
 const regions = {
  Ganzkörper:[0,.86,1.96], Kopf:[0,1.55,.48], Schultergürtel:[0,1.37,.68], Schulter:[.16,1.37,.46], Rotatorenmanschette:[.151,1.367,.207,-.028], Schultergelenk:[.16,1.384,.145,-.026],
  Ellenbogen:[.22,1.10,.42], Ellenbogengelenk:[.22,1.095,.148,-.03], Hand:[.28,.77,.36], Brust:[0,1.27,.68],
- Rücken:[0,1.2,.88], Wirbelsäule:[0,1.21,.79,-.04], Halswirbelsäule:[0,1.495,.165,-.03], Brustwirbelsäule:[0,1.28,.405,-.055], Lendenwirbelsäule:[0,1.036,.24,-.025], Becken:[0,.90,.44], 'Hüfte und Gesäß':[0,.87,.62], Hüftgelenk:[.084,.861,.19], Knie:[.09,.45,.4], Fuß:[.10,.11,.4], Sprunggelenk:[.078,.075,.165]
+ Bauch:[0,1.06,.59,.05], Rücken:[0,1.2,.88], Wirbelsäule:[0,1.21,.79,-.04], Halswirbelsäule:[0,1.495,.165,-.03], Brustwirbelsäule:[0,1.28,.405,-.055], Lendenwirbelsäule:[0,1.036,.24,-.025], Becken:[0,.90,.44], 'Hüfte und Gesäß':[0,.87,.62], Hüftgelenk:[.084,.861,.19], Knie:[.09,.45,.4], Fuß:[.10,.11,.4], Sprunggelenk:[.078,.075,.165]
 };
 const german = {
+ 'Inguinal ligament':'Leistenband','Linea alba':'Weiße Linie (Linea alba)','Xiphoid process':'Schwertfortsatz',
  'Occipital bone':'Hinterhauptbein',
  'Calcaneal tendon':'Achillessehne',
  Humerus:'Oberarmknochen',Radius:'Speiche',Ulna:'Elle',Femur:'Oberschenkelknochen',Tibia:'Schienbein',Fibula:'Wadenbein',Patella:'Kniescheibe',Scapula:'Schulterblatt',Clavicle:'Schlüsselbein',Sacrum:'Kreuzbein',Coccyx:'Steißbein',Sternum:'Brustbein',Calcaneus:'Fersenbein',Talus:'Sprungbein',Mandible:'Unterkiefer',
@@ -308,20 +309,19 @@ function refresh(){
   for(const mesh of item.meshes){
    const included=!isolated||isolated===item||isolated===item.wholeBone||isolated.tendons?.has(item);
    mesh.visible=Boolean(included)&&layers.has(mesh.name)&&!hidden.has(item)&&!hidden.has(mesh);
-   const fasciaOrigin=item.base===backFascia&&course?.has(item);
-   if(fasciaOrigin&&course.disabled?.has('Ursprung'))mesh.visible=false;
-   if(mesh.name==='Knochen'||item.base===backFascia){
-    const type=course?.get(item);
-    markAttachment(mesh,item,course?.disabled?.has(type)?null:type);
-   }
+   const type=course?.get(item);
+   const softAttachment=type&&mesh.name!=='Knochen';
+   const disabled=course?.disabled?.has(type);
+   if(softAttachment&&disabled)mesh.visible=false;
+   if(type||footprintMaterials.has(mesh))markAttachment(mesh,item,disabled?null:type);
    mesh.material.emissive.setHex(0);
    const soleDetail=item.base==='Plantar aponeurosis'&&!layers.has('Muskeln');
    const fascia=softenFascia&&!soleDetail&&mesh.name==='Faszien'&&item!==selected;
    const ghost=item!==selected&&((seeThrough&&item.spineShell)||(clearCapsule&&item.capsule));
    const glideLayer=item.cuffLayer&&item.cuffLayer!=='Sehnen'&&!isolated&&item!==selected;
    const inCourse=course&&(course.muscle===item||course.muscle.tendons?.has(item));
-   const translucent=inCourse||fascia||ghost||Boolean(glideLayer);
-   const opacity=ghost ? .16 : fasciaOrigin ? .55 : inCourse ? .32 : fascia ? (layers.has('Muskeln') ? .14 : .55) : translucent ? .56 : 1;
+   const translucent=softAttachment||inCourse||fascia||ghost||Boolean(glideLayer);
+   const opacity=ghost ? .16 : softAttachment ? .55 : inCourse ? .32 : fascia ? (layers.has('Muskeln') ? .14 : .55) : translucent ? .56 : 1;
    if(mesh.material.opacity!==opacity){
     mesh.material.transparent=translucent;
     mesh.material.opacity=opacity;
@@ -809,6 +809,8 @@ async function load(){
    const names={C:'Halswirbel C',T:'Brustwirbel Th',L:'Lendenwirbel L'};
    label=names[vertebra[1]]+vertebra[2];
   }
+  const cartilage=ribCartilages.indexOf(base.split(' ')[3]);
+  if(base.startsWith('Costal cartilage of ')&&cartilage>=0)label='Rippenknorpel '+(cartilage+5)+side;
   if(rib>=0)label=(rib+2)+'. Rippe'+side;
   const item={name,label,latin:label.startsWith(latin)?'':latin,key:[label,name,latin].join(' ').toLowerCase(),meshes:[]};
   const xyz=new Float32Array(n*3);
@@ -899,12 +901,17 @@ async function load(){
   showHip();
  }else if(focus==='fuss'||focus==='sprunggelenk'){
   showFoot(focus==='sprunggelenk');
- }else if(focus==='latissimus'){
-  ui('focus').value='Rücken';
-  selected=items.find(item=>item.name==='Latissimus dorsi muscle.l');
+ }else if(['latissimus','bauch','gluteus'].includes(focus)){
+  const [region,name]={
+   latissimus:['Rücken','Latissimus dorsi muscle'],
+   bauch:['Bauch','Rectus abdominis muscle'],
+   gluteus:['Hüfte und Gesäß','Gluteus maximus muscle']
+  }[focus];
+  ui('focus').value=region;
+  selected=items.find(item=>item.name===name+'.l');
   selected.hit='Muskeln';
   showCourse(selected,courseTargets(selected));
-  frame();
+  frame(focus==='gluteus'?2.78:undefined);
  }else if(focus==='knie'){
   showKnee();
  }else if(landmark){

@@ -393,7 +393,11 @@ function courseLabels(targets,type){
   if(kind!==type)continue;
   const vertebra=item.base.match(/^Vertebra ([CTL])(\d+)$/);
   const rib=Object.keys(ribAngles).indexOf(item.base.split(' ')[0]);
-  if(vertebra||rib>=0&&item.base.endsWith(' rib')){
+  const cartilage=ribCartilages.indexOf(item.base.split(' ')[3]);
+  if(item.base.startsWith('Costal cartilage of ')&&cartilage>=0){
+   if(!levels.has('Rippenknorpel '))levels.set('Rippenknorpel ',[]);
+   levels.get('Rippenknorpel ').push(cartilage+5);
+  }else if(vertebra||rib>=0&&item.base.endsWith(' rib')){
    const group=vertebra?vertebra[1]:'Rippen ';
    if(!levels.has(group))levels.set(group,[]);
    levels.get(group).push(vertebra?Number(vertebra[2]):rib+2);
@@ -423,7 +427,7 @@ function showCourse(muscle,targets){
  hidden=new Set(items.filter(item=>!item.meshes.some(mesh=>mesh.name==='Knochen')));
  revealCourse(muscle);
  for(const part of targets.keys()){
-  if(part.base===backFascia)layers.add('Faszien');
+  for(const mesh of part.meshes)layers.add(mesh.name);
   revealItem(part);
  }
  course=targets;

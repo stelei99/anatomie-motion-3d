@@ -28,6 +28,15 @@ muscle('Transverse part of trapezius muscle','Mittlerer Trapezmuskel','Dornforts
 muscle('Descending part of trapezius muscle','Oberer Trapezmuskel','Hinterhauptbein und Nackenband','Äußeres Drittel des Schlüsselbeins','Hebt den Schultergürtel und unterstützt die Aufwärtsdrehung des Schulterblatts.');
 muscle('Ascending part of trapezius muscle','Unterer Trapezmuskel','Dornfortsätze Th4–Th12','Inneres Ende der Schulterblattgräte','Unterstützt die Aufwärtsdrehung und das Senken des Schulterblatts.');
 muscle('Longissimus thoracis muscle','Langer Rückenmuskel · Brustteil','Kreuzbein, Beckenkamm und Lendenwirbelsäule','Brustwirbel und Rippen','Streckt die Wirbelsäule und hält den Oberkörper in der Vorneigung stabil.');
+const outerOblique='External abdominal oblique muscle';
+const innerOblique='Internal abdominal oblique muscle';
+const transverseAbdomen='Transversus abdominis muscle';
+const quadratus='Quadratus lumborum muscle';
+muscle(outerOblique,'Äußerer schräger Bauchmuskel','Außenflächen der Rippen 5–12','Linea alba, Schambeinhöcker und vorderer Beckenkamm','Dreht den Rumpf zur Gegenseite und neigt ihn zur eigenen Seite. Beide Seiten gemeinsam beugen den Rumpf.');
+muscle(innerOblique,'Innerer schräger Bauchmuskel','Rückenfaszie, Beckenkamm und Leistenband','Untere Ränder der Rippen 10–12, Linea alba und Schambein','Dreht und neigt den Rumpf zur eigenen Seite und spannt die Bauchwand an.');
+muscle(transverseAbdomen,'Querer Bauchmuskel','Innenseite der Rippenknorpel 7–12, Rückenfaszie, Beckenkamm und Leistenband','Linea alba und Schambein','Spannt die Bauchwand an und unterstützt die Stabilisierung des Rumpfes.');
+muscle('Pyramidalis muscle','Pyramidenmuskel','Schambein','Unterer Abschnitt der Linea alba','Spannt die Linea alba in der Mitte des Unterbauchs.');
+muscle(quadratus,'Quadratischer Lendenmuskel','Beckenkamm und Darmbein-Lenden-Band','Zwölfte Rippe und Querfortsätze L1–L4','Neigt den Rumpf zur Seite und hilft, die zwölfte Rippe bei der Atmung zu fixieren.');
 muscle('Rectus abdominis muscle','Gerader Bauchmuskel','Schambein','Schwertfortsatz und Rippenknorpel 5–7','Beugt den Rumpf und wirkt einem übermäßigen Hohlkreuz entgegen.');
 muscle('Gluteus maximus muscle','Großer Gesäßmuskel','Hinteres Darmbein, Kreuzbein und Steißbein','Äußerer Faszienzug des Oberschenkels und Gesäßrauigkeit am Oberschenkelknochen','Streckt die Hüfte und dreht den Oberschenkel nach außen.');
 muscle('Gluteus medius muscle','Mittlerer Gesäßmuskel','Außenseite des Darmbeins','Großer Rollhügel am Oberschenkel','Spreizt das Bein ab und stabilisiert das Becken.');
@@ -1085,14 +1094,14 @@ function alignRowSelection(){
  if(course?.muscle===selected){
   // Mirror the isolated muscle and its attachment regions together.
   for(const part of withTendons(selected))hidden.add(part);
-  for(const part of course.keys())if(part.base===backFascia)hidden.add(part);
+  for(const part of course.keys())if(isSoftAttachment(part))hidden.add(part);
   const disabled=course.disabled;
   course=new Map([...course].map(([bone,type])=>[
    attachmentTarget(bone.base,'.'+ui('rowSide').value),type
   ]).filter(([bone])=>bone));
   course.muscle=target;
   course.disabled=disabled;
-  for(const part of course.keys())if(part.base===backFascia)revealItem(part);
+  for(const part of course.keys())if(isSoftAttachment(part))revealItem(part);
  }
  if(isolated===selected)isolated=target;
  revealCourse(target);
@@ -1201,10 +1210,69 @@ const ribAngles={
 };
 const backFascia='Posterior layer of thoracolumbar fascia';
 const longissimusName='Longissimus thoracis muscle';
+function isSoftAttachment(part){
+ return !part.meshes.some(mesh=>mesh.name==='Knochen');
+}
 function attachmentTarget(base,side){
  return items.find(item=>item.name===base+side||item.name===base);
 }
+const ribCartilages=['fifth','sixth','seventh','eighth','ninth','tenth'];
+function cartilageLinks(muscle,relation,first,centres){
+ return centres.map((centre,index)=>{
+  const rib=ribCartilages[first-5+index];
+  return ['Costal cartilage of '+rib+' rib',relation,muscle,[...centre,13,9,8]];
+ });
+}
 const attachmentLinks=[
+ ['Pubis','Ursprung','Rectus abdominis muscle',[12,854,52,13,9,8]],
+ ['Xiphoid process','Ansatz','Rectus abdominis muscle',[5,1228,107,7,9,6]],
+ ...cartilageLinks('Rectus abdominis muscle','Ansatz',5,[[52,1253,104],[44,1237,109],[31,1225,108]]),
+ ['Pubis','Ursprung','Pyramidalis muscle',[14,853,54,10,7,5]],
+ ['Linea alba','Ansatz','Pyramidalis muscle',[3,915,72,5,14,12]],
+ ['Fifth rib','Ursprung',outerOblique,[119,1268,47,10,12,16]],
+ ['Sixth rib','Ursprung',outerOblique,[117,1232,62,11,12,16]],
+ ['Seventh rib','Ursprung',outerOblique,[130,1199,49,11,12,16]],
+ ['Eighth rib','Ursprung',outerOblique,[127,1166,25,11,12,16]],
+ ['Ninth rib','Ursprung',outerOblique,[127,1135,4,11,12,16]],
+ ['Tenth rib','Ursprung',outerOblique,[124,1099,-3,10,12,16]],
+ ['Eleventh rib','Ursprung',outerOblique,[112,1076,-14,9,12,14]],
+ ['Twelfth rib','Ursprung',outerOblique,[81,1067,-44,8,11,11]],
+ ['Ilium.body','Ansatz am Beckenkamm',outerOblique,[119,996,5,19,21,34]],
+ ['Pubis','Ansatz',outerOblique,[21,849,52,7,7,6]],
+ ['Ilium.body','Ursprung am Beckenkamm',innerOblique,[107,1002,-6,32,14,38]],
+ ['Inguinal ligament','Ursprung',innerOblique,[94,918,53,43,43,10]],
+ [backFascia,'Ursprung',innerOblique,[65,1031,-55,13,63,18]],
+ ['Tenth rib','Ansatz',innerOblique,[122,1076,15,12,9,14]],
+ ['Eleventh rib','Ansatz',innerOblique,[113,1069,-9,10,10,12]],
+ ['Twelfth rib','Ansatz',innerOblique,[81,1065,-43,8,9,10]],
+ ...cartilageLinks(transverseAbdomen,'Ursprung',7,[[41,1209,97],[74,1154,87],[94,1114,68],[102,1080,51]]),
+ // Use rib tips as proxies for cartilages 11 and 12, which lack separate meshes.
+ ['Eleventh rib','Ursprung am Rippenende',transverseAbdomen,[115,1064,-4,9,9,10]],
+ ['Twelfth rib','Ursprung am Rippenende',transverseAbdomen,[81,1063,-41,8,9,10]],
+ ['Middle layer of thoracolumbar fascia','Ursprung',transverseAbdomen,[63,1032,-54,12,64,16]],
+ ['Ilium.body','Ursprung am Beckenkamm',transverseAbdomen,[102,996,-8,32,16,39]],
+ ['Inguinal ligament','Ursprung',transverseAbdomen,[106,932,53,26,28,9]],
+ ...[innerOblique,transverseAbdomen].map(name=>['Pubis','Ansatz über die gemeinsame Sehne',name,[23,854,44,16,9,10]]),
+ ...[outerOblique,innerOblique,transverseAbdomen].map(name=>['Linea alba','Ansatz über die Sehnenplatte',name,[3,1063,98,8,188,47]]),
+ ['Ilium.body','Ursprung am Beckenkamm',quadratus,[68,993,-46,24,16,16]],
+ ['Twelfth rib','Ansatz',quadratus,[60,1102,-55,18,21,13]],
+ ...[[37,1111,-41],[42,1083,-39],[42,1050,-32],[44,1023,-32]].map((tip,i)=>
+  ['Vertebra L'+(i+1),'Ansatz am Querfortsatz',quadratus,[...tip,8,7,8]]),
+ ['Ilium.body','Ursprung','Gluteus maximus muscle',[60,960,-65,17,28,17]],
+ ['Sacrum','Ursprung','Gluteus maximus muscle',[29,904,-73,20,43,17]],
+ ['Coccyx','Ursprung','Gluteus maximus muscle',[7,845,-77,9,15,10]],
+ ['Iliotibial tract','Ansatz','Gluteus maximus muscle',[137,818,-42,19,79,16]],
+ ['Femur.body','Ansatz an der Gesäßrauigkeit','Gluteus maximus muscle',[116,753,-21,10,37,8]],
+ ['Ilium.body','Ursprung','Gluteus medius muscle',[95,962,-24,42,38,38]],
+ ['Ilium.body','Ursprung','Gluteus minimus muscle',[95,923,-12,30,24,25]],
+ ['Sacrum','Ursprung','Piriformis muscle',[23,910,-48,14,34,19]],
+ ['Iliotibial tract','Ansatz','Tensor fasciae latae',[149,781,13,13,55,14]],
+ ['Ilium.body','Ursprung in der Darmbeingrube','Iliacus muscle',[82,957,-8,36,39,39]],
+ ...['T12','L1','L2','L3','L4','L5'].map((level,i)=>
+  ['Vertebra '+level,'Ursprung am Wirbelkörper','Psoas major',[18,[1147,1113,1081,1048,1014,978][i],0,10,11,14]]),
+ ['Pubis','Ursprung','Obturator externus',[26,824,12,10,13,13]],
+ ['Ischium.body','Ursprung','Obturator externus',[41,820,-17,13,10,11]],
+
  ...spinousLinks('Latissimus dorsi muscle','T7 T8 T9 T10 T11 T12'),
  [backFascia,'Ursprung über die Rückenfaszie','Latissimus dorsi muscle',[23,1040,-74,44,124,32]],
  ['Ilium.body','Ursprung am Beckenkamm','Latissimus dorsi muscle',[68,994,-54,23,15,16]],
@@ -1292,7 +1360,7 @@ function showAttachment(bone,muscle,relation){
   (hidden.has(item)||!item.meshes.some(mesh=>mesh.name==='Knochen'))));
  revealCourse(muscle);
  revealItem(bone);
- if(bone.base===backFascia)layers.add('Faszien');
+ for(const mesh of bone.meshes)layers.add(mesh.name);
  if(relation.includes('Ursprung')||relation.includes('Ansatz')){
   course=new Map([[bone,relation.includes('Ursprung')?'Ursprung':'Ansatz']]);
   course.muscle=muscle;
