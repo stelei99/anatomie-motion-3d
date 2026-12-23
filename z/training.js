@@ -1168,64 +1168,74 @@ function renderRoles(mode){
   if(selected?.role>=0)selectMuscle(selected.base);
  };
 }
-// Links refer to anatomical regions, not individual insertion footprints.
+// Approximate footprints in the Z atlas rest pose. Centre and radii in mm,
+// mirrored by the shader for the right side. The bone limits each patch.
 const quadriceps=['Rectus femoris muscle','Vastus lateralis muscle','Vastus medialis muscle','Vastus intermedius muscle'];
 const attachmentLinks=[
- ...['Acromial','Clavicular','Scapular spinal'].map(part=>['Humerus.delta','Ansatz',part+' part of deltoid muscle']),
- ['Clavicle','Ursprung am äußeren Drittel','Clavicular part of deltoid muscle'],
- ...quadriceps.map(name=>['Patella','Ansatz über die Quadrizepssehne',name]),
- ...quadriceps.map(name=>['Tibia.tuberositas','Indirekter Ansatz über das Kniescheibenband',name]),
- ['Femur.femurmedial','Ursprung oberhalb des Knorrens','Medial head of gastrocnemius'],
- ['Femur.femurlateral','Ursprung','Lateral head of gastrocnemius'],
- ['Femur.femurlateral','Ursprung','Popliteus muscle'],
- ['Tibia.tibiamedial','Ansatz hinten','Semimembranosus muscle'],
- ['Tibia.tibialateral','Ursprung','Tibialis anterior muscle'],
- ['Tibia.pes','Gemeinsame Ansatzregion','Sartorius muscle'],
- ['Tibia.pes','Gemeinsame Ansatzregion','Gracilis muscle'],
- ['Tibia.pes','Gemeinsame Ansatzregion','Semitendinosus muscle'],
- ['Fibula.fibulakopf','Ansatz','Long head of biceps femoris'],
- ['Fibula.fibulakopf','Ansatz','Short head of biceps femoris'],
- ['Fibula.fibulakopf','Ursprung','Fibularis longus muscle'],
- ['Fibula.fibulakopf','Ursprung','Soleus muscle'],
+ ...['Long','Short'].map(head=>['Radius','Ansatz an der Speichenrauigkeit',head+' head of biceps brachii',[233,1056,-20,6,9,6]]),
+ ...['Long','Medial','Lateral'].map(head=>['Ulna','Ansatz am Ellenbogenhöcker',head+' head of triceps brachii',[215,1100,-56,11,7,6]]),
+ ...['Medial head of gastrocnemius','Lateral head of gastrocnemius','Soleus muscle'].map(name=>
+  ['Calcaneus','Ansatz über die Achillessehne',name,[75,36,-88,13,10,7]]),
+ ...['Acromial','Clavicular','Scapular spinal'].map(part=>['Humerus.delta','Ansatz',part+' part of deltoid muscle',[210,1267,-27,6,13,8]]),
+ ['Clavicle','Ursprung am äußeren Drittel','Clavicular part of deltoid muscle',[123,1416,-17,24,7,17]],
+ ...quadriceps.map(name=>['Patella','Ansatz über die Quadrizepssehne',name,[91,462,10,17,6,8]]),
+ ...quadriceps.map(name=>['Tibia.tuberositas','Indirekter Ansatz über das Kniescheibenband',name,[86,392,2,10,12,6]]),
+ ['Femur.femurmedial','Ursprung oberhalb des Knorrens','Medial head of gastrocnemius',[57,475,-49,9,10,10]],
+ ['Femur.femurlateral','Ursprung','Lateral head of gastrocnemius',[109,475,-48,9,10,10]],
+ ['Femur.femurlateral','Ursprung','Popliteus muscle',[113,453,-43,6,8,7]],
+ ['Tibia.tibiamedial','Ansatz hinten','Semimembranosus muscle',[45,421,-37,9,9,9]],
+ ['Tibia.tibialateral','Ursprung','Tibialis anterior muscle',[104,410,-12,9,13,10]],
+ ['Tibia.pes','Gemeinsame Ansatzregion','Sartorius muscle',[65,383,-11,9,10,8]],
+ ['Tibia.pes','Gemeinsame Ansatzregion','Gracilis muscle',[62,377,-16,8,10,8]],
+ ['Tibia.pes','Gemeinsame Ansatzregion','Semitendinosus muscle',[61,371,-20,8,10,8]],
+ ['Fibula.fibulakopf','Ansatz','Long head of biceps femoris',[119,407,-45,8,9,8]],
+ ['Fibula.fibulakopf','Ansatz','Short head of biceps femoris',[118,411,-47,8,9,8]],
+ ['Fibula.fibulakopf','Ursprung','Fibularis longus muscle',[119,400,-46,7,10,8]],
+ ['Fibula.fibulakopf','Ursprung','Soleus muscle',[109,403,-52,10,10,6]],
 
- ['Ilium.asis','Ursprung','Sartorius muscle'],
- ['Ilium.asis','Ursprung','Tensor fasciae latae'],
- ['Ilium.aiis','Ursprung des geraden Kopfes','Rectus femoris muscle'],
- ['Ilium.psis','Ursprung','Multifidus lumborum muscle'],
- ['Ischium.sitzbein','Ursprung','Long head of biceps femoris'],
- ['Ischium.sitzbein','Ursprung','Semitendinosus muscle'],
- ['Ischium.sitzbein','Ursprung','Semimembranosus muscle'],
- ['Ischium.sitzbein','Ursprung des hinteren Anteils','Adductor magnus'],
- ['Femur.major','Ansatz','Gluteus medius muscle'],
- ['Femur.major','Ansatz','Gluteus minimus muscle'],
- ['Femur.major','Ansatz','Piriformis muscle'],
- ['Femur.major','Ansatz in der Rollhügelgrube','Obturator externus'],
- ['Scapula.coracoid','Ansatz','Pectoralis minor muscle'],
- ['Femur.major','Ursprung','Vastus lateralis muscle'],
- ['Femur.minor','Ansatz','Iliacus muscle'],
- ['Femur.minor','Ansatz','Psoas major'],
- ['Scapula.acromion','Ursprung','Acromial part of deltoid muscle'],
- ['Scapula.spine','Ursprung','Scapular spinal part of deltoid muscle'],
- ['Scapula.coracoid','Ursprung','Short head of biceps brachii'],
- ['Scapula.glenoid','Ursprung am oberen Pfannenrand','Long head of biceps brachii'],
- ['Humerus.greater','Ansatz','Supraspinatus muscle'],
- ['Humerus.greater','Ansatz','Infraspinatus muscle'],
- ['Humerus.greater','Ansatz','Teres minor muscle'],
- ['Humerus.lesser','Ansatz','Subscapularis muscle'],
+ ['Ilium.asis','Ursprung','Sartorius muscle',[118,937,50,7,9,7]],
+ ['Ilium.asis','Ursprung','Tensor fasciae latae',[119,934,45,6,10,7]],
+ ['Ilium.aiis','Ursprung des geraden Kopfes','Rectus femoris muscle',[103,901,23,7,10,9]],
+ ['Ilium.psis','Ursprung','Multifidus lumborum muscle',[49,960,-82,10,12,7]],
+ ['Ischium.sitzbein','Ursprung','Long head of biceps femoris',[59,812,-51,9,8,7]],
+ ['Ischium.sitzbein','Ursprung','Semitendinosus muscle',[52,807,-47,9,8,7]],
+ ['Ischium.sitzbein','Ursprung','Semimembranosus muscle',[46,801,-36,12,7,9]],
+ ['Ischium.sitzbein','Ursprung des hinteren Anteils','Adductor magnus',[38,799,-28,7,6,7]],
+ ['Femur.major','Ansatz','Gluteus medius muscle',[141,844,-29,9,12,10]],
+ ['Femur.major','Ansatz','Gluteus minimus muscle',[136,851,-12,10,10,7]],
+ ['Femur.major','Ansatz','Piriformis muscle',[125,857,-22,9,5,8]],
+ ['Femur.major','Ansatz in der Rollhügelgrube','Obturator externus',[117,840,-24,6,8,6]],
+ ['Scapula.coracoid','Ansatz','Pectoralis minor muscle',[131,1394,-4,7,6,7]],
+ ['Femur.major','Ursprung','Vastus lateralis muscle',[133,827,-4,11,15,12]],
+ ['Femur.minor','Ansatz','Iliacus muscle',[94,783,-18,8,9,9]],
+ ['Femur.minor','Ansatz','Psoas major',[94,789,-23,8,11,9]],
+ ['Scapula.acromion','Ursprung','Acromial part of deltoid muscle',[170,1412,-38,7,7,20]],
+ ['Scapula.spine','Ursprung','Scapular spinal part of deltoid muscle',[113,1385,-90,26,15,9]],
+ ['Scapula.coracoid','Ursprung','Short head of biceps brachii',[140,1394,-5,6,6,6]],
+ ['Scapula.glenoid','Ursprung am oberen Pfannenrand','Long head of biceps brachii',[146,1389,-39,6,5,7]],
+ ['Humerus.greater','Ansatz','Supraspinatus muscle',[187,1395,-19,8,6,9]],
+ ['Humerus.greater','Ansatz','Infraspinatus muscle',[191,1387,-34,7,7,9]],
+ ['Humerus.greater','Ansatz','Teres minor muscle',[193,1374,-35,7,8,8]],
+ ['Humerus.lesser','Ansatz','Subscapularis muscle',[166,1378,-6,9,11,6]],
  ['Humerus.groove','Sehnenverlauf','Long head of biceps brachii'],
- ['Humerus.groove','Ansatz am Boden','Latissimus dorsi muscle'],
- ['Humerus.groove','Ansatz am inneren Rand','Teres major muscle'],
- ['Humerus.groove','Ansatz am äußeren Rand','Clavicular head of pectoralis major muscle'],
- ['Humerus.groove','Ansatz am äußeren Rand','Sternocostal head of pectoralis major muscle'],
- ['Humerus.groove','Ansatz am äußeren Rand','(Abdominal part of pectoralis major muscle)']
+ ['Humerus.groove','Ansatz am Boden','Latissimus dorsi muscle',[182,1341,-16,4,13,5]],
+ ['Humerus.groove','Ansatz am inneren Rand','Teres major muscle',[178,1343,-16,4,12,5]],
+ ['Humerus.groove','Ansatz am äußeren Rand','Clavicular head of pectoralis major muscle',[188,1343,-16,4,15,5]],
+ ['Humerus.groove','Ansatz am äußeren Rand','Sternocostal head of pectoralis major muscle',[188,1343,-16,4,15,5]],
+ ['Humerus.groove','Ansatz am äußeren Rand','(Abdominal part of pectoralis major muscle)',[188,1343,-16,4,15,5]]
 ];
-function showAttachment(bone,muscle,target){
+function showAttachment(bone,muscle,target,relation){
  remember();
  isolated=null;
  layers=new Set(['Knochen','Muskeln','Sehnen']);
  hidden=new Set(items.filter(item=>item!==muscle&&item!==bone&&
   (hidden.has(item)||!item.meshes.some(mesh=>mesh.name==='Knochen'))));
  revealCourse(muscle);
+ revealItem(bone);
+ if(relation.includes('Ursprung')||relation.includes('Ansatz')){
+  course=new Map([[bone,relation.includes('Ursprung')?'Ursprung':'Ansatz']]);
+  course.muscle=muscle;
+ }
  selected=target;
  target.hit=target===bone?'Knochen':'Muskeln';
  refresh();
@@ -1285,7 +1295,7 @@ function attachmentDetails(panel){
   }
   const button=document.createElement('button');
   button.textContent=target.label.replace(/ · (links|rechts)$/,'');
-  button.onclick=()=>showAttachment(bone,muscle,target);
+  button.onclick=()=>showAttachment(bone,muscle,target,relation);
   groups.get(label).append(button);
  }
 }

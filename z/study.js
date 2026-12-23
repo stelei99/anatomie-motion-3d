@@ -349,6 +349,43 @@ function showKnee(){
  refresh();
  ui('view').scrollIntoView({block:'center'});
 }
+// Shade the bone itself in local space so the footprint follows its rigid
+// motion and cannot detach, obscure picking or float over adjacent bones.
+const footprintMaterials=new WeakMap();
+function markAttachment(mesh,bone,type){
+ let state=footprintMaterials.get(mesh);
+ if(!type){
+  if(state)mesh.material=state.original;
+  return;
+ }
+ const link=attachmentLinks.find(([base,,name])=>base===bone.base&&name===course.muscle.base);
+ const patch=link?.[3];
+ if(!patch)return;
+ if(!state){
+  const original=mesh.material;
+  const marked=original.clone();
+  const centre=new THREE.Vector3(),radii=new THREE.Vector3(),tint=new THREE.Color();
+  marked.onBeforeCompile=shader=>{
+   shader.uniforms.patchCentre={value:centre};
+   shader.uniforms.patchRadii={value:radii};
+   shader.uniforms.patchTint={value:tint};
+   shader.vertexShader='varying vec3 bonePosition;\n'+shader.vertexShader.replace(
+    '#include <begin_vertex>','#include <begin_vertex>\n bonePosition = position * 1000.0;');
+   shader.fragmentShader='varying vec3 bonePosition; uniform vec3 patchCentre, patchRadii, patchTint;\n'+
+    shader.fragmentShader.replace('#include <output_fragment>',`
+     float edge = length((bonePosition - patchCentre) / patchRadii);
+     outgoingLight = mix(outgoingLight, patchTint, 1.0 - smoothstep(0.82, 1.0, edge));
+     #include <output_fragment>`);
+  };
+  state={original,marked,centre,radii,tint};
+  footprintMaterials.set(mesh,state);
+ }
+ state.centre.fromArray(patch);
+ if(bone.name.endsWith('.r'))state.centre.x*=-1;
+ state.radii.fromArray(patch,3);
+ state.tint.setHex(type==='Ursprung'?0x006aff:0xffb400).convertSRGBToLinear();
+ mesh.material=state.marked;
+}
 function addCourseButton(panel,muscle){
  const targets=new Map();
  for(const [base,relation,name] of attachmentLinks){
@@ -373,7 +410,7 @@ function addCourseButton(panel,muscle){
  panel.append(button);
  if(course?.muscle===muscle){
   const legend=document.createElement('small');
-  legend.textContent='Schematische Knochenregionen · '+[...course].map(([bone,type])=>
+  legend.textContent='Geschätzte Kontaktflächen · '+[...course].map(([bone,type])=>
    (type==='Ursprung'?'🔵 ':'🟡 ')+type+' am Knochen · '+bone.label).join(' / ');
   panel.append(legend);
  }

@@ -294,26 +294,25 @@ function refresh(){
  for(const item of items){
   for(const mesh of item.meshes){
    mesh.visible=layers.has(mesh.name)&&!hidden.has(item)&&!hidden.has(mesh)&&(!isolated||isolated===item||isolated.tendons?.has(item)===true);
+   if(mesh.name==='Knochen')markAttachment(mesh,item,course?.get(item));
    mesh.material.emissive.setHex(0);
    const soleDetail=item.base==='Plantar aponeurosis'&&!layers.has('Muskeln');
    const fascia=softenFascia&&!soleDetail&&mesh.name==='Faszien'&&item!==selected;
    const ghost=item!==selected&&((seeThrough&&item.spineShell)||(clearCapsule&&item.capsule));
    const glideLayer=item.cuffLayer&&item.cuffLayer!=='Sehnen'&&!isolated&&item!==selected;
-   const translucent=course?.muscle===item||fascia||ghost||Boolean(glideLayer);
-   const opacity=ghost ? .16 : fascia ? (layers.has('Muskeln') ? .14 : .55) : translucent ? .56 : 1;
+   const inCourse=course&&(course.muscle===item||course.muscle.tendons?.has(item));
+   const translucent=inCourse||fascia||ghost||Boolean(glideLayer);
+   const opacity=ghost ? .16 : inCourse ? .32 : fascia ? (layers.has('Muskeln') ? .14 : .55) : translucent ? .56 : 1;
    if(mesh.material.opacity!==opacity){
     mesh.material.transparent=translucent;
     mesh.material.opacity=opacity;
     mesh.material.depthWrite=!translucent;
     mesh.material.needsUpdate=true;
    }
-   if(course?.has(item)){
-    mesh.material.emissive.setHex(course.get(item)==='Ursprung'?0x006aff:0xffb400);
-    mesh.material.color.setHex(0x161616);
-   }else if(mesh.name==='Knochen'){
+   if(mesh.name==='Knochen'){
     mesh.material.color.setHex(colors.Knochen).convertSRGBToLinear();
    }
-   if(item===selected&&!translucent){
+   if(item===selected&&!translucent&&!course?.has(item)){
     const activeMuscle=mesh.name==='Muskeln'&&item.role>=0;
     mesh.material.emissive.setHex(activeMuscle?0x241900:0xffbf00);
    }
@@ -342,6 +341,10 @@ function refresh(){
  detail.textContent=selected?[selected.latin,selected.hit].filter(Boolean).join(' · '):'Ziehen zum Drehen · Zwei Finger zum Zoomen und Verschieben';
  if(selected?.hipPart)detail.textContent+=' · Hüftbein · Grenzen schematisch';
  if(selected?.bonePart)detail.textContent+=' · Grenzen schematisch';
+ if(course?.has(selected)){
+  const origin=course.get(selected)==='Ursprung';
+  detail.textContent+=' · '+(origin?'🔵 Ursprung':'🟡 Ansatz')+' · '+course.muscle.label+' · Fläche geschätzt';
+ }
  if(rowing&&selected?.info&&selected.role<0&&roles.rowone[0].test(selected.base)){
   detail.textContent+=' · Gegenseite zum Zugarm';
  }
