@@ -381,30 +381,62 @@ function markAttachment(mesh,bone,type){
   footprintMaterials.set(mesh,state);
  }
  state.centre.fromArray(patch);
- if(bone.name.endsWith('.r'))state.centre.x*=-1;
+ if(course.muscle.name.endsWith('.r'))state.centre.x*=-1;
  state.radii.fromArray(patch,3);
  state.tint.setHex(type==='Ursprung'?0x006aff:0xffb400).convertSRGBToLinear();
  mesh.material=state.marked;
 }
-function addCourseButton(panel,muscle){
+function courseLabels(targets,type){
+ const names=[];
+ const levels=new Map();
+ for(const [item,kind] of targets){
+  if(kind!==type)continue;
+  const vertebra=item.base.match(/^Vertebra ([CTL])(\d+)$/);
+  const rib=Object.keys(ribAngles).indexOf(item.base.split(' ')[0]);
+  if(vertebra||rib>=0&&item.base.endsWith(' rib')){
+   const group=vertebra?vertebra[1]:'Rippen ';
+   if(!levels.has(group))levels.set(group,[]);
+   levels.get(group).push(vertebra?Number(vertebra[2]):rib+2);
+  }else{
+   names.push(item.label.replace(/ · (links|rechts)$/,''));
+  }
+ }
+ for(const [group,values] of levels){
+  const prefix=group==='T'?'Th':group;
+  names.push(prefix+Math.min(...values)+(values.length>1?'–'+Math.max(...values):''));
+ }
+ return names.join(', ');
+}
+function courseTargets(muscle){
  const targets=new Map();
  for(const [base,relation,name] of attachmentLinks){
   if(name!==muscle.base||!(/Ursprung|Ansatz/.test(relation)))continue;
-  const bone=items.find(item=>item.name===base+muscle.name.slice(-2));
+  const bone=attachmentTarget(base,muscle.name.slice(-2));
   if(bone)targets.set(bone,relation.includes('Ursprung')?'Ursprung':'Ansatz');
  }
+ return targets;
+}
+function showCourse(muscle,targets){
+ remember();
+ isolated=null;
+ layers=new Set(['Knochen','Muskeln','Sehnen']);
+ hidden=new Set(items.filter(item=>!item.meshes.some(mesh=>mesh.name==='Knochen')));
+ revealCourse(muscle);
+ for(const part of targets.keys()){
+  if(part.base===backFascia)layers.add('Faszien');
+  revealItem(part);
+ }
+ course=targets;
+ course.muscle=muscle;
+ refresh();
+}
+function addCourseButton(panel,muscle){
+ const targets=courseTargets(muscle);
  if(!targets.size)return;
  const button=document.createElement('button');
  button.textContent='Muskelverlauf anzeigen';
  button.onclick=()=>{
-  remember();
-  isolated=null;
-  layers=new Set(['Knochen','Muskeln','Sehnen']);
-  hidden=new Set(items.filter(item=>!item.meshes.some(mesh=>mesh.name==='Knochen')));
-  revealCourse(muscle);
-  course=targets;
-  course.muscle=muscle;
-  refresh();
+  showCourse(muscle,targets);
   ui('view').scrollIntoView({block:'center'});
  };
  panel.append(button);
@@ -424,9 +456,7 @@ function addCourseButton(panel,muscle){
     else course.disabled.add(type);
     refresh();
    };
-   const names=[...course].filter(([,kind])=>kind===type)
-    .map(([bone])=>bone.label.replace(/ · (links|rechts)$/,''));
-   label.append(box,(type==='Ursprung'?' 🔵 ':' 🟡 ')+type+' · '+names.join(', '));
+   label.append(box,(type==='Ursprung'?' 🔵 ':' 🟡 ')+type+' · '+courseLabels(course,type));
    legend.append(label);
   }
   panel.append(legend);

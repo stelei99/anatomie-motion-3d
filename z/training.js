@@ -23,10 +23,10 @@ muscle('Acromial part of deltoid muscle','Mittlerer Deltamuskel','Schulterdach',
 muscle('Scapular spinal part of deltoid muscle','Hinterer Deltamuskel','Schulterblattgräte',delta,'Zieht den Oberarm nach hinten.');
 muscle('Clavicular head of pectoralis major muscle','Großer Brustmuskel · oben','Innere Schlüsselbeinhälfte','Leiste am großen Oberarmhöcker','Unterstützt das Vorheben und Heranführen des Arms.');
 muscle('Serratus anterior muscle','Vorderer Sägemuskel','Außenseite der oberen acht bis neun Rippen','Innenseite des inneren Schulterblattrands','Hält das Schulterblatt am Brustkorb und dreht es beim Armheben aufwärts.');
-muscle('Latissimus dorsi muscle','Breiter Rückenmuskel','Untere Brustwirbelsäule, Rückenfaszie, Beckenkamm und untere Rippen','Boden der Bizepssehnenrinne','Zieht den Oberarm nach hinten und zum Rumpf.');
-muscle('Transverse part of trapezius muscle','Mittlerer Trapezmuskel','Dornfortsätze am Hals-Brust-Übergang und der oberen Brustwirbel','Schulterdach und Schulterblattgräte','Zieht die Schulterblätter zur Wirbelsäule.');
+muscle('Latissimus dorsi muscle','Breiter Rückenmuskel','Dornfortsätze Th7–Th12, Rückenfaszie, hinterer Beckenkamm und Rippen 10–12','Boden der Bizepssehnenrinne','Zieht den Oberarm nach hinten und zum Rumpf.');
+muscle('Transverse part of trapezius muscle','Mittlerer Trapezmuskel','Dornfortsätze C7–Th3','Schulterdach und Schulterblattgräte','Zieht die Schulterblätter zur Wirbelsäule.');
 muscle('Descending part of trapezius muscle','Oberer Trapezmuskel','Hinterhauptbein und Nackenband','Äußeres Drittel des Schlüsselbeins','Hebt den Schultergürtel und unterstützt die Aufwärtsdrehung des Schulterblatts.');
-muscle('Ascending part of trapezius muscle','Unterer Trapezmuskel','Dornfortsätze der mittleren und unteren Brustwirbel','Inneres Ende der Schulterblattgräte','Unterstützt die Aufwärtsdrehung und das Senken des Schulterblatts.');
+muscle('Ascending part of trapezius muscle','Unterer Trapezmuskel','Dornfortsätze Th4–Th12','Inneres Ende der Schulterblattgräte','Unterstützt die Aufwärtsdrehung und das Senken des Schulterblatts.');
 muscle('Longissimus thoracis muscle','Langer Rückenmuskel · Brustteil','Kreuzbein, Beckenkamm und Lendenwirbelsäule','Brustwirbel und Rippen','Streckt die Wirbelsäule und hält den Oberkörper in der Vorneigung stabil.');
 muscle('Rectus abdominis muscle','Gerader Bauchmuskel','Schambein','Schwertfortsatz und Rippenknorpel 5–7','Beugt den Rumpf und wirkt einem übermäßigen Hohlkreuz entgegen.');
 muscle('Gluteus maximus muscle','Großer Gesäßmuskel','Hinteres Darmbein, Kreuzbein und Steißbein','Äußerer Faszienzug des Oberschenkels und Gesäßrauigkeit am Oberschenkelknochen','Streckt die Hüfte und dreht den Oberschenkel nach außen.');
@@ -1085,12 +1085,14 @@ function alignRowSelection(){
  if(course?.muscle===selected){
   // Mirror the isolated muscle and its attachment regions together.
   for(const part of withTendons(selected))hidden.add(part);
+  for(const part of course.keys())if(part.base===backFascia)hidden.add(part);
   const disabled=course.disabled;
   course=new Map([...course].map(([bone,type])=>[
-   items.find(item=>item.name===bone.base+'.'+ui('rowSide').value),type
+   attachmentTarget(bone.base,'.'+ui('rowSide').value),type
   ]).filter(([bone])=>bone));
   course.muscle=target;
   course.disabled=disabled;
+  for(const part of course.keys())if(part.base===backFascia)revealItem(part);
  }
  if(isolated===selected)isolated=target;
  revealCourse(target);
@@ -1173,7 +1175,63 @@ function renderRoles(mode){
 // Approximate footprints in the Z atlas rest pose. Centre and radii in mm,
 // mirrored by the shader for the right side. The bone limits each patch.
 const quadriceps=['Rectus femoris muscle','Vastus lateralis muscle','Vastus medialis muscle','Vastus intermedius muscle'];
+// Rest-pose landmarks measured on the Z mesh. C/T/L tips use the shared
+// vertebra. Transverse processes and rib angles mirror with the muscle.
+const spinousTips={
+ C7:[1443,-77],T1:[1427,-83],T2:[1406,-89],T3:[1381,-100],T4:[1361,-101],
+ T5:[1326,-99],T6:[1287,-100],T7:[1266,-98],T8:[1235,-100],T9:[1212,-96],
+ T10:[1174,-92],T11:[1154,-84],T12:[1119,-77],L1:[1088,-71],L2:[1056,-66],
+ L3:[1030,-66],L4:[1004,-66],L5:[983,-70]
+};
+function spinousLinks(muscle,levels,relation='Ursprung'){
+ return levels.split(' ').map(level=>{
+  const [y,z]=spinousTips[level];
+  return ['Vertebra '+level,relation,muscle,[2,y,z+2,5,7,6]];
+ });
+}
+const thoracicTips=[
+ [39,1447,-37],[38,1434,-51],[34,1410,-65],[35,1383,-73],
+ [38,1359,-81],[38,1330,-88],[38,1295,-84],[35,1262,-81],
+ [36,1235,-80],[38,1205,-71],[29,1179,-62],[23,1143,-51]
+];
+const ribAngles={
+ Second:[53,1428,-43],Third:[43,1409,-60],Fourth:[59,1384,-74],Fifth:[63,1354,-81],
+ Sixth:[64,1317,-95],Seventh:[66,1282,-93],Eighth:[58,1255,-91],Ninth:[59,1222,-90],
+ Tenth:[56,1189,-82],Eleventh:[45,1160,-75],Twelfth:[38,1130,-59]
+};
+const backFascia='Posterior layer of thoracolumbar fascia';
+const longissimusName='Longissimus thoracis muscle';
+function attachmentTarget(base,side){
+ return items.find(item=>item.name===base+side||item.name===base);
+}
 const attachmentLinks=[
+ ...spinousLinks('Latissimus dorsi muscle','T7 T8 T9 T10 T11 T12'),
+ [backFascia,'Ursprung über die Rückenfaszie','Latissimus dorsi muscle',[23,1040,-74,44,124,32]],
+ ['Ilium.body','Ursprung am Beckenkamm','Latissimus dorsi muscle',[68,994,-54,23,15,16]],
+ ['Tenth rib','Ursprung','Latissimus dorsi muscle',[112,1138,-49,12,10,12]],
+ ['Eleventh rib','Ursprung','Latissimus dorsi muscle',[95,1111,-54,11,10,11]],
+ ['Twelfth rib','Ursprung','Latissimus dorsi muscle',[75,1087,-56,9,10,10]],
+
+ ['Occipital bone','Ursprung','Descending part of trapezius muscle',[15,1567,-74,17,6,10]],
+ ['Clavicle','Ansatz am äußeren Drittel','Descending part of trapezius muscle',[123,1420,-36,20,7,16]],
+ ...spinousLinks('Transverse part of trapezius muscle','C7 T1 T2 T3'),
+ ['Scapula.acromion','Ansatz','Transverse part of trapezius muscle',[154,1410,-58,13,9,16]],
+ ['Scapula.spine','Ansatz','Transverse part of trapezius muscle',[132,1399,-78,16,10,11]],
+ ...spinousLinks('Ascending part of trapezius muscle','T4 T5 T6 T7 T8 T9 T10 T11 T12'),
+ ['Scapula.spine','Ansatz am inneren Ende','Ascending part of trapezius muscle',[76,1375,-99,14,9,8]],
+
+ ...spinousLinks('Rhomboid minor muscle','C7 T1'),
+ ['Scapula.spine','Ansatz am inneren Rand','Rhomboid minor muscle',[65,1376,-98,8,13,8]],
+ ...spinousLinks('Rhomboid major muscle','T2 T3 T4 T5'),
+ ['Scapula.body','Ansatz am inneren Rand','Rhomboid major muscle',[70,1310,-107,11,53,9]],
+
+ ['Sacrum','Ursprung',longissimusName,[10,935,-78,11,29,17]],
+ ['Ilium.body','Ursprung am Beckenkamm',longissimusName,[50,978,-67,12,14,12]],
+ ...spinousLinks(longissimusName,'L1 L2 L3 L4 L5'),
+ ...thoracicTips.map((point,i)=>['Vertebra T'+(i+1),'Ansatz am Querfortsatz',longissimusName,[...point,7,6,6]]),
+ ...Object.entries(ribAngles).map(([rib,point])=>[rib+' rib','Ansatz',longissimusName,[...point,8,7,6]]),
+ ['Sacrum','Ursprung','Multifidus lumborum muscle',[22,953,-64,15,22,15]],
+ ...spinousLinks('Multifidus lumborum muscle','L1 L2 L3 L4 L5','Ansatz'),
  ...['Long','Short'].map(head=>['Radius','Ansatz an der Speichenrauigkeit',head+' head of biceps brachii',[233,1056,-20,6,9,6]]),
  ...['Long','Medial','Lateral'].map(head=>['Ulna','Ansatz am Ellenbogenhöcker',head+' head of triceps brachii',[215,1100,-56,11,7,6]]),
  ...['Medial head of gastrocnemius','Lateral head of gastrocnemius','Soleus muscle'].map(name=>
@@ -1234,6 +1292,7 @@ function showAttachment(bone,muscle,relation){
   (hidden.has(item)||!item.meshes.some(mesh=>mesh.name==='Knochen'))));
  revealCourse(muscle);
  revealItem(bone);
+ if(bone.base===backFascia)layers.add('Faszien');
  if(relation.includes('Ursprung')||relation.includes('Ansatz')){
   course=new Map([[bone,relation.includes('Ursprung')?'Ursprung':'Ansatz']]);
   course.muscle=muscle;
@@ -1302,11 +1361,8 @@ function attachmentDetails(panel){
   const region=selected.sections?.find(part=>part.base===boneBase);
   const fromBone=selected.base===boneBase||Boolean(region);
   if(!fromBone&&selected.base!==muscleBase)continue;
-  const side=selected.name.slice(-2);
-  const target=items.find(item=>item.name===(fromBone?muscleBase:boneBase)+side);
-  if(!target)continue;
-  const bone=region||(fromBone?selected:target);
-  const muscle=fromBone?target:selected;
+  const paired=/\.[lr]$/.test(selected.name);
+  const sides=paired?[selected.name.slice(-2)]:['.l','.r'];
   let label=fromBone?relation:relation+' zeigen';
   if(region)label+=' · '+region.label.replace(/ · (links|rechts)$/,'');
   if(!groups.has(label)){
@@ -1316,10 +1372,16 @@ function attachmentDetails(panel){
    groups.set(label,buttons);
    panel.append(title,buttons);
   }
-  const button=document.createElement('button');
-  button.textContent=target.label.replace(/ · (links|rechts)$/,'');
-  button.onclick=()=>showAttachment(bone,muscle,relation);
-  groups.get(label).append(button);
+  for(const side of sides){
+   const target=attachmentTarget(fromBone?muscleBase:boneBase,side);
+   if(!target)continue;
+   const bone=region||(fromBone?selected:target);
+   const muscle=fromBone?target:selected;
+   const button=document.createElement('button');
+   button.textContent=paired?target.label.replace(/ · (links|rechts)$/,''):target.label;
+   button.onclick=()=>showAttachment(bone,muscle,relation);
+   groups.get(label).append(button);
+  }
  }
 }
 function muscleDetails(){
